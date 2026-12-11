@@ -34,7 +34,7 @@ playerTags:
     cancel: 取消
     placeholder: 输入对 {{name}} 的标记
 akariScore:
-  title: Akari Score
+  title: 综合评分
   na: N/A
   noFixedCap: 无固定上限
   parts:
@@ -564,7 +564,7 @@ playerTabs:
     deletePopconfirm: 确认删除该标记？
   summary:
     title: 总览
-    akariScore: Akari Score
+    akariScore: 综合评分
     na: N/A
     avgKda: 平均 KDA
     avgKp: 参团率

@@ -18,7 +18,7 @@ const createGochiusaGreetingLog = (version: string) => {
   )
 
   return {
-    format: `League Akari v${version}, ${easterEggFormat}%c?`,
+    format: `Haru-LOTF v${version}, ${easterEggFormat}%c?`,
     styles: [...easterEggStyles, '']
   }
 }

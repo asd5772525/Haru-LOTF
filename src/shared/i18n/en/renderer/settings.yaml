@@ -262,7 +262,7 @@ settings:
         showAverageVisionScoreTag:
           label: Average Vision Score
         showAkariScoreTag:
-          label: Akari Score
+          label: Score
         showAverageKillDamageEfficiencyTag:
           label: Average Kill Damage Efficiency
   multiWindow:
@@ -357,15 +357,15 @@ settings:
         label: Hide Sensitive Information
         description: Hide sensitive information, such as the player's name, in the application interface.
       useAkariStyledName:
-        label: Use Akari-Styled Name
-        description: Use the Akari-styled names in summoner placeholder.
+        label: Use Styled Name
+        description: Use the styled names in summoner placeholder.
       contentProtection:
         label: Content Protection
         description: Enable content protection, which will prevent other applications from capturing the window content. Note that this may affect the normal use of some screen recording tools.
   debug:
     title: Debug
     electron:
-      title: Akari's Electron
+      title: Electron
       devTools:
         label: Developer Tools
         description: Toggle DevTools
@@ -491,7 +491,7 @@ settings:
     errorExport: 'Failed to export tagged players: {{reason}}'
   about:
     title: About
-    descriptionBefore: ' is an open-source software that focuses on providing some additional features to assist the game experience of League of Legends, almost all of its implementations rely on'
+    descriptionBefore: 'A personal League of Legends / TFT helper, modified from open-source projects. Everything works through the client LCU API.'
     actions:
       github: GitHub
     stats:
@@ -501,7 +501,7 @@ settings:
       loading: Loading
       unknown: Unknown
       rabiTag: Beta
-    copyright: © 2026 Hanxven. This software is open-source and follows the MIT license.
+    copyright: MIT licensed. See the README for the open-source projects it builds on.
   shortcutSelector:
     title: Shortcut Recording
     hint: Press keys to record the shortcut

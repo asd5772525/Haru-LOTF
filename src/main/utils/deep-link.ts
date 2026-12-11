@@ -1,7 +1,7 @@
 import { is } from '@electron-toolkit/utils'
 
-export const DEEP_LINK_PROTOCOL = is.dev ? 'league-akari-dev' : 'league-akari'
+export const DEEP_LINK_PROTOCOL = is.dev ? 'haru-lotf-dev' : 'haru-lotf'
 
-export const DEEP_LINK_PROTOCOL_PROD = 'league-akari'
+export const DEEP_LINK_PROTOCOL_PROD = 'haru-lotf'
 
-export const DEEP_LINK_PROTOCOL_DEV = 'league-akari-dev'
+export const DEEP_LINK_PROTOCOL_DEV = 'haru-lotf-dev'

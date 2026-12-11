@@ -52,7 +52,7 @@
                     </colgroup>
                     <tbody class="text-xs">
                       <tr>
-                        <td>LeagueAkari.db</td>
+                        <td>Haru-LOTF.db</td>
                         <td>{{ t('settings.debug.files.appData.description.part2') }}</td>
                       </tr>
                       <tr>
@@ -167,7 +167,7 @@
         <template #header>
           <LeagueAkariSpan
             class="text-sm leading-5 font-bold text-black/80 dark:text-white/90"
-            text="League Akari X"
+            text="Haru-LOTF"
           />
         </template>
         <div class="p-3 text-[13px]">{{ t('settings.debug.inAdministrator.description') }}</div>
@@ -182,9 +182,7 @@
             label-placement="top"
             class="select-text"
           >
-            <NDescriptionsItem label="League Akari Version">{{
-              runtimeInfo.version
-            }}</NDescriptionsItem>
+            <NDescriptionsItem label="Version">{{ runtimeInfo.version }}</NDescriptionsItem>
             <NDescriptionsItem label="PID">{{ runtimeInfo.pid }}</NDescriptionsItem>
             <NDescriptionsItem label="Platform">{{ runtimeInfo.platform }}</NDescriptionsItem>
             <NDescriptionsItem label="Arch">{{ runtimeInfo.arch }}</NDescriptionsItem>
@@ -227,19 +225,6 @@
           </NDescriptions>
         </div>
       </SettingsSection>
-      <SettingsSection title="Akari Zone">
-        <SettingsRow
-          :label="t('settings.debug.testPage.label')"
-          :label-description="t('settings.debug.testPage.description')"
-          :label-width="400"
-        >
-          <NSwitch
-            size="small"
-            :value="mui.frontendSettings.showTestPage"
-            @update:value="(val: boolean) => (mui.frontendSettings.showTestPage = val)"
-          />
-        </SettingsRow>
-      </SettingsSection>
     </div>
   </NScrollbar>
 </template>
@@ -273,12 +258,9 @@ import {
   NModal,
   NPopover,
   NScrollbar,
-  NSwitch,
   NTable
 } from 'naive-ui'
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
-
-import { useMainWindowUiStore } from '@main-window/shards/main-window-ui/store'
 
 import { LCU_ENDPOINTS } from './lcu-endpoints'
 
@@ -287,7 +269,6 @@ const { t } = useTranslation()
 const lc = useLeagueClientStore()
 const rds = useRendererDebugStore()
 const as = useAppCommonStore()
-const mui = useMainWindowUiStore()
 
 const log = useInstance(LoggerRenderer)
 const app = useInstance(AppCommonRenderer)

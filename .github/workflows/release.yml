@@ -81,7 +81,7 @@ jobs:
           NODE
 
       - name: Unit tests (TFT + update)
-        run: yarn vitest run src/shared/tft src/main/shards/akari-api src/main/shards/self-update
+        run: yarn vitest run src/shared/tft src/shared/tencent src/main/shards/tencent-data src/main/shards/akari-api src/main/shards/self-update
 
       - name: Build package
         run: yarn build:win
@@ -95,7 +95,7 @@ jobs:
           const pkg = require('./package.json')
           const files = fs.readdirSync('dist').filter((n) => n.endsWith('.7z'))
           if (files.length !== 1) throw new Error(`expected one .7z, got ${files.join(', ')}`)
-          const target = `league-akari-tft-win-x64-${pkg.version}.7z`
+          const target = `haru-lotf-win-x64-${pkg.version}.7z`
           fs.renameSync(path.join('dist', files[0]), path.join('dist', target))
           console.log(files[0], '->', target)
           NODE

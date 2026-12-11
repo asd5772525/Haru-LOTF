@@ -1,62 +1,5 @@
 <template>
   <div class="common-buttons" :class="{ blurred: mws.focus === 'blurred' }">
-    <!-- notice -->
-    <NPopover
-      :z-index="TITLE_BAR_TOOLTIP_Z_INDEX"
-      :show="shouldShowNoticeTooltip || noticeTooltipShow"
-      @update:show="(v) => (noticeTooltipShow = v)"
-    >
-      <template #trigger>
-        <div class="common-button-outer" @click="sn.showNoticeModal()">
-          <NBadge dot :show="shouldShowNoticeBadge" :offset="[-4, 4]">
-            <div class="common-button-inner">
-              <NIcon><Notification /></NIcon>
-            </div>
-          </NBadge>
-        </div>
-      </template>
-
-      <template v-if="sns.noticeSummary">
-        <div>
-          <div class="font-bold text-black/80 dark:text-white/80">
-            {{ t('titlebar.actions.noticeSummary') }}
-          </div>
-          <div class="my-2 h-px bg-black/10 dark:bg-white/10"></div>
-          <div class="mb-2 max-w-100 text-xs text-black/80 dark:text-white/80">
-            {{ sns.noticeSummary }}
-          </div>
-          <div class="flex justify-end gap-2">
-            <NButton
-              size="tiny"
-              @click="setRead()"
-              v-if="
-                aks.notice?.severity !== 'low' && sns.lastNoticeRevision !== aks.notice?.revision
-              "
-              >{{ t('titlebar.actions.noticeOk') }}</NButton
-            >
-            <NButton size="tiny" type="primary" @click="sn.showNoticeModal()">{{
-              t('titlebar.actions.noticeSeeMore')
-            }}</NButton>
-          </div>
-        </div>
-      </template>
-      <template v-else>
-        {{ t('titlebar.actions.notice') }}
-      </template>
-    </NPopover>
-
-    <!-- github -->
-    <NTooltip :z-index="TITLE_BAR_TOOLTIP_Z_INDEX">
-      <template #trigger>
-        <div class="common-button-outer" @click="handleToGithub">
-          <div class="common-button-inner">
-            <NIcon><LogoGithub /></NIcon>
-          </div>
-        </div>
-      </template>
-      {{ t('titlebar.actions.github') }}
-    </NTooltip>
-
     <!-- aux window -->
     <HorizontalExpand :show="aws.settings.enabled" class="h-full">
       <NTooltip :z-index="TITLE_BAR_TOOLTIP_Z_INDEX">
@@ -126,7 +69,6 @@ import OpggIcon from '@renderer-shared/assets/icon/OpggIcon.vue'
 import SpinningIcon from '@renderer-shared/assets/icon/SpinningIcon.vue'
 import HorizontalExpand from '@renderer-shared/components/HorizontalExpand.vue'
 import { useInstance } from '@renderer-shared/shards'
-import { useAkariApiStore } from '@renderer-shared/shards/akari-api/store'
 import { AppCommonRenderer } from '@renderer-shared/shards/app-common'
 import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
 import { useBackgroundTasksStore } from '@renderer-shared/shards/background-tasks/store'
@@ -136,7 +78,6 @@ import {
   useMainWindowStore,
   useOpggWindowStore
 } from '@renderer-shared/shards/window-manager/store'
-import { LEAGUE_AKARI_GITHUB } from '@shared/constants/common'
 import {
   AppThemeId,
   AppThemeSetting,
@@ -145,16 +86,13 @@ import {
   getThemeColorTheme,
   isAppThemeSetting
 } from '@shared/types/app-theme'
-import { Checkmark, Notification } from '@vicons/carbon'
+import { Checkmark } from '@vicons/carbon'
 import { Window24Filled } from '@vicons/fluent'
-import { ColorPaletteOutline, LogoGithub } from '@vicons/ionicons5'
+import { ColorPaletteOutline } from '@vicons/ionicons5'
 import { useTranslation } from 'i18next-vue'
-import { NBadge, NButton, NDropdown, NIcon, NPopover, NTag, NTooltip } from 'naive-ui'
+import { NDropdown, NIcon, NPopover, NTag, NTooltip } from 'naive-ui'
 import { DropdownMixedOption } from 'naive-ui/es/dropdown/src/interface'
-import { computed, h, ref } from 'vue'
-
-import { SimpleNotificationsRenderer } from '@main-window/shards/simple-notifications'
-import { useSimpleNotificationsStore } from '@main-window/shards/simple-notifications/store'
+import { computed, h } from 'vue'
 
 import BackgroundTasks from '../BackgroundTasks.vue'
 
@@ -163,11 +101,8 @@ const { t } = useTranslation()
 const mws = useMainWindowStore()
 const aws = useAuxWindowStore()
 const ows = useOpggWindowStore()
-const aks = useAkariApiStore()
-const sns = useSimpleNotificationsStore()
 const as = useAppCommonStore()
 const wm = useInstance(WindowManagerRenderer)
-const sn = useInstance(SimpleNotificationsRenderer)
 const app = useInstance(AppCommonRenderer)
 
 const bts = useBackgroundTasksStore()
@@ -194,10 +129,6 @@ const handleShowAuxWindow = () => {
 
 const handleShowOpggWindow = () => {
   wm.opggWindow.show()
-}
-
-const handleToGithub = () => {
-  window.open(LEAGUE_AKARI_GITHUB, '_blank')
 }
 
 const themeToneLabel = (id: AppThemeId) => {
@@ -284,28 +215,6 @@ const handleThemeSelect = (key: string | number) => {
   if (isAppThemeSetting(key)) {
     app.setTheme(key)
   }
-}
-
-const shouldShowNoticeBadge = computed(() => {
-  return (
-    aks.notice !== null &&
-    (aks.notice.severity === 'medium' || aks.notice.severity === 'high') &&
-    sns.lastNoticeRevision !== aks.notice.revision
-  )
-})
-
-const noticeTooltipShow = ref(false)
-const shouldShowNoticeTooltip = computed(() => {
-  return (
-    aks.notice !== null &&
-    aks.notice.summary &&
-    aks.notice.severity === 'medium' &&
-    sns.lastNoticeRevision !== aks.notice.revision
-  )
-})
-
-const setRead = () => {
-  sns.lastNoticeRevision = aks.notice?.revision ?? null
 }
 </script>
 

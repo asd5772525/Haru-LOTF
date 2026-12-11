@@ -35,7 +35,7 @@ describe('StorageDatabaseLifecycle', () => {
 
   it('backs up a corrupt database and rebuilds it from version zero', async () => {
     const tempDir = mkdtempSync(join(tmpdir(), 'league-akari-storage-'))
-    const dbPath = join(tempDir, 'LeagueAkari.db')
+    const dbPath = join(tempDir, 'Haru-LOTF.db')
     const databaseFiles = ['', '-wal', '-shm', '-journal']
 
     try {

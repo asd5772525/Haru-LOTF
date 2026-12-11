@@ -34,7 +34,7 @@ playerTags:
     cancel: Cancel
     placeholder: Enter the tag for player {{name}}
 akariScore:
-  title: Akari Score
+  title: Score
   na: N/A
   noFixedCap: No fixed cap
   parts:
@@ -565,7 +565,7 @@ playerTabs:
     deletePopconfirm: Confirm to delete this tag?
   summary:
     title: Overview
-    akariScore: Akari Score
+    akariScore: Score
     na: N/A
     avgKda: Average KDA
     avgKp: Kill Participation

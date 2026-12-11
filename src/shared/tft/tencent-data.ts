@@ -245,3 +245,27 @@ export function countDistinctByCost(chess: TftChess[]) {
   for (const c of shopChampions(chess)) counts[c.cost]++
   return counts
 }
+
+/** 某个英雄在推荐阵容中的出装统计（按出现次数排序） */
+export function heroItemStats(lineups: TftLineup[], heroId: string) {
+  const counts = new Map<string, number>()
+  let carried = 0
+  for (const l of lineups) {
+    for (const h of l.heroes) {
+      if (h.heroId !== heroId || h.equipment.length === 0) continue
+      carried++
+      for (const e of h.equipment) counts.set(e, (counts.get(e) ?? 0) + 1)
+    }
+  }
+  return {
+    /** 有多少个阵容给这个英雄配了装备 */
+    carried,
+    items: [...counts.entries()]
+      .map(([key, count]) => ({ key, count }))
+      .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key))
+  }
+}
+
+export function lineupsWithHero(lineups: TftLineup[], heroId: string) {
+  return lineups.filter((l) => l.heroes.some((h) => h.heroId === heroId))
+}

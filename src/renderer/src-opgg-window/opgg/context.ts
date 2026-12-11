@@ -3,7 +3,13 @@ import { useOpggStore } from '@opgg-window/shards/opgg/store'
 import { useStableComputed } from '@renderer-shared/composables/useStableComputed'
 import { useInstance } from '@renderer-shared/shards'
 import { useAutoChampConfigStore } from '@renderer-shared/shards/auto-champ-config/store'
+import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
+import {
+  TENCENT_DATA_NAMESPACE as TENCENT_DATA_MAIN_NAMESPACE,
+  type TencentHextechRank,
+  tencentRankToKiwiAugments
+} from '@shared/tencent/hextech-rank'
 import {
   ModeType,
   OpggAramMayhemChampionAugmentsResponse,
@@ -52,6 +58,10 @@ export type OpggContext = {
   champion: Ref<OpggChampionBuildResponse | null>
 
   kiwiAugments: Ref<OpggAramMayhemChampionAugmentsResponse | null>
+  /** 海克斯大乱斗强化符文排行的数据来源 */
+  kiwiAugmentsSource: Ref<'tencent' | 'opgg' | null>
+  /** 腾讯数据的统计日期，如 20261210 */
+  kiwiAugmentsStatDate: Ref<string | null>
 
   isLoading: Ref<boolean>
 
@@ -160,6 +170,9 @@ export function provideOpgg() {
 
   // 目前 op.gg 榜单依然采用 aram 总榜，但额外加了 Kiwi 模式的 augments 榜单
   const kiwiAugments = shallowRef<OpggAramMayhemChampionAugmentsResponse | null>(null)
+  const kiwiAugmentsSource = ref<'tencent' | 'opgg' | null>(null)
+  const kiwiAugmentsStatDate = ref<string | null>(null)
+  const ipc = useInstance(AkariIpcRenderer)
 
   const queueKeeper = new QueueKeeper([{ id: 'default' }])
 
@@ -285,17 +298,34 @@ export function provideOpgg() {
       }
 
       let updatedKiwiAugmentsData: OpggAramMayhemChampionAugmentsResponse | null = null
+      let updatedKiwiAugmentsSource: 'tencent' | 'opgg' | null = null
+      let updatedKiwiAugmentsStatDate: string | null = null
 
-      // 特例判定
+      // 海克斯大乱斗：优先使用腾讯掌盟的国服数据，失败时回退到 OP.GG
       if (targetChampionId && targetMode === 'aram') {
-        const { data: kiwiAugmentsData } = await queueKeeper.add(
-          'default',
-          'opgg-load-kiwi-augments',
-          ({ signal }) => og.api.getAramMayhemChampionAugments(targetChampionId, { signal }),
-          { tags: ['opgg-group'] }
-        )
+        const tencent = await ipc
+          .call<TencentHextechRank | null>(
+            TENCENT_DATA_MAIN_NAMESPACE,
+            'getHextechAugmentRank',
+            targetChampionId
+          )
+          .catch(() => null)
 
-        updatedKiwiAugmentsData = kiwiAugmentsData
+        if (tencent && tencent.augments.length) {
+          updatedKiwiAugmentsData = tencentRankToKiwiAugments(tencent)
+          updatedKiwiAugmentsSource = 'tencent'
+          updatedKiwiAugmentsStatDate = tencent.statDate
+        } else {
+          const { data: kiwiAugmentsData } = await queueKeeper.add(
+            'default',
+            'opgg-load-kiwi-augments',
+            ({ signal }) => og.api.getAramMayhemChampionAugments(targetChampionId, { signal }),
+            { tags: ['opgg-group'] }
+          )
+
+          updatedKiwiAugmentsData = kiwiAugmentsData
+          updatedKiwiAugmentsSource = 'opgg'
+        }
       }
 
       // commit
@@ -316,6 +346,8 @@ export function provideOpgg() {
 
       // 会在模式不匹配时主动清空
       kiwiAugments.value = updatedKiwiAugmentsData
+      kiwiAugmentsSource.value = updatedKiwiAugmentsSource
+      kiwiAugmentsStatDate.value = updatedKiwiAugmentsStatDate
     } catch (error) {
       if (isAbortError(error)) {
         return
@@ -570,6 +602,8 @@ export function provideOpgg() {
     champion,
 
     kiwiAugments,
+    kiwiAugmentsSource,
+    kiwiAugmentsStatDate,
 
     isLoading,
 

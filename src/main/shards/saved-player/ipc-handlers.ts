@@ -81,7 +81,7 @@ export class SavedPlayerIpcHandlers {
 
     ipc.onCall(namespace, 'exportTaggedPlayersToJsonFile', async () => {
       const result = await dialog.showSaveDialog(this._getMainWindow(), {
-        defaultPath: 'league-akari-tagged-players.json',
+        defaultPath: 'haru-lotf-tagged-players.json',
         filters: [{ name: 'JSON', extensions: ['json'] }]
       })
 
@@ -95,7 +95,7 @@ export class SavedPlayerIpcHandlers {
 
     ipc.onCall(namespace, 'importTaggedPlayersFromJsonFile', async () => {
       const result = await dialog.showOpenDialog(this._getMainWindow(), {
-        defaultPath: 'league-akari-tagged-players.json',
+        defaultPath: 'haru-lotf-tagged-players.json',
         filters: [{ name: 'JSON', extensions: ['json'] }]
       })
 

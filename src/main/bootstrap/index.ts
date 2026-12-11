@@ -31,6 +31,7 @@ import { SettingFactoryMain } from '@main/shards/setting-factory'
 import { SgpMain } from '@main/shards/sgp'
 import { StatisticsMain } from '@main/shards/statistics'
 import { StorageMain } from '@main/shards/storage'
+import { TencentDataMain } from '@main/shards/tencent-data'
 import { TrayMain } from '@main/shards/tray'
 import { WindowManagerMain } from '@main/shards/window-manager'
 import { DEEP_LINK_PROTOCOL } from '@main/utils/deep-link'
@@ -236,7 +237,7 @@ export function bootstrap() {
   AkariProtocolMain.register()
 
   logger.info({
-    message: `League Akari ${app.getVersion()}`,
+    message: `Haru-LOTF ${app.getVersion()}`,
     namespace: 'app'
   })
 
@@ -333,6 +334,7 @@ export function bootstrap() {
     manager.use(AutoChampionConfigMain)
     manager.use(AutoGameflowMain)
     manager.use(AutoMiscMain)
+    manager.use(TencentDataMain)
     manager.use(AutoSelectMain)
     manager.use(InGameSendMain)
     manager.use(OngoingGameMain)

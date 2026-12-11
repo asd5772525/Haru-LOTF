@@ -21,7 +21,7 @@ const githubRelease = {
   published_at: '2026-12-11T10:00:00Z',
   assets: [
     {
-      name: 'league-akari-win-x64-1.6.0.7z',
+      name: 'haru-lotf-win-x64-1.6.0.7z',
       size: 2048,
       content_type: 'application/octet-stream',
       browser_download_url: 'https://github.com/me/repo/releases/download/v1.6.0/a.7z'
@@ -54,7 +54,7 @@ describe('release loader (GitHub)', () => {
     )
     expect((context.api as any).getLatestRelease).not.toHaveBeenCalled()
     expect(release.version).toBe('1.6.0')
-    expect(context.state.latestRelease?.artifacts[0].fileName).toBe('league-akari-win-x64-1.6.0.7z')
+    expect(context.state.latestRelease?.artifacts[0].fileName).toBe('haru-lotf-win-x64-1.6.0.7z')
     expect(context.state.isUpdatingLatestRelease).toBe(false)
   })
 

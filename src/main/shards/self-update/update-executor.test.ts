@@ -59,9 +59,9 @@ function createRelease(): SelfUpdateReleaseInfo {
     artifact: {
       platform: 'win32',
       arch: 'x64',
-      fileName: 'LeagueAkari-2.0.0-win.7z',
+      fileName: 'haru-lotf-win-x64-2.0.0.7z',
       size: 100,
-      downloadUrl: 'https://example.com/LeagueAkari-2.0.0-win.7z',
+      downloadUrl: 'https://example.com/haru-lotf-win-x64-2.0.0.7z',
       contentType: 'application/x-7z-compressed',
       sha256: null
     }

@@ -14,7 +14,7 @@ describe('updater command arguments', () => {
       '--lang',
       'zh-CN',
       '--executable',
-      'LeagueAkari.exe',
+      'Haru-LOTF.exe',
       'apply',
       '--archive',
       String.raw`C:\Users\Administrator\AppData\Roaming\league-akari\NewUpdates\league-akari-win-x64.7z`,
@@ -28,7 +28,7 @@ describe('updater command arguments', () => {
   test('passes uninstall paths containing spaces without command-shell quotes', () => {
     const args = createUninstallUpdaterArguments({
       locale: 'en',
-      appIds: ['league-akari', 'league-akari-dev'],
+      appIds: ['haru-lotf', 'haru-lotf-dev'],
       appPath: String.raw`C:\League Akari`,
       dataPath: String.raw`C:\Users\Akari User\AppData\Roaming\league-akari`
     })

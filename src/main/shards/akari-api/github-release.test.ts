@@ -13,11 +13,11 @@ const release = {
   published_at: '2026-12-11T10:00:00Z',
   assets: [
     {
-      name: 'league-akari-win-x64-1.6.0.7z',
+      name: 'haru-lotf-win-x64-1.6.0.7z',
       size: 123,
       content_type: 'application/octet-stream',
       browser_download_url:
-        'https://github.com/me/repo/releases/download/v1.6.0/league-akari-win-x64-1.6.0.7z',
+        'https://github.com/me/repo/releases/download/v1.6.0/haru-lotf-win-x64-1.6.0.7z',
       digest: 'sha256:abc'
     },
     {

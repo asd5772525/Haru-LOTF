@@ -45,7 +45,7 @@ export class SettingFactoryIpcHandlers {
 
     ipc.onCall(namespace, 'exportSettingsToJsonFile', async () => {
       const result = await dialog.showSaveDialog(this._getMainWindow(), {
-        defaultPath: 'league-akari-settings.json',
+        defaultPath: 'haru-lotf-settings.json',
         filters: [{ name: 'JSON', extensions: ['json'] }]
       })
 
@@ -59,7 +59,7 @@ export class SettingFactoryIpcHandlers {
 
     ipc.onCall(namespace, 'importSettingsFromJsonFile', async () => {
       const result = await dialog.showOpenDialog(this._getMainWindow(), {
-        defaultPath: 'league-akari-settings.json',
+        defaultPath: 'haru-lotf-settings.json',
         filters: [{ name: 'JSON', extensions: ['json'] }]
       })
 

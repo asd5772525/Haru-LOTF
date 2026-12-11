@@ -260,7 +260,7 @@ settings:
         showAverageVisionScoreTag:
           label: 场均视野得分
         showAkariScoreTag:
-          label: Akari Score
+          label: 综合评分
         showAverageKillDamageEfficiencyTag:
           label: 场均击杀伤害效率
   multiWindow:
@@ -355,15 +355,15 @@ settings:
         label: 隐藏敏感信息
         description: 隐藏所有敏感信息 (玩家 ID，区服等)
       useAkariStyledName:
-        label: 使用 Akari 风格的名字
-        description: 使用 Akari 风格的占位名字
+        label: 使用风格化的名字
+        description: 使用风格化的占位名字
       contentProtection:
         label: 内容保护
         description: 启用内容保护，将禁止其他应用捕获窗口内容。注意，这可能会影响一些屏幕录制工具的正常使用
   debug:
     title: 调试
     electron:
-      title: Akari's Electron
+      title: Electron
       devTools:
         label: 开发者工具
         description: Toggle DevTools
@@ -489,7 +489,7 @@ settings:
     errorExport: 导出被标记玩家失败：{{reason}}
   about:
     title: 关于
-    descriptionBefore: ' 是开源软件，专注于提供一些额外的功能，以辅助英雄联盟的游戏体验，其几乎所有实现都依赖'
+    descriptionBefore: '自用的英雄联盟 / 云顶之弈辅助工具，基于开源项目修改。功能均通过客户端 LCU 接口实现。'
     actions:
       github: GitHub
     stats:
@@ -499,7 +499,7 @@ settings:
       loading: 加载中
       unknown: 未知
       rabiTag: 内测版
-    copyright: © 2026 Hanxven. 本软件为开源软件，遵循 MIT 许可证。
+    copyright: 遵循 MIT 许可证。引用的开源项目见 README。
   shortcutSelector:
     title: 快捷键设定
     hint: 按下按键以记录快捷键

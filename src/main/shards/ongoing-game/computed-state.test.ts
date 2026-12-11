@@ -9,9 +9,6 @@ import {
   getLiveTeams
 } from './computed-state'
 
-vi.mock('@resources/magic/magic.darwin-arm64.node?asset&asarUnpack', () => ({
-  default: 'magic.darwin-arm64.node'
-}))
 vi.mock('@resources/magic/magic.win32-x64.node?asset&asarUnpack', () => ({
   default: 'magic.win32-x64.node'
 }))

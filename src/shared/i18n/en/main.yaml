@@ -13,7 +13,6 @@ tray:
   adjustAllWindowPositions: Adjust All Window Positions
 
 windowOpenHandler:
-  toAkari: To $t(common:appName) GitHub ❤️
   toExternalLink: To external site {{target}}
 
 auto-gameflow-main:
@@ -88,13 +87,13 @@ client-installation-main:
   jumpList:
     launchTcls:
       title: Launch TCLS Client
-      description: Open League Akari and launch TCLS client
+      description: Open Haru-LOTF and launch TCLS client
     launchRiot:
       title: Launch Riot Client
-      description: Open League Akari launch Riot client
+      description: Open Haru-LOTF launch Riot client
     launchWeGame:
       title: Launch WeGame
-      description: Open League Akari and launch WeGame
+      description: Open Haru-LOTF and launch WeGame
 
 in-game-send-main:
   presets:

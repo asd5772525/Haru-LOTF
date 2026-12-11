@@ -16,6 +16,15 @@
             :options="qualityOptions"
             class="!w-[120px]"
           />
+          <NSelect
+            v-model:value="heroFilter"
+            size="small"
+            filterable
+            clearable
+            placeholder="按英雄找阵容"
+            :options="heroOptions"
+            class="!w-[170px]"
+          />
           <NButton size="small" secondary :loading="isLoading" @click="load(true)">刷新</NButton>
           <label class="flex items-center gap-1 text-xs">
             <NSwitch
@@ -39,6 +48,27 @@
         <NAlert v-if="!lcs.isConnected" type="info" class="mb-3" :show-icon="false">
           连接客户端后可一键复制阵容码，在云顶「阵容规划器」里粘贴后，商店会高亮提醒拿这些英雄。
         </NAlert>
+
+        <div
+          v-if="heroFilter && heroStats"
+          class="mb-3 flex flex-wrap items-center gap-2 rounded-md bg-black/5 p-2 text-xs dark:bg-white/8"
+        >
+          <TftChampionAvatar :champion="chessById.get(heroFilter)" :size="32" />
+          <span>
+            {{ chessById.get(heroFilter)?.name }} 出现在 {{ filtered.length }} 个推荐阵容里<template
+              v-if="heroStats.carried"
+              >，{{ heroStats.carried }} 个让它带装备。常见装备：</template
+            ><template v-else>，没有阵容让它带装备。</template>
+          </span>
+          <div
+            v-for="item in heroStats.items.slice(0, 6)"
+            :key="item.key"
+            class="flex items-center gap-1"
+          >
+            <img :src="equipByKey.get(item.key)?.image" class="h-5 w-5 rounded-sm" />
+            <span>{{ equipByKey.get(item.key)?.name ?? item.key }} ×{{ item.count }}</span>
+          </div>
+        </div>
 
         <div v-if="isLoading && !lineups.length" class="py-10 text-center"><NSpin /></div>
         <NEmpty v-else-if="!filtered.length" description="没有匹配的阵容" class="py-10" />
@@ -121,13 +151,14 @@ import {
   NSwitch,
   NTag
 } from 'naive-ui'
+import { heroItemStats, shopChampions } from '@shared/tft/tencent-data'
 import { computed, onMounted, reactive, ref } from 'vue'
 
 import TftChampionAvatar from './TftChampionAvatar.vue'
 import { useTeamCode } from './use-team-code'
 import { useTftData } from './use-tft-data'
 
-const { lineups, chessById, equipByKey, meta, savedAt, isLoading, error, fromCache, load } =
+const { lineups, chess, chessById, equipByKey, meta, savedAt, isLoading, error, fromCache, load } =
   useTftData()
 const { copyTeamCode, lcs } = useTeamCode()
 const gameflow = useInstance(AutoGameflowRenderer)
@@ -135,6 +166,18 @@ const gameflowStore = useAutoGameflowStore()
 
 const keyword = ref('')
 const qualityFilter = ref('all')
+const heroFilter = ref<string | null>(null)
+
+const heroOptions = computed(() =>
+  shopChampions(chess.value)
+    .slice()
+    .sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name, 'zh'))
+    .map((c) => ({ label: `${c.name}（${c.cost}费）`, value: c.heroId }))
+)
+
+const heroStats = computed(() =>
+  heroFilter.value ? heroItemStats(lineups.value, heroFilter.value) : null
+)
 const qualityOptions = [
   { label: '全部评级', value: 'all' },
   { label: 'S 及以上', value: 'S' },
@@ -150,6 +193,7 @@ const qualityType = (q: string) =>
 const filtered = computed(() => {
   const kw = keyword.value.trim().toLowerCase()
   return lineups.value.filter((l) => {
+    if (heroFilter.value && !l.heroes.some((h) => h.heroId === heroFilter.value)) return false
     if (qualityFilter.value === 'S' && !l.quality.startsWith('S')) return false
     if (qualityFilter.value === 'A' && !(l.quality.startsWith('S') || l.quality === 'A'))
       return false

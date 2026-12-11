@@ -1,5 +1,5 @@
-appId: sugar.cocoa.league-akari
-productName: League Akari
+appId: local.haru-lotf
+productName: Haru-LOTF
 directories:
   buildResources: build
 files:
@@ -37,24 +37,15 @@ electronLanguages:
   - en-US
 
 afterPack: ./scripts/trim-packaged-app.cjs
-afterSign: ./scripts/macos/ensure-codesign.cjs
 
 asarUnpack:
   - resources/**
 win:
   target:
     - 7z
-  executableName: LeagueAkari
+  executableName: Haru-LOTF
   icon: resources/LA_ICON.ico
 
-mac:
-  target:
-    - dmg
-    - zip
-  category: public.app-category.utilities
-  icon: build/icon.png
-dmg:
-  artifactName: ${name}-${version}.${ext}
 asar: true
 electronFuses:
   enableEmbeddedAsarIntegrityValidation: true

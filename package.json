@@ -1,11 +1,8 @@
 {
-  "name": "league-akari",
+  "name": "haru-lotf",
   "version": "1.6.0",
-  "author": {
-    "name": "hanxven",
-    "email": "hanxven@gmail.com"
-  },
-  "description": "League Akari",
+  "productName": "Haru-LOTF",
+  "description": "LoL / TFT helper (personal build)",
   "main": "./out/main/main.js",
   "scripts": {
     "format": "prettier --write .",
@@ -17,16 +14,12 @@
     "start": "electron-vite preview",
     "dev": "electron-vite dev --watch -- --inspect",
     "dev:no-watch": "electron-vite dev -- --inspect",
-    "storybook": "storybook dev -p 6006",
-    "build:storybook": "storybook build",
     "build:native:win": "node native/win32-x64/scripts/build.js",
     "build": "npm run typecheck && electron-vite build",
-    "benchmark:radix": "node scripts/run-radix-benchmark.mjs",
     "postinstall": "node scripts/clear-electron-rebuild-metadata.cjs",
     "build:win": "npm run build && electron-builder --win --config",
     "build:win:native": "npm run build:native:win && npm run build:win",
-    "gen-types": "tsc --declaration --emitDeclarationOnly --outDir ./out/types -p tsconfig.node.json",
-    "build:mac": "npm run build && electron-builder --mac --config"
+    "gen-types": "tsc --declaration --emitDeclarationOnly --outDir ./out/types -p tsconfig.node.json"
   },
   "dependencies": {
     "@babel/runtime": "^8.0.0",
@@ -50,9 +43,7 @@
   "devDependencies": {
     "@codemirror/lang-javascript": "^6.2.5",
     "@electron-toolkit/tsconfig": "^2.0.0",
-    "@electron/notarize": "^3.1.1",
     "@modyfi/vite-plugin-yaml": "^1.1.1",
-    "@storybook/vue3-vite": "^10.4.6",
     "@swc/core": "^1.15.43",
     "@tailwindcss/vite": "^4.3.2",
     "@trivago/prettier-plugin-sort-imports": "^6.0.2",
@@ -99,7 +90,6 @@
     "quick-lru": "^7.3.0",
     "safe-stable-stringify": "^2.5.0",
     "semver": "^7.8.5",
-    "storybook": "^10.4.6",
     "tailwindcss": "^4.3.2",
     "typescript": "^6.0.3",
     "vfonts": "^0.0.3",

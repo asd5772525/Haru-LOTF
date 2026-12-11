@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import {
   countDistinctByCost,
+  heroItemStats,
+  lineupsWithHero,
   parseChess,
   parseEquips,
   parseLineups,
@@ -136,5 +138,46 @@ describe('tencent tft data', () => {
     ])
     expect(lineups[0].author).toBe('作者')
     expect(lineups[0].coreHeroIds).toEqual(['DA_Jax19'])
+  })
+})
+
+describe('hero lookups', () => {
+  const mk = (id: string, heroes: [string, string[]][]) => ({
+    id,
+    name: id,
+    quality: 'S',
+    season: '',
+    version: '',
+    updatedAt: '',
+    needLevel: null,
+    heroes: heroes.map(([heroId, equipment]) => ({ heroId, equipment, star: 1, location: '' })),
+    coreHeroIds: [],
+    equipmentInfo: '',
+    hexInfo: '',
+    earlyRound: '',
+    midRound: '',
+    author: ''
+  })
+  const lineups = [
+    mk('a', [
+      ['Jax', ['X', 'Y', 'Z']],
+      ['Ahri', []]
+    ]),
+    mk('b', [['Jax', ['X', 'Y', 'W']]]),
+    mk('c', [['Ahri', ['Q']]])
+  ]
+
+  it('counts items carried by a hero', () => {
+    const s = heroItemStats(lineups, 'Jax')
+    expect(s.carried).toBe(2)
+    expect(s.items.slice(0, 2)).toEqual([
+      { key: 'X', count: 2 },
+      { key: 'Y', count: 2 }
+    ])
+    expect(heroItemStats(lineups, 'Nobody')).toEqual({ carried: 0, items: [] })
+  })
+
+  it('filters lineups by hero', () => {
+    expect(lineupsWithHero(lineups, 'Ahri').map((l) => l.id)).toEqual(['a', 'c'])
   })
 })

@@ -13,7 +13,6 @@ tray:
   adjustAllWindowPositions: 调整所有窗口的位置
 
 windowOpenHandler:
-  toAkari: 将转到 $t(common:appName) 的项目主页 ❤️
   toExternalLink: 将跳转到外部链接 {{target}}
 
 auto-gameflow-main:
@@ -88,13 +87,13 @@ client-installation-main:
   jumpList:
     launchTcls:
       title: 启动 TCLS 客户端
-      description: 启动 League Akari 并启动 TCLS 客户端
+      description: 启动 Haru-LOTF 并启动 TCLS 客户端
     launchRiot:
       title: 启动 Riot 客户端
-      description: 启动 League Akari 并启动 Riot 客户端
+      description: 启动 Haru-LOTF 并启动 Riot 客户端
     launchWeGame:
       title: 启动 WeGame
-      description: 启动 League Akari 并启动 WeGame
+      description: 启动 Haru-LOTF 并启动 WeGame
 
 in-game-send-main:
   presets:

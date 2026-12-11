@@ -17,10 +17,8 @@ import {
 } from './context'
 import { registerDeclarationModal } from './declaration-modal'
 import { createElevatedStartupNotificationSetup } from './elevated-startup-notification'
-import { registerFunnyPricingModal } from './funny-pricing-modal'
 import { watchSpecialKeyboardCombo } from './keyboard-combo-controller'
 import { registerNewReleaseModal } from './new-release-modal'
-import { registerNoticeModal } from './notice-modal'
 import { watchQueueingProgress } from './queueing-progress-task'
 import { useSimpleNotificationsStore } from './store'
 import { setupStreamerModeNotifications } from './streamer-mode-notifications'
@@ -49,7 +47,7 @@ export class SimpleNotificationsRenderer implements IAkariShardInitDispose {
   constructor(
     @Dep(ClientInstallationRenderer) readonly clientInstallation: ClientInstallationRenderer,
     @Dep(AppCommonRenderer) readonly appCommon: AppCommonRenderer,
-    @Dep(SettingUtilsRenderer) private readonly settingUtils: SettingUtilsRenderer,
+    @Dep(SettingUtilsRenderer) readonly settingUtils: SettingUtilsRenderer,
     @Dep(LeagueClientRenderer) leagueClient: LeagueClientRenderer,
     @Dep(SetupInAppScopeRenderer) private readonly setupInAppScope: SetupInAppScopeRenderer,
     @Dep(LeagueClientUxRenderer) readonly leagueClientUx: LeagueClientUxRenderer,
@@ -67,18 +65,8 @@ export class SimpleNotificationsRenderer implements IAkariShardInitDispose {
   }
 
   async onInit() {
-    const simpleNotificationsStore = useSimpleNotificationsStore()
-
-    await this.settingUtils.savedPropVue(
-      SimpleNotificationsRenderer.id,
-      simpleNotificationsStore,
-      'lastNoticeRevision'
-    )
-
     registerDeclarationModal(this.context)
-    registerNoticeModal(this.context)
     registerNewReleaseModal(this.context)
-    registerFunnyPricingModal(this.context)
 
     this.setupInAppScope.addSetupFn(createElevatedStartupNotificationSetup())
     this.setupInAppScope.addSetupFn(() => watchSpecialKeyboardCombo())
@@ -91,11 +79,6 @@ export class SimpleNotificationsRenderer implements IAkariShardInitDispose {
     this.setupInAppScope.addSetupFn(() => watchAutoReconnectNotification())
     this.setupInAppScope.addSetupFn(() => watchRunInTempDirWarning())
     this.setupInAppScope.addSetupFn(() => watchUpdateDownloadFailed(this.context))
-  }
-
-  showNoticeModal() {
-    const simpleNotificationsStore = useSimpleNotificationsStore()
-    simpleNotificationsStore.showNoticeModal = true
   }
 
   showNewReleaseModal() {

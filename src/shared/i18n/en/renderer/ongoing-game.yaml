@@ -225,7 +225,7 @@ ongoingGame:
     winningStreakPopover_other: Currently on a winning streak of {{count}} games. Great job!
     losingStreakPopover_one: Currently on a losing streak of {{count}} game.
     losingStreakPopover_other: Currently on a losing streak of {{count}} games.
-    akariScorePopoverDescription: Akari Score summarizes selected recent player metrics and is for reference only.
+    akariScorePopoverDescription: Score summarizes selected recent player metrics and is for reference only.
     suspiciousFlashPosition: SusFlash
     suspiciousFlashPositionPopoverTitle: Flash Position Distribution
     suspiciousFlashPositionPopoverDescription: This player has recently used Flash on both D and F, so the key preference looks inconsistent.

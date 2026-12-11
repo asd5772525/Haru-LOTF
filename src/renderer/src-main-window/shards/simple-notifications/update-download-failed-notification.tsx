@@ -31,7 +31,7 @@ export function watchUpdateDownloadFailed(context: SimpleNotificationsRendererCo
               type="primary"
               size="tiny"
               onClick={() => {
-                showNoticeModal()
+                showNewReleaseModal()
                 no.destroy()
               }}
             >
@@ -44,7 +44,7 @@ export function watchUpdateDownloadFailed(context: SimpleNotificationsRendererCo
   })
 }
 
-function showNoticeModal() {
+function showNewReleaseModal() {
   const simpleNotificationsStore = useSimpleNotificationsStore()
-  simpleNotificationsStore.showNoticeModal = true
+  simpleNotificationsStore.showNewReleaseModal = true
 }

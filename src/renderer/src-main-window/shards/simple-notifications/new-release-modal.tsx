@@ -78,7 +78,6 @@ export function registerNewReleaseModal(context: SimpleNotificationsRendererCont
         const u = new URL(url)
 
         if (u.pathname === '/overlays/release-modal') {
-          simpleNotificationsStore.showNoticeModal = false
           simpleNotificationsStore.showNewReleaseModal = true
         }
       })

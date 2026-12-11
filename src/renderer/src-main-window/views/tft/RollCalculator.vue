@@ -29,6 +29,7 @@
           </NRadioGroup>
           <NCheckbox v-model:checked="showLowCost">显示 1~3 费</NCheckbox>
           <NButton size="small" secondary @click="reset">清空记录</NButton>
+          <NCheckbox v-model:checked="autoReset">新一局云顶自动清空</NCheckbox>
         </div>
 
         <div class="mb-3 text-xs opacity-60">
@@ -105,7 +106,8 @@ import {
   NRadioGroup,
   NScrollbar
 } from 'naive-ui'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 
 import TftChampionAvatar from './TftChampionAvatar.vue'
 import { useTftData } from './use-tft-data'
@@ -116,6 +118,8 @@ const level = ref(8)
 const gold = ref(50)
 const target = ref(9)
 const showLowCost = ref(false)
+const autoReset = ref(true)
+const lcs = useLeagueClientStore()
 const owned = reactive<Record<string, number>>({})
 const taken = reactive<Record<string, number>>({})
 
@@ -160,6 +164,17 @@ const rowClass = (id: string, cost: number) => {
 
 const percent = (v: number) => `${(v * 100).toFixed(v > 0 && v < 0.01 ? 2 : 1)}%`
 const goldText = (v: number) => (Number.isFinite(v) ? `${Math.round(v)} 金币` : '—')
+
+// 新的一局云顶开始时清空上局的记录
+watch(
+  () => lcs.gameflow.phase,
+  (phase, prev) => {
+    const isTft = lcs.gameflow.session?.gameData?.queue?.gameMode === 'TFT'
+    if (autoReset.value && isTft && phase === 'GameStart' && prev !== 'GameStart') {
+      reset()
+    }
+  }
+)
 
 onMounted(() => load())
 </script>

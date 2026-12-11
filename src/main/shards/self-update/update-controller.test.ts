@@ -20,11 +20,11 @@ const releaseInfo: SelfUpdateReleaseInfo = {
   artifact: {
     platform: 'win32',
     arch: 'x64',
-    fileName: 'LeagueAkari-1.6.0-win.7z',
+    fileName: 'haru-lotf-win-x64-1.6.0.7z',
     size: 1024,
     contentType: 'application/x-7z-compressed',
     sha256: null,
-    downloadUrl: 'https://example.com/LeagueAkari-1.6.0-win.7z'
+    downloadUrl: 'https://example.com/haru-lotf-win-x64-1.6.0.7z'
   }
 }
 

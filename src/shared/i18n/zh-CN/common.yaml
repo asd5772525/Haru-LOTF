@@ -1,4 +1,4 @@
-appName: League Akari
+appName: Haru-LOTF
 default: 默认
 
 yes: 是
@@ -162,7 +162,7 @@ championAnalysis:
   games_one: '{{count}} 场对局'
   games_other: '{{count}} 场对局'
   winsLosses: '{{wins}} 胜 {{losses}} 负'
-  akariScore: Akari Score
+  akariScore: 综合评分
   winRate: 胜率
   winningStreak: '{{count}} 连胜'
   losingStreak: '{{count}} 连败'
@@ -208,4 +208,4 @@ championAnalysis:
   collectShort: 收集
 
 app:
-  singleton: 因为 Akari 是独一无二的，所以同一时间只能有一个 Akari
+  singleton: 同一时间只能运行一个 $t(common:appName)

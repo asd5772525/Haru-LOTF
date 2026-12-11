@@ -17,7 +17,7 @@
         </SettingsRow>
         <SettingsRow
           label="语言 / Language"
-          label-description="设置应用的主语言 / Set primary language for League Akari"
+          label-description="设置应用的主语言 / Set primary language"
           :label-width="400"
         >
           <NSelect

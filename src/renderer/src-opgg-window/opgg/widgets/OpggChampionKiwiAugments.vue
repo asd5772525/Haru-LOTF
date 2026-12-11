@@ -16,6 +16,13 @@
           <NCheckbox size="small" v-model:checked="isAugmentsExpanded">
             {{ t('opgg.champion.showAll') }}
           </NCheckbox>
+          <span class="text-[11px] text-black/50 dark:text-white/50">
+            {{
+              kiwiAugmentsSource === 'tencent'
+                ? `数据：腾讯掌盟（国服${statDateText}）`
+                : '数据：OP.GG'
+            }}
+          </span>
           <NSelect
             v-model:value="augmentSort"
             size="tiny"
@@ -56,7 +63,7 @@
             </div>
 
             <div
-              v-if="showAdvancedStats"
+              v-if="showAdvancedStats && kiwiAugmentsSource !== 'tencent'"
               class="ml-auto flex h-4 shrink-0 items-center justify-center rounded bg-black/10 px-1 text-[11px] text-black dark:bg-white/10 dark:text-white"
             >
               {{ t('opgg.champion.augmentPerformance') }}
@@ -66,9 +73,12 @@
             <div
               v-if="showAdvancedStats"
               class="flex h-4 shrink-0 items-center justify-center rounded bg-black/10 px-1 text-[11px] text-black dark:bg-white/10 dark:text-white"
+              :class="{ 'ml-auto': kiwiAugmentsSource === 'tencent' }"
             >
-              {{ t('opgg.champion.augmentPopular') }}
-              <span class="ml-1 font-bold">{{ a.popular }}</span>
+              {{ kiwiAugmentsSource === 'tencent' ? '选取率' : t('opgg.champion.augmentPopular') }}
+              <span class="ml-1 font-bold">{{
+                kiwiAugmentsSource === 'tencent' ? `${a.popular}%` : a.popular
+              }}</span>
             </div>
           </div>
         </div>
@@ -88,7 +98,12 @@ import { computed, ref, watch, watchEffect } from 'vue'
 
 import { useOpgg } from '../context'
 
-const { champion, kiwiAugments } = useOpgg()
+const { champion, kiwiAugments, kiwiAugmentsSource, kiwiAugmentsStatDate } = useOpgg()
+
+const statDateText = computed(() => {
+  const d = kiwiAugmentsStatDate.value
+  return d && /^\d{8}$/.test(d) ? `，${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}` : ''
+})
 const { t } = useTranslation()
 const lcs = useLeagueClientStore()
 
@@ -129,9 +144,17 @@ type KiwiAugmentWithRarity = OpggAramMayhemChampionAugmentItem & {
 
 const augmentSortOptions = computed(() => [
   { label: t('opgg.champion.augmentSort.default'), value: 'default' },
-  { label: t('opgg.champion.augmentSort.performance'), value: 'performance' },
+  ...(kiwiAugmentsSource.value === 'tencent'
+    ? []
+    : [{ label: t('opgg.champion.augmentSort.performance'), value: 'performance' }]),
   { label: t('opgg.champion.augmentSort.popular'), value: 'popular' }
 ])
+
+watch(kiwiAugmentsSource, (source) => {
+  if (source === 'tencent' && augmentSort.value === 'performance') {
+    augmentSort.value = 'default'
+  }
+})
 
 const renderLabel = (option: SelectOption) => {
   return (

@@ -1,5 +1,3 @@
-export const LEAGUE_AKARI_GITHUB = 'https://github.com/LeagueAkari/LeagueAkari'
-
 export const EMPTY_PUUID = '00000000-0000-0000-0000-000000000000'
 
 export const USER_AGENT =
