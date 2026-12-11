@@ -8,20 +8,34 @@
           :duration="100"
           :delay="300"
           :keep-alive-on-hover="false"
-          :disabled="!hasChampionAdjustment(lcs.champSelect.currentChampion || -1)"
+          :disabled="!hasTooltip(lcs.champSelect.currentChampion || -1)"
         >
           <template #trigger>
-            <ChampionIcon
-              class="size-9 cursor-default rounded-full border border-black/10 dark:border-white/10"
-              :class="
-                getChampionImageClass(
-                  championAdjustment(lcs.champSelect.currentChampion || -1)?.overallEffect
-                )
-              "
-              :champion-id="lcs.champSelect.currentChampion || -1"
-            />
+            <div class="relative">
+              <ChampionIcon
+                class="size-9 cursor-default rounded-full border border-black/10 dark:border-white/10"
+                :class="
+                  getChampionImageClass(
+                    championAdjustment(lcs.champSelect.currentChampion || -1)?.overallEffect
+                  )
+                "
+                :champion-id="lcs.champSelect.currentChampion || -1"
+              />
+              <span
+                v-if="heroInfo(lcs.champSelect.currentChampion || -1)?.label"
+                class="verdict-badge"
+                :class="heroInfo(lcs.champSelect.currentChampion || -1)!.verdict"
+                >{{ heroInfo(lcs.champSelect.currentChampion || -1)!.label }}</span
+              >
+            </div>
           </template>
           <div class="rounded-sm bg-neutral-100 px-2 py-1 dark:bg-neutral-900">
+            <div
+              v-if="heroInfo(lcs.champSelect.currentChampion || -1)"
+              class="mb-0.5 text-[11px] text-neutral-900 dark:text-neutral-100"
+            >
+              {{ heroInfo(lcs.champSelect.currentChampion || -1)!.text }}
+            </div>
             <div
               class="flex text-[11px] text-neutral-900/60 dark:text-neutral-100/60"
               v-for="b of championAdjustment(lcs.champSelect.currentChampion || -1)
@@ -35,7 +49,12 @@
                 >{{ b.formattedValue }}</span
               >
             </div>
-            <div class="mt-1 text-[10px] text-neutral-700 dark:text-neutral-300">OP.GG</div>
+            <div
+              v-if="hasChampionAdjustment(lcs.champSelect.currentChampion || -1)"
+              class="mt-1 text-[10px] text-neutral-700 dark:text-neutral-300"
+            >
+              平衡调整 · OP.GG
+            </div>
           </div>
         </NTooltip>
 
@@ -88,24 +107,40 @@
           v-for="c of combinedChampions"
           :key="c.championId"
           :keep-alive-on-hover="false"
-          :disabled="!hasChampionAdjustment(c.championId)"
+          :disabled="!hasTooltip(c.championId)"
         >
           <template #trigger>
-            <ChampionIcon
-              class="size-8 cursor-pointer rounded-sm border border-black/10 dark:border-white/10"
-              :class="[
-                getChampionImageClass(championAdjustment(c.championId)?.overallEffect || 'neutral'),
-                {
-                  'cursor-not-allowed grayscale-[0.8]':
-                    !isChampionSwappable(c.championId) || !canUseBench
-                }
-              ]"
-              :champion-id="c.championId"
-              @click="() => handleBenchSwapOrPick(c.championId)"
-              @click.right="handleBenchSwapOrPick(c.championId, false)"
-            />
+            <div class="relative">
+              <ChampionIcon
+                class="size-8 cursor-pointer rounded-sm border border-black/10 dark:border-white/10"
+                :class="[
+                  getChampionImageClass(
+                    championAdjustment(c.championId)?.overallEffect || 'neutral'
+                  ),
+                  {
+                    'cursor-not-allowed grayscale-[0.8]':
+                      !isChampionSwappable(c.championId) || !canUseBench
+                  }
+                ]"
+                :champion-id="c.championId"
+                @click="() => handleBenchSwapOrPick(c.championId)"
+                @click.right="handleBenchSwapOrPick(c.championId, false)"
+              />
+              <span
+                v-if="heroInfo(c.championId)?.label"
+                class="verdict-badge"
+                :class="heroInfo(c.championId)!.verdict"
+                >{{ heroInfo(c.championId)!.label }}</span
+              >
+            </div>
           </template>
           <div class="rounded-sm bg-neutral-100 px-2 py-1 dark:bg-neutral-900">
+            <div
+              v-if="heroInfo(c.championId)"
+              class="mb-0.5 text-[11px] text-neutral-900 dark:text-neutral-100"
+            >
+              {{ heroInfo(c.championId)!.text }}
+            </div>
             <div
               class="flex text-[11px] text-neutral-900/60 dark:text-neutral-100/60"
               v-for="b of championAdjustment(c.championId)?.sortedAdjustments"
@@ -118,7 +153,12 @@
                 >{{ b.formattedValue }}</span
               >
             </div>
-            <div class="mt-1 text-[10px] text-neutral-700 dark:text-neutral-300">OP.GG</div>
+            <div
+              v-if="hasChampionAdjustment(c.championId)"
+              class="mt-1 text-[10px] text-neutral-700 dark:text-neutral-300"
+            >
+              平衡调整 · OP.GG
+            </div>
           </div>
         </NTooltip>
         <div
@@ -146,7 +186,10 @@ import {
 import { RefreshOutline as RefreshOutlineIcon, Share as ShareIcon } from '@vicons/ionicons5'
 import { useTranslation } from 'i18next-vue'
 import { NButton, NCard, NDivider, NIcon, NTooltip, useMessage } from 'naive-ui'
-import { computed, ref } from 'vue'
+import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
+import { type AramHeroRank, aramHeroVerdict } from '@shared/tencent/aram-hero-rank'
+import { TENCENT_DATA_NAMESPACE } from '@shared/tencent/hextech-rank'
+import { computed, ref, watch } from 'vue'
 
 const { t } = useTranslation()
 const componentName = useComponentName()
@@ -232,6 +275,51 @@ const championAdjustment = (championId: number) => {
 }
 
 const hasChampionAdjustment = (championId: number) => championAdjustment(championId) !== null
+
+// 海克斯大乱斗：按掌盟国服英雄排行标注推荐 / 不推荐
+const ipc = useInstance(AkariIpcRenderer)
+const aramHeroRank = ref<AramHeroRank | null>(null)
+
+watch(
+  gameMode,
+  async (mode) => {
+    if (mode !== 'KIWI' || aramHeroRank.value) {
+      return
+    }
+    aramHeroRank.value = await ipc
+      .call<AramHeroRank | null>(TENCENT_DATA_NAMESPACE, 'getAramHeroRank')
+      .catch(() => null)
+  },
+  { immediate: true }
+)
+
+const aramHeroMap = computed(() => {
+  const map = new Map<number, { rank: number; winRate: number }>()
+  for (const h of aramHeroRank.value?.heroes ?? []) {
+    map.set(h.championId, h)
+  }
+  return map
+})
+
+const heroInfo = (championId: number) => {
+  if (gameMode.value !== 'KIWI') {
+    return null
+  }
+  const h = aramHeroMap.value.get(championId)
+  if (!h) {
+    return null
+  }
+  const total = aramHeroMap.value.size
+  const verdict = aramHeroVerdict(h.rank, total)
+  return {
+    verdict,
+    label: verdict === 'recommended' ? '荐' : verdict === 'avoid' ? '慎' : '',
+    text: `海斗第 ${h.rank}/${total} · 胜率 ${(h.winRate * 100).toFixed(1)}%`
+  }
+}
+
+const hasTooltip = (championId: number) =>
+  hasChampionAdjustment(championId) || heroInfo(championId) !== null
 
 // lcux 中按照如下逻辑隐藏 bench. 在隐藏 bench 的时候, 通常也不能继续进行选择
 const canUseBench = computed(() => {
@@ -417,6 +505,29 @@ const handleReroll = async (grabBack = false) => {
 </script>
 
 <style scoped>
+.verdict-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 2px;
+  border-radius: 3px;
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+  color: #fff;
+  pointer-events: none;
+}
+
+.verdict-badge.recommended {
+  background-color: #16a34a;
+}
+
+.verdict-badge.avoid {
+  background-color: #dc2626;
+}
+
 .champion-image-mixed {
   border-style: solid;
   border-width: 1px;

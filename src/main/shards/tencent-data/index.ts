@@ -1,5 +1,11 @@
 import { IAkariShardInitDispose, Shard } from '@shared/akari-shard'
 import {
+  type AramHeroRank,
+  TENCENT_ARAM_HERO_RANK_URL,
+  parseAramHeroRank,
+  recentStatDates
+} from '@shared/tencent/aram-hero-rank'
+import {
   TENCENT_DATA_NAMESPACE,
   TENCENT_HEXTECH_RANK_URL,
   type TencentHextechRank,
@@ -23,6 +29,8 @@ export class TencentDataMain implements IAkariShardInitDispose {
 
   private readonly _logger: AkariLogger
   private readonly _cache = new Map<number, { at: number; value: TencentHextechRank }>()
+  private _heroRankCache: { at: number; value: AramHeroRank } | null = null
+  private _heroRankPending: Promise<AramHeroRank | null> | null = null
 
   constructor(
     private readonly _ipc: AkariIpcMain,
@@ -35,6 +43,39 @@ export class TencentDataMain implements IAkariShardInitDispose {
     this._ipc.onCall(TencentDataMain.id, 'getHextechAugmentRank', (_, championId: number) =>
       this.getHextechAugmentRank(championId)
     )
+    this._ipc.onCall(TencentDataMain.id, 'getAramHeroRank', () => this.getAramHeroRank())
+  }
+
+  /** 海克斯大乱斗英雄排行（国服），用于选人时标注推荐/不推荐 */
+  getAramHeroRank(): Promise<AramHeroRank | null> {
+    if (this._heroRankCache && Date.now() - this._heroRankCache.at < CACHE_TTL * 2) {
+      return Promise.resolve(this._heroRankCache.value)
+    }
+    if (!this._heroRankPending) {
+      this._heroRankPending = this._loadAramHeroRank().finally(() => {
+        this._heroRankPending = null
+      })
+    }
+    return this._heroRankPending
+  }
+
+  private async _loadAramHeroRank(): Promise<AramHeroRank | null> {
+    for (const date of recentStatDates()) {
+      try {
+        const { data } = await axios.get(TENCENT_ARAM_HERO_RANK_URL(date), {
+          timeout: 15000,
+          responseType: 'json'
+        })
+        const parsed = parseAramHeroRank(data, date)
+        if (parsed) {
+          this._heroRankCache = { at: Date.now(), value: parsed }
+          return parsed
+        }
+      } catch (error) {
+        this._logger.warn(`Failed to load ARAM hero rank for ${date}`, error)
+      }
+    }
+    return this._heroRankCache?.value ?? null
   }
 
   async getHextechAugmentRank(championId: number): Promise<TencentHextechRank | null> {

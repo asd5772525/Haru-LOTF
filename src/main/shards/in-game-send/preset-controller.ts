@@ -31,9 +31,7 @@ import type { InGameSendExecutor } from './send-executor'
 import type { InGameSendSettings } from './state'
 
 type InGameSendPresetOptionsSettingKey =
-  | 'ratingPresetOptions'
-  | 'junglePresetOptions'
-  | 'premadePresetOptions'
+  'ratingPresetOptions' | 'junglePresetOptions' | 'premadePresetOptions'
 
 type InGameSendPresetOptionsValue = InGameSendSettings[InGameSendPresetOptionsSettingKey]
 

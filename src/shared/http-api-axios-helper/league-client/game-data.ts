@@ -1,3 +1,4 @@
+import type { TeamPlannerData } from '@shared/tft/team-code'
 import {
   Augment,
   ChallengesJson,
@@ -14,7 +15,6 @@ import {
   StrawberryHub,
   SummonerSpell
 } from '@shared/types/league-client/game-data'
-import type { TeamPlannerData } from '@shared/tft/team-code'
 import { AxiosInstance } from 'axios'
 
 import type { HttpApiRequestOptions } from '../request-options'

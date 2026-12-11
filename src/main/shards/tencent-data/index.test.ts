@@ -1,3 +1,4 @@
+import heroFixture from '@shared/tencent/fixture-aram-hero-rank.json'
 import fixture from '@shared/tencent/fixture-hextech-103.json'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -35,5 +36,19 @@ describe('TencentDataMain', () => {
     expect(await shard.getHextechAugmentRank(1)).toBeNull()
     expect(logger.warn).toHaveBeenCalled()
     expect(await shard.getHextechAugmentRank(-1)).toBeNull()
+  })
+
+  it('falls back to earlier dates for the hero rank', async () => {
+    get.mockReset()
+    get
+      .mockResolvedValueOnce({ data: { code: 0, data: null } })
+      .mockResolvedValueOnce({ data: heroFixture })
+    const { shard, handlers } = create()
+    await shard.onInit()
+    const r = await handlers.getAramHeroRank({})
+    expect(r.heroes[0].championId).toBe(4)
+    expect(get).toHaveBeenCalledTimes(2)
+    await shard.getAramHeroRank()
+    expect(get).toHaveBeenCalledTimes(2)
   })
 })

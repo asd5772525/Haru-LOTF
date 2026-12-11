@@ -254,14 +254,7 @@ export interface OpggChampionBuildMeta {
 export type ModeType = 'aram' | 'arena' | 'nexus_blitz' | 'urf' | 'ranked' | (string & {})
 
 export type PositionType =
-  | 'mid'
-  | 'jungle'
-  | 'adc'
-  | 'top'
-  | 'support'
-  | 'all'
-  | 'none'
-  | (string & {})
+  'mid' | 'jungle' | 'adc' | 'top' | 'support' | 'all' | 'none' | (string & {})
 
 export type TierType =
   | 'all'

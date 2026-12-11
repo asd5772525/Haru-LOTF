@@ -25,6 +25,7 @@
             :options="heroOptions"
             class="!w-[170px]"
           />
+          <NCheckbox v-model:checked="onlyFavorites">只看收藏（{{ favorites.size }}）</NCheckbox>
           <NButton size="small" secondary :loading="isLoading" @click="load(true)">刷新</NButton>
           <label class="flex items-center gap-1 text-xs">
             <NSwitch
@@ -71,7 +72,11 @@
         </div>
 
         <div v-if="isLoading && !lineups.length" class="py-10 text-center"><NSpin /></div>
-        <NEmpty v-else-if="!filtered.length" description="没有匹配的阵容" class="py-10" />
+        <NEmpty
+          v-else-if="!filtered.length"
+          :description="onlyFavorites ? '还没有收藏的阵容，点阵容名前的 ☆ 收藏' : '没有匹配的阵容'"
+          class="py-10"
+        />
 
         <div class="flex flex-col gap-2">
           <div
@@ -81,6 +86,14 @@
           >
             <div class="flex items-center gap-2">
               <span class="w-6 text-right text-xs opacity-50">{{ index + 1 }}</span>
+              <button
+                class="cursor-pointer text-base leading-none"
+                :class="isFavorite(l) ? 'text-yellow-500' : 'opacity-30 hover:opacity-70'"
+                :title="isFavorite(l) ? '取消收藏' : '收藏这个阵容'"
+                @click="toggleFavorite(l)"
+              >
+                {{ isFavorite(l) ? '★' : '☆' }}
+              </button>
               <NTag size="small" :type="qualityType(l.quality)" :bordered="false" strong>
                 {{ l.quality || '-' }}
               </NTag>
@@ -143,6 +156,7 @@ import { useAutoGameflowStore } from '@renderer-shared/shards/auto-gameflow/stor
 import {
   NAlert,
   NButton,
+  NCheckbox,
   NEmpty,
   NInput,
   NScrollbar,
@@ -151,7 +165,7 @@ import {
   NSwitch,
   NTag
 } from 'naive-ui'
-import { heroItemStats, shopChampions } from '@shared/tft/tencent-data'
+import { type TftLineup, heroItemStats, shopChampions } from '@shared/tft/tencent-data'
 import { computed, onMounted, reactive, ref } from 'vue'
 
 import TftChampionAvatar from './TftChampionAvatar.vue'
@@ -184,6 +198,30 @@ const qualityOptions = [
   { label: 'A 及以上', value: 'A' }
 ]
 
+// 收藏：按阵容 ID 和名称记录，腾讯更新阵容 ID 后仍能按名称认出来
+const FAVORITES_KEY = 'tft-lineup-favorites-v1'
+const loadFavorites = (): string[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]')
+    return Array.isArray(v) ? v.map(String) : []
+  } catch {
+    return []
+  }
+}
+const favorites = reactive(new Set<string>(loadFavorites()))
+const onlyFavorites = ref(false)
+const isFavorite = (l: TftLineup) => favorites.has(`id:${l.id}`) || favorites.has(`name:${l.name}`)
+const toggleFavorite = (l: TftLineup) => {
+  if (isFavorite(l)) {
+    favorites.delete(`id:${l.id}`)
+    favorites.delete(`name:${l.name}`)
+  } else {
+    favorites.add(`id:${l.id}`)
+    favorites.add(`name:${l.name}`)
+  }
+  localStorage.setItem(FAVORITES_KEY, JSON.stringify([...favorites]))
+}
+
 const expanded = reactive(new Set<string>())
 const toggle = (id: string) => (expanded.has(id) ? expanded.delete(id) : expanded.add(id))
 
@@ -193,6 +231,7 @@ const qualityType = (q: string) =>
 const filtered = computed(() => {
   const kw = keyword.value.trim().toLowerCase()
   return lineups.value.filter((l) => {
+    if (onlyFavorites.value && !isFavorite(l)) return false
     if (heroFilter.value && !l.heroes.some((h) => h.heroId === heroFilter.value)) return false
     if (qualityFilter.value === 'S' && !l.quality.startsWith('S')) return false
     if (qualityFilter.value === 'A' && !(l.quality.startsWith('S') || l.quality === 'A'))

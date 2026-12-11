@@ -29,7 +29,6 @@ import { SavedPlayerMain } from '@main/shards/saved-player'
 import { SelfUpdateMain } from '@main/shards/self-update'
 import { SettingFactoryMain } from '@main/shards/setting-factory'
 import { SgpMain } from '@main/shards/sgp'
-import { StatisticsMain } from '@main/shards/statistics'
 import { StorageMain } from '@main/shards/storage'
 import { TencentDataMain } from '@main/shards/tencent-data'
 import { TrayMain } from '@main/shards/tray'
@@ -341,7 +340,6 @@ export function bootstrap() {
     manager.use(RespawnTimerMain)
     manager.use(SavedPlayerMain)
     manager.use(SgpMain)
-    manager.use(StatisticsMain)
 
     // other
     manager.use(ExtraAssetsMain)

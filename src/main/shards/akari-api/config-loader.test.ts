@@ -10,6 +10,7 @@ const resource: CachedResource<ReturnType<typeof AkariSupportedQueuesConfigSchem
   id: 'supportedQueues',
   name: 'supported queues',
   resource: 'sgp/supported-queues',
+  remoteFile: 'test.json',
   cachePath: 'config/v1/sgp/supported-queues.json',
   intervalMs: 60_000,
   schema: AkariSupportedQueuesConfigSchema,
@@ -45,9 +46,16 @@ function setup(remoteUpdatedAt: string) {
     },
     state
   } as unknown as AkariApiMainContext
-  const loader = new AkariApiConfigLoader(context, [resource])
+  const loader = new AkariApiConfigLoader(context, [resource], fetchVia(context))
 
   return { context, loader, state, writeToJsonConfigFile, deleteJsonConfigFile }
+}
+
+function fetchVia(context: AkariApiMainContext) {
+  return async (file: string) => {
+    const response = await (context as any).api.getConfig(file)
+    return response.data
+  }
 }
 
 afterEach(() => {
@@ -96,7 +104,7 @@ describe('Akari API config loader', () => {
     const autoSelectResource = AKARI_API_CACHED_RESOURCES.find(
       (item) => item.id === 'autoSelectGroups'
     )!
-    const loader = new AkariApiConfigLoader(context, [autoSelectResource])
+    const loader = new AkariApiConfigLoader(context, [autoSelectResource], fetchVia(context))
 
     await loader.initFromLocal()
 
@@ -124,7 +132,7 @@ describe('Akari API config loader', () => {
       },
       state
     } as unknown as AkariApiMainContext
-    const loader = new AkariApiConfigLoader(context, [resource])
+    const loader = new AkariApiConfigLoader(context, [resource], fetchVia(context))
 
     await loader.initFromLocal()
 
@@ -133,67 +141,6 @@ describe('Akari API config loader', () => {
       'Invalid cached supported queues',
       expect.anything()
     )
-  })
-
-  it('deletes a legacy feature gate document instead of loading management fields', async () => {
-    const state = new AkariApiState()
-    const deleteJsonConfigFile = vi.fn().mockResolvedValue(undefined)
-    const context = {
-      api: {},
-      logger: { info: vi.fn(), warn: vi.fn() },
-      settingService: {
-        jsonConfigFileExists: vi.fn().mockResolvedValue(true),
-        readFromJsonConfigFile: vi.fn().mockResolvedValue({
-          updatedAt: '2099-01-01T00:00:00.000Z',
-          gates: {
-            'match-history.bulk-collection': { enabled: true }
-          }
-        }),
-        writeToJsonConfigFile: vi.fn(),
-        deleteJsonConfigFile
-      },
-      state
-    } as unknown as AkariApiMainContext
-    const featureGateResource = AKARI_API_CACHED_RESOURCES.find(
-      (item) => item.id === 'featureGates'
-    )!
-    const loader = new AkariApiConfigLoader(context, [featureGateResource])
-
-    await loader.initFromLocal()
-
-    expect(state.featureGates).toBeNull()
-    expect(deleteJsonConfigFile).toHaveBeenCalledWith(featureGateResource.cachePath)
-  })
-
-  it('loads a valid feature gate snapshot from the local cache', async () => {
-    const state = new AkariApiState()
-    const remoteFeatureGates = {
-      updatedAt: '2099-01-02T00:00:00.000Z',
-      gates: {
-        'ongoing-game.deobfuscation': {
-          platforms: ['win32']
-        }
-      }
-    }
-    const context = {
-      api: {},
-      logger: { info: vi.fn(), warn: vi.fn() },
-      settingService: {
-        jsonConfigFileExists: vi.fn().mockResolvedValue(true),
-        readFromJsonConfigFile: vi.fn().mockResolvedValue(remoteFeatureGates),
-        writeToJsonConfigFile: vi.fn(),
-        deleteJsonConfigFile: vi.fn()
-      },
-      state
-    } as unknown as AkariApiMainContext
-    const featureGateResource = AKARI_API_CACHED_RESOURCES.find(
-      (item) => item.id === 'featureGates'
-    )!
-    const loader = new AkariApiConfigLoader(context, [featureGateResource])
-
-    await loader.initFromLocal()
-
-    expect(state.featureGates).toEqual(remoteFeatureGates)
   })
 
   it('deletes a valid cached resource that is older than the builtin data', async () => {
@@ -214,7 +161,7 @@ describe('Akari API config loader', () => {
       state
     } as unknown as AkariApiMainContext
     const builtinQueues = state.supportedQueues
-    const loader = new AkariApiConfigLoader(context, [resource])
+    const loader = new AkariApiConfigLoader(context, [resource], fetchVia(context))
 
     await loader.initFromLocal()
 

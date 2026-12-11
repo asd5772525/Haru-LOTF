@@ -5,25 +5,17 @@ import {
   DEFAULT_AKARI_SERVICE_BASE_URLS,
   parseAkariApiBootstrapDocument
 } from '@shared/shards/akari-api'
-import axios, { type AxiosInstance } from 'axios'
+import axios from 'axios'
 import { app } from 'electron'
 
 import type { AkariLogger } from '../logger-factory'
 import type { SetterSettingService } from '../setting-factory/setter-setting-service'
 
 export const AKARI_API_BOOTSTRAP_CACHE_PATH = 'bootstrap.json'
-export const AKARI_API_BOOTSTRAP_NPM_LATEST_URL =
-  'https://registry.npmjs.org/@leagueakari%2fbootstrap/latest'
 
 const AKARI_API_REQUEST_TIMEOUT = 10_000
 
-interface NpmLatestMetadata {
-  akariBootstrap: unknown
-}
-
 export class AkariApiBootstrapController {
-  private _generation: number | null = null
-  private readonly _npmHttp: AxiosInstance
 
   public readonly apiHttp = axios.create({
     baseURL: DEFAULT_AKARI_SERVICE_BASE_URLS.api,
@@ -47,18 +39,8 @@ export class AkariApiBootstrapController {
 
   constructor(
     private readonly _settingService: SetterSettingService,
-    private readonly _logger: AkariLogger,
-    npmHttp?: AxiosInstance
-  ) {
-    this._npmHttp =
-      npmHttp ??
-      axios.create({
-        timeout: AKARI_API_REQUEST_TIMEOUT,
-        headers: {
-          'User-Agent': `Haru-LOTF/${app.getVersion()}`
-        }
-      })
-  }
+    private readonly _logger: AkariLogger
+  ) {}
 
   async init() {
     try {
@@ -67,7 +49,7 @@ export class AkariApiBootstrapController {
       this._logger.warn('Failed to load bootstrap from local cache', error)
     }
 
-    void this._updateFromNpm()
+    // 不再从 npm 拉取 Akari 服务器地址：本程序不连接 Akari 服务器
   }
 
   private async _loadFromLocal() {
@@ -94,32 +76,8 @@ export class AkariApiBootstrapController {
     this._logger.info(`Loaded bootstrap generation ${bootstrap.generation}`)
   }
 
-  private async _updateFromNpm() {
-    try {
-      const bootstrap = await this._fetchLatestBootstrap()
-      if (this._generation !== null && bootstrap.generation <= this._generation) {
-        this._logger.info(`Bootstrap generation ${this._generation} is up to date`)
-        return
-      }
-
-      this._applyBootstrap(bootstrap)
-      await this._settingService.writeToJsonConfigFile(AKARI_API_BOOTSTRAP_CACHE_PATH, bootstrap)
-      this._logger.info(`Updated bootstrap to generation ${bootstrap.generation}`)
-    } catch (error) {
-      this._logger.warn('Failed to update bootstrap from npm', error)
-    }
-  }
-
-  private async _fetchLatestBootstrap() {
-    const metadataResponse = await this._npmHttp.get<NpmLatestMetadata>(
-      AKARI_API_BOOTSTRAP_NPM_LATEST_URL
-    )
-    return parseAkariApiBootstrapDocument(metadataResponse.data.akariBootstrap)
-  }
-
   private _applyBootstrap(bootstrap: AkariApiBootstrapDocument) {
     this.apiHttp.defaults.baseURL = bootstrap.baseUrls.api
     this.staticHttp.defaults.baseURL = bootstrap.baseUrls.static
-    this._generation = bootstrap.generation
   }
 }

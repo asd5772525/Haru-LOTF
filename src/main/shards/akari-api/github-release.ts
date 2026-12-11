@@ -58,3 +58,14 @@ export function githubReleaseToAkariRelease(release: GithubRelease): AkariReleas
       })
   }
 }
+
+/**
+ * 远程配置（大区服务器、支持的队列、自动选英雄分组）放在自己仓库 main 分支的 config/ 目录下。
+ * 改仓库里的 json 即可生效，不需要发新版本。先走 GitHub，失败再走 jsDelivr 镜像。
+ */
+export function remoteConfigUrls(file: string, repo = UPDATE_GITHUB_REPO) {
+  return [
+    `https://raw.githubusercontent.com/${repo}/main/config/${file}`,
+    `https://cdn.jsdelivr.net/gh/${repo}@main/config/${file}`
+  ]
+}

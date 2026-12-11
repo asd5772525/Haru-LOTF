@@ -9,9 +9,7 @@ export const IN_GAME_SEND_FIXED_TEXT_PRESET_TITLE_MAX_LENGTH = 64
 export const IN_GAME_SEND_FIXED_TEXT_PRESET_CONTENT_MAX_LENGTH = 65536
 
 export type InGameSendPresetNameDisplayStrategy =
-  | 'preferName'
-  | 'preferChampionName'
-  | 'championNameWithName'
+  'preferName' | 'preferChampionName' | 'championNameWithName'
 
 export type InGameSendRatingPresetNameDisplayStrategy = InGameSendPresetNameDisplayStrategy
 export type InGameSendJunglePresetNameDisplayStrategy = InGameSendPresetNameDisplayStrategy

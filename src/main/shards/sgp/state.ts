@@ -1,4 +1,4 @@
-import { getSgpServerId } from '@shared/utils/sgp'
+import { getSgpServerId, guessTencentSgpServer } from '@shared/utils/sgp'
 import { makeAutoObservable } from 'mobx'
 
 import type { AkariApiMain } from '../akari-api'
@@ -6,7 +6,22 @@ import type { LeagueClientMain } from '../league-client'
 
 export class SgpState {
   get leagueServers() {
-    return this._akariApi.state.leagueServers
+    const configured = this._akariApi.state.leagueServers
+    const auth = this._leagueClient.state.auth
+    if (!auth) {
+      return configured
+    }
+
+    // 新开的国服大区还没写进配置时，按规则推测一个地址先用着
+    const sgpServerId = getSgpServerId(auth.region, auth.rsoPlatformId).toUpperCase()
+    if (configured.servers[sgpServerId]) {
+      return configured
+    }
+    const guessed = guessTencentSgpServer(sgpServerId)
+    if (!guessed) {
+      return configured
+    }
+    return { ...configured, servers: { ...configured.servers, [sgpServerId]: guessed } }
   }
 
   get availability() {
