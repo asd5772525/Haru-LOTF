@@ -1,28 +1,32 @@
 # 自用版发布流程（只构建 Windows x64）
 #
-# 用法：
-#   1. 推送代码到 GitHub 后，打一个版本标签并推送，例如：
-#        git tag v1.6.1 && git push origin v1.6.1
-#   2. 本工作流会自动：把 package.json 版本改成标签版本 → 写入你的仓库名（用于在线更新）
-#      → 类型检查 + 单元测试 → 打包 → 发布到 GitHub Releases（附 .7z 安装包）
-#   3. 已安装的软件会定时检查本仓库的最新 Release 并自动下载更新（设置里可关）
+# 用法：把代码推送到 main 分支即可，不需要打标签。
+#   1. 版本号自动生成：package.json 的 主版本.次版本 + 本工作流的运行序号，例如 1.6.42
+#   2. 写入你的仓库名（在线更新和远程配置都从这个仓库读取）
+#   3. 类型检查 + 单元测试 → 打包 → 自动打标签并发布 GitHub Release（附 .7z）
+#   4. 已安装的软件会定时检查最新 Release 并自动更新（设置里可关）
 #
-# 手动运行（Actions 页面 → Run workflow）只构建并上传构建产物，不发布 Release。
+# 只改 config/ 目录（大区、队列等配置）或文档时不会发版，软件会直接读取仓库里的最新配置。
+# 想手动发一版：Actions 页面 → Build & Release → Run workflow。
 
 name: Build & Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    branches:
+      - main
+    paths-ignore:
+      - 'config/**'
+      - '**.md'
+      - 'docs/**'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: true
+  group: release
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -52,25 +56,22 @@ jobs:
             ${{ runner.os }}-electron-
 
       - name: Install dependencies
-        run: yarn install --immutable
+        run: yarn install --no-immutable
 
-      - name: Set version from tag and update repository
+      - name: Set version and update repository
+        id: version
         shell: bash
         run: |
           node <<'NODE'
           const fs = require('node:fs')
-          const ref = process.env.GITHUB_REF || ''
           const repo = process.env.GITHUB_REPOSITORY
+          const run = process.env.GITHUB_RUN_NUMBER
           const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'))
 
-          if (ref.startsWith('refs/tags/v')) {
-            const version = ref.slice('refs/tags/v'.length)
-            if (!/^\d+\.\d+\.\d+$/.test(version)) {
-              throw new Error(`标签必须形如 v1.2.3，当前为 ${ref}`)
-            }
-            pkg.version = version
-            fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n')
-          }
+          const [major, minor] = pkg.version.split('.')
+          pkg.version = `${major}.${minor}.${run}`
+          fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n')
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${pkg.version}\n`)
           console.log('version', pkg.version)
 
           const file = 'src/main/shards/akari-api/github-release.ts'
@@ -80,8 +81,11 @@ jobs:
           console.log('update repository', repo)
           NODE
 
-      - name: Unit tests (TFT + update)
-        run: yarn vitest run src/shared/tft src/shared/tencent src/main/shards/tencent-data src/main/shards/akari-api src/main/shards/self-update
+      - name: Type check
+        run: yarn typecheck
+
+      - name: Unit tests
+        run: yarn vitest run src/shared src/main/shards/tencent-data src/main/shards/akari-api src/main/shards/self-update src/main/shards/sgp
 
       - name: Build package
         run: yarn build:win
@@ -109,11 +113,11 @@ jobs:
           retention-days: 14
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: ${{ github.ref_name }}
+          tag_name: v${{ steps.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: v${{ steps.version.outputs.version }}
           generate_release_notes: true
           make_latest: true
           files: dist/*.7z
