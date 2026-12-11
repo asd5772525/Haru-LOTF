@@ -1,0 +1,120 @@
+# 自用版发布流程（只构建 Windows x64）
+#
+# 用法：
+#   1. 推送代码到 GitHub 后，打一个版本标签并推送，例如：
+#        git tag v1.6.1 && git push origin v1.6.1
+#   2. 本工作流会自动：把 package.json 版本改成标签版本 → 写入你的仓库名（用于在线更新）
+#      → 类型检查 + 单元测试 → 打包 → 发布到 GitHub Releases（附 .7z 安装包）
+#   3. 已安装的软件会定时检查本仓库的最新 Release 并自动下载更新（设置里可关）
+#
+# 手动运行（Actions 页面 → Run workflow）只构建并上传构建产物，不发布 Release。
+
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Windows x64
+    runs-on: windows-2022
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Cache Electron binaries
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~\AppData\Local\electron\Cache
+            ~\AppData\Local\electron-builder\Cache
+          key: ${{ runner.os }}-electron-${{ hashFiles('yarn.lock', 'electron-builder.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-electron-
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Set version from tag and update repository
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs')
+          const ref = process.env.GITHUB_REF || ''
+          const repo = process.env.GITHUB_REPOSITORY
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'))
+
+          if (ref.startsWith('refs/tags/v')) {
+            const version = ref.slice('refs/tags/v'.length)
+            if (!/^\d+\.\d+\.\d+$/.test(version)) {
+              throw new Error(`标签必须形如 v1.2.3，当前为 ${ref}`)
+            }
+            pkg.version = version
+            fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n')
+          }
+          console.log('version', pkg.version)
+
+          const file = 'src/main/shards/akari-api/github-release.ts'
+          const src = fs.readFileSync(file, 'utf8')
+          if (!src.includes('__UPDATE_GITHUB_REPO__')) throw new Error('placeholder not found')
+          fs.writeFileSync(file, src.replace("'__UPDATE_GITHUB_REPO__'", `'${repo}'`))
+          console.log('update repository', repo)
+          NODE
+
+      - name: Unit tests (TFT + update)
+        run: yarn vitest run src/shared/tft src/main/shards/akari-api src/main/shards/self-update
+
+      - name: Build package
+        run: yarn build:win
+
+      - name: Rename artifact
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs')
+          const path = require('node:path')
+          const pkg = require('./package.json')
+          const files = fs.readdirSync('dist').filter((n) => n.endsWith('.7z'))
+          if (files.length !== 1) throw new Error(`expected one .7z, got ${files.join(', ')}`)
+          const target = `league-akari-tft-win-x64-${pkg.version}.7z`
+          fs.renameSync(path.join('dist', files[0]), path.join('dist', target))
+          console.log(files[0], '->', target)
+          NODE
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: dist/*.7z
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          generate_release_notes: true
+          make_latest: true
+          files: dist/*.7z
+          fail_on_unmatched_files: true
