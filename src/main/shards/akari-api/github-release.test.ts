@@ -1,11 +1,17 @@
 import { AkariReleaseSchema } from '@shared/shards/akari-api'
 import { describe, expect, it } from 'vitest'
 
+import { HARU_GITHUB_REPO } from '../../../shared/haru/repo'
 import {
   isSupportedWin32X64Artifact,
   resolveSelfUpdateReleaseInfo
 } from '../self-update/release-info'
-import { githubReleaseToAkariRelease, isUpdateRepoConfigured } from './github-release'
+import {
+  UPDATE_GITHUB_REPO,
+  githubReleaseToAkariRelease,
+  isUpdateRepoConfigured,
+  resolveUpdateRepo
+} from './github-release'
 
 const release = {
   tag_name: 'v1.6.0',
@@ -51,5 +57,17 @@ describe('github release adapter', () => {
   it('detects the placeholder repo', () => {
     expect(isUpdateRepoConfigured('__UPDATE_GITHUB_REPO__')).toBe(false)
     expect(isUpdateRepoConfigured('me/my-repo')).toBe(true)
+  })
+})
+
+describe('内置更新仓库', () => {
+  it('CI 未替换占位符时用内置仓库', () => {
+    expect(resolveUpdateRepo('__UPDATE_GITHUB_REPO__')).toBe('asd5772525/Haru-LOTF')
+    expect(HARU_GITHUB_REPO).toBe('asd5772525/Haru-LOTF')
+    expect(UPDATE_GITHUB_REPO).toBe('asd5772525/Haru-LOTF')
+  })
+
+  it('CI 注入了仓库时以 CI 为准', () => {
+    expect(resolveUpdateRepo('someone/fork')).toBe('someone/fork')
   })
 })

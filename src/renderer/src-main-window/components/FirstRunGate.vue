@@ -1,6 +1,8 @@
 <template>
   <Transition name="la-fade">
     <div v-if="step !== 'done'" class="gate">
+      <!-- 只有顶部一条可拖动窗口；整层设为拖动区域会让 Windows 上的输入框（尤其中文输入法）无法输入 -->
+      <div class="gate-drag" aria-hidden="true"></div>
       <Transition name="la-slide" mode="out-in">
         <div v-if="step === 'disclaimer'" key="d" class="gate-card la-card">
           <div class="gate-title">免责声明</div>
@@ -20,6 +22,7 @@
             >」以继续
           </div>
           <NInput
+            ref="agreeInput"
             v-model:value="input"
             :placeholder="AGREE"
             size="large"
@@ -37,6 +40,7 @@
           <div class="gate-body center">解锁全部功能，请输入：</div>
           <div class="gate-phrase">{{ PRAISE }}</div>
           <NInput
+            ref="praiseInput"
             v-model:value="input"
             :placeholder="PRAISE"
             size="large"
@@ -57,7 +61,7 @@
 import { useInstance } from '@renderer-shared/shards'
 import { AppCommonRenderer } from '@renderer-shared/shards/app-common'
 import { NButton, NInput, useMessage } from 'naive-ui'
-import { computed, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 import { CONSENT_STORAGE_KEY, consentPhraseMatches } from './first-run-gate'
 
@@ -107,6 +111,19 @@ const finish = () => {
 }
 
 const quit = () => app.exit()
+
+// 自动聚焦输入框（切换步骤后同样聚焦）
+const agreeInput = ref<InstanceType<typeof NInput> | null>(null)
+const praiseInput = ref<InstanceType<typeof NInput> | null>(null)
+const focusInput = async () => {
+  await nextTick()
+  // 等过渡动画结束再聚焦
+  setTimeout(() => {
+    ;(step.value === 'disclaimer' ? agreeInput : praiseInput).value?.focus()
+  }, 260)
+}
+onMounted(focusInput)
+watch(step, (s) => s !== 'done' && focusInput())
 </script>
 
 <style scoped>
@@ -120,6 +137,13 @@ const quit = () => app.exit()
   background:
     radial-gradient(800px 500px at 50% 0%, rgba(212, 175, 55, 0.12), transparent 70%),
     rgba(6, 6, 8, 0.96);
+}
+.gate-drag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 140px; /* 留出右上角窗口按钮 */
+  height: 32px;
   -webkit-app-region: drag;
 }
 .gate-card {
@@ -129,7 +153,6 @@ const quit = () => app.exit()
   display: flex;
   flex-direction: column;
   gap: 14px;
-  -webkit-app-region: no-drag;
   box-shadow:
     0 20px 60px rgba(0, 0, 0, 0.6),
     0 0 40px rgba(212, 175, 55, 0.08);

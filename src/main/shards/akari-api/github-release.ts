@@ -1,14 +1,23 @@
+import { HARU_GITHUB_REPO } from '@shared/haru/repo'
 import type { AkariRelease } from '@shared/shards/akari-api'
 
 /**
  * 自用版：更新信息改从自己的 GitHub 仓库 Releases 读取
- * CI 构建时会把 __UPDATE_GITHUB_REPO__ 替换成实际的 owner/repo（见 .github/workflows/release.yml）
+ * 默认内置仓库 asd5772525/Haru-LOTF（src/shared/haru/repo.ts），本地自己打的包也能更新。
+ * CI 构建时会把 __UPDATE_GITHUB_REPO__ 替换成实际的 owner/repo（见 .github/workflows/release.yml），
+ * 这样仓库改名或被 fork 后，CI 打的包会自动指向新仓库。
  */
-export const UPDATE_GITHUB_REPO = '__UPDATE_GITHUB_REPO__'
+const CI_UPDATE_GITHUB_REPO = '__UPDATE_GITHUB_REPO__'
 
-export function isUpdateRepoConfigured(repo = UPDATE_GITHUB_REPO) {
+export function isUpdateRepoConfigured(repo: string = UPDATE_GITHUB_REPO) {
   return /^[\w.-]+\/[\w.-]+$/.test(repo)
 }
+
+export function resolveUpdateRepo(ciRepo: string, fallback = HARU_GITHUB_REPO) {
+  return isUpdateRepoConfigured(ciRepo) ? ciRepo : fallback
+}
+
+export const UPDATE_GITHUB_REPO = resolveUpdateRepo(CI_UPDATE_GITHUB_REPO)
 
 export function latestReleaseApiUrl(repo = UPDATE_GITHUB_REPO) {
   return `https://api.github.com/repos/${repo}/releases/latest`

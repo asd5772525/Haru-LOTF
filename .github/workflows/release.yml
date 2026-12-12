@@ -103,13 +103,20 @@ jobs:
           const target = `haru-lotf-win-x64-${pkg.version}.7z`
           fs.renameSync(path.join('dist', files[0]), path.join('dist', target))
           console.log(files[0], '->', target)
+          const setup = `haru-lotf-setup-${pkg.version}.exe`
+          if (!fs.existsSync(path.join('dist', setup))) {
+            throw new Error(`installer ${setup} not found, got ${fs.readdirSync('dist').join(', ')}`)
+          }
+          console.log('installer', setup)
           NODE
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: windows-x64
-          path: dist/*.7z
+          path: |
+            dist/*.7z
+            dist/haru-lotf-setup-*.exe
           if-no-files-found: error
           retention-days: 14
 
@@ -121,5 +128,7 @@ jobs:
           name: v${{ steps.version.outputs.version }}
           generate_release_notes: true
           make_latest: true
-          files: dist/*.7z
+          files: |
+            dist/haru-lotf-setup-*.exe
+            dist/*.7z
           fail_on_unmatched_files: true

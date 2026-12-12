@@ -42,9 +42,33 @@ asarUnpack:
   - resources/**
 win:
   target:
+    # 安装包（首次安装用）
+    - nsis
+    # 压缩包（软件内在线更新用，akari-updater 解压覆盖）
     - 7z
   executableName: Haru-LOTF
   icon: resources/LA_ICON.ico
+  # 连接客户端、全局快捷键需要管理员权限，启动时自动请求
+  requestedExecutionLevel: requireAdministrator
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Haru-LOTF
+  uninstallDisplayName: Haru-LOTF
+  installerIcon: resources/LA_ICON.ico
+  uninstallerIcon: resources/LA_ICON.ico
+  installerLanguages:
+    - zh_CN
+  language: '2052'
+  deleteAppDataOnUninstall: false
+  # 程序需要管理员权限，安装器以普通权限直接启动会失败，所以装完不自动运行
+  runAfterFinish: false
+  artifactName: haru-lotf-setup-${version}.${ext}
 
 asar: true
 electronFuses:
