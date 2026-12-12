@@ -10,7 +10,10 @@ import {
   UPDATE_GITHUB_REPO,
   githubReleaseToAkariRelease,
   isUpdateRepoConfigured,
-  resolveUpdateRepo
+  parseExpandedAssets,
+  parseTagFromReleaseUrl,
+  resolveUpdateRepo,
+  webReleaseToGithubRelease
 } from './github-release'
 
 const release = {
@@ -69,5 +72,40 @@ describe('内置更新仓库', () => {
 
   it('CI 注入了仓库时以 CI 为准', () => {
     expect(resolveUpdateRepo('someone/fork')).toBe('someone/fork')
+  })
+})
+
+describe('github release page fallback', () => {
+  it('parses tag from redirect url', () => {
+    expect(
+      parseTagFromReleaseUrl('https://github.com/asd5772525/Haru-LOTF/releases/tag/v1.6.10')
+    ).toBe('v1.6.10')
+    expect(parseTagFromReleaseUrl('https://github.com/asd5772525/Haru-LOTF/releases')).toBeNull()
+    expect(parseTagFromReleaseUrl(undefined)).toBeNull()
+  })
+
+  it('parses asset links from expanded_assets html', () => {
+    const html = `
+      <a href="/asd5772525/Haru-LOTF/releases/download/v1.6.10/haru-lotf-setup-1.6.10.exe">x</a>
+      <a href="/asd5772525/Haru-LOTF/releases/download/v1.6.10/haru-lotf-win-x64-1.6.10.7z">y</a>
+      <a href="/asd5772525/Haru-LOTF/releases/download/v1.6.10/haru-lotf-win-x64-1.6.10.7z">dup</a>
+      <a href="/asd5772525/Haru-LOTF/archive/refs/tags/v1.6.10.zip">src</a>`
+    const assets = parseExpandedAssets(html, 'v1.6.10', 'asd5772525/Haru-LOTF')
+    expect(assets.map((a) => a.name)).toEqual([
+      'haru-lotf-setup-1.6.10.exe',
+      'haru-lotf-win-x64-1.6.10.7z'
+    ])
+    const release = githubReleaseToAkariRelease(
+      webReleaseToGithubRelease(
+        'v1.6.10',
+        assets.map((a) => ({ ...a, size: 100 }))
+      )
+    )
+    expect(release.version).toBe('1.6.10')
+    expect(release.artifacts).toHaveLength(1)
+    expect(release.artifacts[0].downloadUrl).toBe(
+      'https://github.com/asd5772525/Haru-LOTF/releases/download/v1.6.10/haru-lotf-win-x64-1.6.10.7z'
+    )
+    expect(release.artifacts[0].sha256).toBeNull()
   })
 })

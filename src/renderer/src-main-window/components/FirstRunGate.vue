@@ -32,8 +32,9 @@
             >
           </div>
           <div class="gate-tip">
-            请在下方输入「<b>{{ AGREE }}</b
+            请在下方输入「<b class="gate-copyable">{{ AGREE }}</b
             >」以继续
+            <NButton text size="tiny" class="gate-copy" @click="copy(AGREE)">复制</NButton>
           </div>
           <NInput
             ref="agreeInput"
@@ -52,7 +53,10 @@
         <div v-else key="p" class="gate-card la-card">
           <div class="gate-title">最后一步</div>
           <div class="gate-body center">解锁全部功能，请输入：</div>
-          <div class="gate-phrase">{{ PRAISE }}</div>
+          <div class="gate-phrase gate-copyable">{{ PRAISE }}</div>
+          <div class="gate-copy-row">
+            <NButton text size="tiny" class="gate-copy" @click="copy(PRAISE)">复制这句</NButton>
+          </div>
           <NInput
             ref="praiseInput"
             v-model:value="input"
@@ -100,6 +104,15 @@ const message = useMessage()
 const app = useInstance(AppCommonRenderer)
 const appCommonStore = useAppCommonStore()
 const relaunchAsAdmin = () => app.relaunchAsAdministrator()
+
+const copy = async (text: string) => {
+  try {
+    await navigator.clipboard.writeText(text)
+    message.success('已复制，粘贴到输入框即可')
+  } catch {
+    message.warning('复制失败，请手动选中文字复制')
+  }
+}
 
 const agreeOk = computed(() => consentPhraseMatches(input.value, AGREE))
 const praiseOk = computed(() => consentPhraseMatches(input.value, PRAISE))
@@ -229,6 +242,19 @@ watch(step, (s) => s !== 'done' && focusInput())
   color: var(--la-gold-1);
   text-shadow: 0 0 18px rgba(212, 175, 55, 0.4);
   letter-spacing: 2px;
+}
+.gate-copyable {
+  user-select: text;
+  cursor: text;
+}
+.gate-copy {
+  margin-left: 6px;
+  color: var(--la-gold-1);
+}
+.gate-copy-row {
+  display: flex;
+  justify-content: center;
+  margin-top: -6px;
 }
 .gate-actions {
   display: flex;

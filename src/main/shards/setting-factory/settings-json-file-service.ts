@@ -108,12 +108,31 @@ export class SettingsJsonFileService {
     this.context.shared.global.restart()
   }
 
+  private _legacyDirChecked = false
+
   private _getConfigFilePath(namespace: string, filename: string) {
-    return path.join(
-      app.getPath('userData'),
-      SetterSettingService.CONFIG_DIR_NAME,
-      namespace,
-      filename
-    )
+    const userData = app.getPath('userData')
+
+    if (!this._legacyDirChecked) {
+      this._legacyDirChecked = true
+      migrateLegacyConfigDir(userData)
+    }
+
+    return path.join(userData, SetterSettingService.CONFIG_DIR_NAME, namespace, filename)
   }
+}
+
+/** 旧目录 AkariConfig → HaruConfig（仅当新目录不存在时），失败则保持原样不影响启动 */
+export function migrateLegacyConfigDir(userData: string) {
+  const next = path.join(userData, SetterSettingService.CONFIG_DIR_NAME)
+  const legacy = path.join(userData, SetterSettingService.LEGACY_CONFIG_DIR_NAME)
+  try {
+    if (!fs.existsSync(next) && fs.existsSync(legacy)) {
+      fs.renameSync(legacy, next)
+      return true
+    }
+  } catch {
+    // ignore
+  }
+  return false
 }

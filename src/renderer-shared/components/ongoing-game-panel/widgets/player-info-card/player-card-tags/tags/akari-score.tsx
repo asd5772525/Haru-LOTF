@@ -14,7 +14,7 @@ export const AKARI_SCORE_TAG: PlayerCardTagDefinition = {
     }
 
     return {
-      label: <div class={TAG_CLASS}>Akari {analysis.akariScore.total.toFixed(2)}</div>,
+      label: <div class={TAG_CLASS}>评分 {analysis.akariScore.total.toFixed(2)}</div>,
       popover: {
         content: (
           <div class="w-64">

@@ -8,9 +8,14 @@ import axios from 'axios'
 import type { AkariApiMainContext } from './context'
 import {
   UPDATE_GITHUB_REPO,
+  expandedAssetsUrl,
   githubReleaseToAkariRelease,
   isUpdateRepoConfigured,
-  latestReleaseApiUrl
+  latestReleaseApiUrl,
+  latestReleasePageUrl,
+  parseExpandedAssets,
+  parseTagFromReleaseUrl,
+  webReleaseToGithubRelease
 } from './github-release'
 
 export class AkariApiReleaseLoader {
@@ -52,10 +57,57 @@ export class AkariApiReleaseLoader {
       throw new Error(`Update repository is not configured: ${UPDATE_GITHUB_REPO}`)
     }
 
-    const response = await axios.get(latestReleaseApiUrl(), {
+    try {
+      const response = await axios.get(latestReleaseApiUrl(), {
+        timeout: 15000,
+        headers: { Accept: 'application/vnd.github+json' }
+      })
+      return AkariReleaseSchema.parse(githubReleaseToAkariRelease(response.data))
+    } catch (error) {
+      // API 被限流（403/429）或不可用时，改走网页读取，用户无感
+      this._context.logger.warn('GitHub API failed, falling back to release pages', error)
+      return this._fetchLatestReleaseFromPages()
+    }
+  }
+
+  private async _fetchLatestReleaseFromPages(): Promise<AkariRelease> {
+    const latest = await axios.get(latestReleasePageUrl(), {
       timeout: 15000,
-      headers: { Accept: 'application/vnd.github+json' }
+      maxRedirects: 0,
+      responseType: 'text',
+      validateStatus: (s) => s >= 200 && s < 400
     })
-    return AkariReleaseSchema.parse(githubReleaseToAkariRelease(response.data))
+
+    const tag =
+      parseTagFromReleaseUrl(latest.headers['location']) ??
+      parseTagFromReleaseUrl(latest.request?.res?.responseUrl)
+
+    if (!tag) {
+      throw new Error('Cannot resolve latest release tag from GitHub page')
+    }
+
+    const page = await axios.get<string>(expandedAssetsUrl(tag), {
+      timeout: 15000,
+      responseType: 'text'
+    })
+
+    const assets = await Promise.all(
+      parseExpandedAssets(page.data, tag)
+        .filter((a) => a.name.toLowerCase().endsWith('.7z'))
+        .map(async (a) => {
+          let size = 0
+          try {
+            const head = await axios.head(a.url, { timeout: 15000, maxRedirects: 5 })
+            size = Number(head.headers['content-length']) || 0
+          } catch {
+            // 拿不到大小不影响下载
+          }
+          return { ...a, size }
+        })
+    )
+
+    return AkariReleaseSchema.parse(
+      githubReleaseToAkariRelease(webReleaseToGithubRelease(tag, assets))
+    )
   }
 }

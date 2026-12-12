@@ -167,20 +167,6 @@
           />
         </SettingsRow>
         <SettingsRow
-          label="更新来源"
-          :label-description="`在线更新读取 GitHub 仓库 ${HARU_GITHUB_REPO} 的最新 Release；国内访问慢可在设置里配置 HTTP 代理`"
-          :label-width="400"
-        >
-          <NFlex align="center" class="max-w-full justify-end">
-            <NButton size="small" secondary tag="a" :href="HARU_GITHUB_URL" target="_blank"
-              >打开仓库</NButton
-            >
-            <NButton size="small" secondary tag="a" :href="HARU_RELEASES_URL" target="_blank"
-              >版本发布页</NButton
-            >
-          </NFlex>
-        </SettingsRow>
-        <SettingsRow
           :label="t('settings.app.selfUpdate.checkUpdates')"
           :label-width="400"
           :disabled="!sus.isUpdateSupportedOnCurrentPlatform"
@@ -502,7 +488,6 @@ import {
 import { computed } from 'vue'
 
 import { useHaruBackground } from '@main-window/composables/useHaruBackground'
-import { HARU_GITHUB_REPO, HARU_GITHUB_URL, HARU_RELEASES_URL } from '@shared/haru/repo'
 import { useMainWindowUiStore } from '@main-window/shards/main-window-ui/store'
 import { SimpleNotificationsRenderer } from '@main-window/shards/simple-notifications'
 

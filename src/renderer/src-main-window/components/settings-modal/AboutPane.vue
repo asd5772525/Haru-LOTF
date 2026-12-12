@@ -5,8 +5,8 @@
         <section class="flex flex-col items-center pt-4 text-center">
           <div class="flex w-full justify-center">
             <img
-              class="size-32 drop-shadow-sm"
-              src="@renderer-shared/assets/logo/logo-hollow.svg"
+              class="size-32 rounded-3xl drop-shadow-sm"
+              src="@renderer-shared/assets/icon/haru-lotf.png"
               alt="logo"
             />
           </div>

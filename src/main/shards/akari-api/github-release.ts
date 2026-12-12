@@ -78,3 +78,68 @@ export function remoteConfigUrls(file: string, repo = UPDATE_GITHUB_REPO) {
     `https://cdn.jsdelivr.net/gh/${repo}@main/config/${file}`
   ]
 }
+
+/**
+ * GitHub API 未登录每小时只有 60 次（按 IP 计），国内共享出口 IP 很容易用完，返回 403。
+ * 备用方案走网页（不受这个限制）：
+ * 1. https://github.com/<repo>/releases/latest 会 302 到 /releases/tag/<tag>
+ * 2. https://github.com/<repo>/releases/expanded_assets/<tag> 的 HTML 里列出资产下载链接
+ */
+export function latestReleasePageUrl(repo = UPDATE_GITHUB_REPO) {
+  return `https://github.com/${repo}/releases/latest`
+}
+
+export function expandedAssetsUrl(tag: string, repo = UPDATE_GITHUB_REPO) {
+  return `https://github.com/${repo}/releases/expanded_assets/${encodeURIComponent(tag)}`
+}
+
+/** 从 /releases/tag/<tag> 形式的地址中取出 tag；取不到返回 null */
+export function parseTagFromReleaseUrl(url: string | null | undefined) {
+  if (!url) return null
+  const m = /\/releases\/tag\/([^/?#]+)/.exec(url)
+  return m ? decodeURIComponent(m[1]) : null
+}
+
+/** 从 expanded_assets 页面 HTML 中解析资产下载链接（去重，转成绝对地址） */
+export function parseExpandedAssets(html: string, tag: string, repo = UPDATE_GITHUB_REPO) {
+  const prefix = `/${repo}/releases/download/${tag}/`
+  const result: { name: string; url: string }[] = []
+  const seen = new Set<string>()
+  const re = /href="([^"]+)"/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(html))) {
+    const href = m[1].replace(/&amp;/g, '&')
+    const path = href.startsWith('https://github.com')
+      ? href.slice('https://github.com'.length)
+      : href
+    if (!path.startsWith(prefix)) continue
+    const name = decodeURIComponent(path.slice(prefix.length))
+    if (!name || name.includes('/') || seen.has(name)) continue
+    seen.add(name)
+    result.push({ name, url: `https://github.com${path}` })
+  }
+  return result
+}
+
+/** 网页方式拿到的信息 → 与 API 相同的结构（没有发布说明和 SHA256，大小另行获取） */
+export function webReleaseToGithubRelease(
+  tag: string,
+  assets: { name: string; url: string; size: number }[]
+): GithubRelease {
+  return {
+    tag_name: tag,
+    body: '',
+    published_at: null,
+    assets: assets.map((a) => ({
+      name: a.name,
+      size: a.size,
+      content_type: 'application/octet-stream',
+      browser_download_url: a.url,
+      digest: null
+    }))
+  }
+}
+
+export function isGithubRateLimited(status: number | undefined) {
+  return status === 403 || status === 429
+}

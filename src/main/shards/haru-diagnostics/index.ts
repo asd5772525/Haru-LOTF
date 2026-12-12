@@ -13,7 +13,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { AkariApiMain } from '../akari-api'
-import { isUpdateRepoConfigured, latestReleaseApiUrl } from '../akari-api/github-release'
+import { isUpdateRepoConfigured, latestReleasePageUrl } from '../akari-api/github-release'
 import { AkariIpcMain } from '../ipc'
 import { LeagueClientMain } from '../league-client'
 import { AkariLogger, LoggerFactoryMain } from '../logger-factory'
@@ -92,8 +92,10 @@ export class HaruDiagnosticsMain implements IAkariShardInitDispose {
     const [tft, aram, opgg, release] = await Promise.all([
       this._probe(TENCENT_TFT_URLS.chess),
       this._tencentData.getAramHeroRank().catch(() => null),
-      this._probe('https://lol-api-champion.op.gg/api/meta/champions?hl=zh_CN'),
-      isUpdateRepoConfigured() ? this._probe(latestReleaseApiUrl()) : Promise.resolve(null)
+      // 用很小的版本列表接口探测（原先的英雄元数据接口有 4.6 MB，超过下载上限必然报失败）
+      this._probe('https://lol-api-champion.op.gg/api/global/champions/aram/versions'),
+      // 探测发布页而不是 GitHub API：API 未登录每小时只有 60 次，自检不应消耗它
+      isUpdateRepoConfigured() ? this._probe(latestReleasePageUrl()) : Promise.resolve(null)
     ])
 
     items.push({

@@ -60,7 +60,7 @@
                         <td>{{ t('settings.debug.files.appData.description.part3') }}</td>
                       </tr>
                       <tr>
-                        <td>AkariConfig/</td>
+                        <td>HaruConfig/</td>
                         <td>{{ t('settings.debug.files.appData.description.part4') }}</td>
                       </tr>
                       <tr>
@@ -165,7 +165,7 @@
       </SettingsSection>
       <SettingsSection v-if="as.isElevated">
         <template #header>
-          <LeagueAkariSpan
+          <HaruBrandSpan
             class="text-sm leading-5 font-bold text-black/80 dark:text-white/90"
             text="Haru-LOTF"
           />
@@ -231,7 +231,7 @@
 
 <script setup lang="tsx">
 import CopyableText from '@renderer-shared/components/CopyableText.vue'
-import LeagueAkariSpan from '@renderer-shared/components/LeagueAkariSpan.vue'
+import HaruBrandSpan from '@renderer-shared/components/HaruBrandSpan.vue'
 import SettingsRow from '@renderer-shared/components/SettingsRow.vue'
 import SettingsSection from '@renderer-shared/components/SettingsSection.vue'
 import { useInstance } from '@renderer-shared/shards'

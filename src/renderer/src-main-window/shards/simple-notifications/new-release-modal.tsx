@@ -2,13 +2,12 @@ import { useInstance } from '@renderer-shared/shards'
 import { AppCommonRenderer } from '@renderer-shared/shards/app-common'
 import { SelfUpdateRenderer } from '@renderer-shared/shards/self-update'
 import { useSelfUpdateStore } from '@renderer-shared/shards/self-update/store'
-import { useTranslation } from 'i18next-vue'
-import { useNotification } from 'naive-ui'
 import { defineComponent, watch } from 'vue'
+
+import { consentDone } from '@main-window/components/first-run-gate'
 
 import { type SimpleNotificationsRendererContext } from './context'
 import UpdateModal from './modals/UpdateModal.vue'
-import WithActions from './parts/WithActions.vue'
 import { useSimpleNotificationsStore } from './store'
 
 export function registerNewReleaseModal(context: SimpleNotificationsRendererContext) {
@@ -18,17 +17,21 @@ export function registerNewReleaseModal(context: SimpleNotificationsRendererCont
       const selfUpdateStore = useSelfUpdateStore()
       const selfUpdate = useInstance(SelfUpdateRenderer)
       const appCommon = useInstance(AppCommonRenderer)
-      const notification = useNotification()
-
-      const { t } = useTranslation(undefined, {
-        keyPrefix: 'notifications.simple.newReleaseHints'
-      })
 
       let lastNotifiedVersion: string | null = null
 
       watch(
-        () => [selfUpdateStore.releaseInfo, selfUpdateStore.settings.ignoreVersion] as const,
-        ([release, ignoreVersion]) => {
+        () =>
+          [
+            selfUpdateStore.releaseInfo,
+            selfUpdateStore.settings.ignoreVersion,
+            consentDone.value
+          ] as const,
+        ([release, ignoreVersion, done]) => {
+          if (!done) {
+            return
+          }
+
           if (
             !release ||
             !release.isNew ||
@@ -43,33 +46,8 @@ export function registerNewReleaseModal(context: SimpleNotificationsRendererCont
           }
 
           lastNotifiedVersion = release.version
-          const inst = notification.info({
-            title: () => t('title'),
-            content: () => (
-              <WithActions
-                buttons={[
-                  {
-                    label: () => t('dismiss'),
-                    secondary: true,
-                    onClick: () => {
-                      inst.destroy()
-                    }
-                  },
-                  {
-                    label: () => t('takeALook'),
-                    type: 'primary',
-                    onClick: () => {
-                      simpleNotificationsStore.showNewReleaseModal = true
-                      inst.destroy()
-                    }
-                  }
-                ]}
-              >
-                <span>{t('content', { version: release.version })}</span>
-              </WithActions>
-            ),
-            duration: 0
-          })
+          // 发现新版本直接弹出更新窗口（首次门完成前不弹，避免抢焦点）
+          simpleNotificationsStore.showNewReleaseModal = true
         },
         { immediate: true }
       )

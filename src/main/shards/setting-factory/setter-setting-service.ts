@@ -34,7 +34,9 @@ type PendingStorageOperation =
  * 耦合了状态和设置项读写的功能, 顺便还能读写 JSON 文件
  */
 export class SetterSettingService<TSettings extends object = any> {
-  static CONFIG_DIR_NAME = 'AkariConfig'
+  static CONFIG_DIR_NAME = 'HaruConfig'
+  /** 旧版本（沿用 Akari 命名）使用的目录名，首次访问时自动改名迁移 */
+  static LEGACY_CONFIG_DIR_NAME = 'AkariConfig'
 
   private readonly _pendingStorageOperations = new Map<string, PendingStorageOperation>()
   private readonly _defaults = new Map<SettingPath<TSettings>, TSettings[SettingPath<TSettings>]>()
