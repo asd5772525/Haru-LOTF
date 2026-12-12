@@ -17,6 +17,20 @@
             </p>
             <p>使用本软件产生的一切后果由使用者自行承担。</p>
           </div>
+          <div class="gate-admin" :class="{ warn: !appCommonStore.isElevated }">
+            <span v-if="appCommonStore.isElevated">已以管理员身份运行。</span>
+            <span v-else>
+              请以<b>管理员身份</b>运行本软件：连接客户端、全局快捷键等功能需要管理员权限。
+            </span>
+            <NButton
+              v-if="!appCommonStore.isElevated"
+              size="tiny"
+              secondary
+              type="warning"
+              @click="relaunchAsAdmin"
+              >以管理员身份重新启动</NButton
+            >
+          </div>
           <div class="gate-tip">
             请在下方输入「<b>{{ AGREE }}</b
             >」以继续
@@ -60,10 +74,11 @@
 <script setup lang="ts">
 import { useInstance } from '@renderer-shared/shards'
 import { AppCommonRenderer } from '@renderer-shared/shards/app-common'
+import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
 import { NButton, NInput, useMessage } from 'naive-ui'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
-import { CONSENT_STORAGE_KEY, consentPhraseMatches } from './first-run-gate'
+import { CONSENT_STORAGE_KEY, consentPhraseMatches, markConsentDone } from './first-run-gate'
 
 const AGREE = '我同意并知悉风险'
 const PRAISE = '我觉得Haru真帅'
@@ -83,6 +98,8 @@ const step = ref(loadStep())
 const input = ref('')
 const message = useMessage()
 const app = useInstance(AppCommonRenderer)
+const appCommonStore = useAppCommonStore()
+const relaunchAsAdmin = () => app.relaunchAsAdministrator()
 
 const agreeOk = computed(() => consentPhraseMatches(input.value, AGREE))
 const praiseOk = computed(() => consentPhraseMatches(input.value, PRAISE))
@@ -105,6 +122,9 @@ const back = () => {
 const finish = () => {
   if (!praiseOk.value) return
   save({ agreed: true, praised: true })
+  // 首次门已经包含免责声明，Akari 原来的声明弹窗不再需要
+  app.setShowFreeSoftwareDeclaration(false)
+  markConsentDone()
   input.value = ''
   step.value = 'done'
   message.success('Haru 也觉得你很有眼光')
@@ -178,6 +198,22 @@ watch(step, (s) => s !== 'done' && focusInput())
 }
 .gate-body.center {
   text-align: center;
+}
+.gate-admin {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: rgba(255, 255, 255, 0.65);
+  background: rgba(255, 255, 255, 0.04);
+}
+.gate-admin.warn {
+  color: #f3d58a;
+  background: rgba(212, 175, 55, 0.1);
+  border: 1px solid rgba(212, 175, 55, 0.3);
 }
 .gate-tip {
   font-size: 13px;

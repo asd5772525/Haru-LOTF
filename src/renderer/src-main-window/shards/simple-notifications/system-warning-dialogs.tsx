@@ -11,6 +11,7 @@ import { useTranslation } from 'i18next-vue'
 import { DialogReactive, NCheckbox, useDialog } from 'naive-ui'
 import { computed, ref, watch } from 'vue'
 
+import { consentDone } from '@main-window/components/first-run-gate'
 import { useMainWindowAppContext } from '@main-window/context'
 
 import {
@@ -31,7 +32,7 @@ export function watchAskUserToRunAsAdministrator() {
   const appCommon = useInstance(AppCommonRenderer)
 
   const shouldAsk = computed(() => {
-    return leagueClientUxStore.settings.useWmi && !appCommonStore.isElevated
+    return consentDone.value && leagueClientUxStore.settings.useWmi && !appCommonStore.isElevated
   })
 
   watch(
@@ -71,7 +72,7 @@ export function watchCannotGetUxCommandLine() {
   let dialogReactive: DialogReactive | null = null
   watch(
     [
-      () => leagueClientUxStore.hasClientButNoCommandLine,
+      () => consentDone.value && leagueClientUxStore.hasClientButNoCommandLine,
       () =>
         leagueClientStore.isDisconnected /* 在退出 leagueClientUx 后，leagueClient 仍然会短暂停留并处理善后工作，考虑仅限未连接才会触发此提示 */
     ],
@@ -144,7 +145,7 @@ export function watchHigherVersionDbWarning() {
   )
 
   watch(
-    () => storage.usingHigherVersionDb,
+    () => consentDone.value && storage.usingHigherVersionDb,
     (usingHigherVersionDb) => {
       if (usingHigherVersionDb) {
         inst = dialog.warning({
@@ -204,7 +205,7 @@ export function watchBadSgpConnectionWarning(context: SimpleNotificationsRendere
   }
 
   watch(
-    () => isBadSgp.value,
+    () => consentDone.value && isBadSgp.value,
     async (isBad) => {
       if (isBad) {
         const neverShow = await context.settingUtils.get(
@@ -277,7 +278,7 @@ export function watchRunInTempDirWarning() {
   let inst: ReturnType<typeof dialog.warning> | null = null
 
   watch(
-    () => appCommonStore.isRunInTempDir,
+    () => consentDone.value && appCommonStore.isRunInTempDir,
     (isRunInTempDir) => {
       if (isRunInTempDir) {
         inst = dialog.warning({

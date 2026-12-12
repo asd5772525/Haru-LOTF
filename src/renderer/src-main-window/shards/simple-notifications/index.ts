@@ -15,7 +15,6 @@ import {
   SIMPLE_NOTIFICATIONS_RENDERER_ID,
   type SimpleNotificationsRendererContext
 } from './context'
-import { registerDeclarationModal } from './declaration-modal'
 import { createElevatedStartupNotificationSetup } from './elevated-startup-notification'
 import { watchSpecialKeyboardCombo } from './keyboard-combo-controller'
 import { registerNewReleaseModal } from './new-release-modal'
@@ -65,7 +64,6 @@ export class SimpleNotificationsRenderer implements IAkariShardInitDispose {
   }
 
   async onInit() {
-    registerDeclarationModal(this.context)
     registerNewReleaseModal(this.context)
 
     this.setupInAppScope.addSetupFn(createElevatedStartupNotificationSetup())

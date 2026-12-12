@@ -52,7 +52,7 @@ jobs:
           path: |
             ~\AppData\Local\electron\Cache
             ~\AppData\Local\electron-builder\Cache
-          key: ${{ runner.os }}-electron-${{ hashFiles('yarn.lock', 'electron-builder.yml') }}
+          key: ${{ runner.os }}-electron-${{ hashFiles('yarn.lock', 'electron-builder.config.cjs') }}
           restore-keys: |
             ${{ runner.os }}-electron-
 
@@ -86,7 +86,7 @@ jobs:
         run: yarn typecheck
 
       - name: Unit tests
-        run: yarn vitest run src/shared src/main/shards/tencent-data src/main/shards/akari-api src/main/shards/self-update src/main/shards/sgp src/main/shards/haru-diagnostics src/main/utils src/renderer
+        run: yarn vitest run scripts src/shared src/main/shards/tencent-data src/main/shards/akari-api src/main/shards/self-update src/main/shards/sgp src/main/shards/haru-diagnostics src/main/utils src/renderer
 
       - name: Build package
         run: yarn build:win
