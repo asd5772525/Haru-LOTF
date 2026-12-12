@@ -11,7 +11,6 @@ export class TrayStateWatcher {
 
   watch() {
     this._watchAuxWindow()
-    this._watchOpggWindow()
     this._watchOngoingGameWindow()
     this._watchCdTimerWindow()
     this._watchLocale()
@@ -29,24 +28,6 @@ export class TrayStateWatcher {
         } else {
           this.menuController.auxWindowDevTrayItem.enabled = false
           this.menuController.auxWindowTrayItem.enabled = false
-        }
-      },
-      { fireImmediately: true, equals: comparer.shallow }
-    )
-  }
-
-  private _watchOpggWindow() {
-    const { mobxUtils, windowManager } = this.context
-
-    mobxUtils.reaction(
-      () => [windowManager.opggWindow.settings.enabled, windowManager.opggWindow.state.ready],
-      ([enabled, ready]) => {
-        if (enabled && ready) {
-          this.menuController.opggWindowDevTrayItem.enabled = true
-          this.menuController.opggWindowTrayItem.enabled = true
-        } else {
-          this.menuController.opggWindowDevTrayItem.enabled = false
-          this.menuController.opggWindowTrayItem.enabled = false
         }
       },
       { fireImmediately: true, equals: comparer.shallow }

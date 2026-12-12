@@ -1,11 +1,29 @@
 <template>
   <div class="flex h-full flex-col">
-    <div class="flex items-end border-b border-black/10 px-6 dark:border-white/10">
-      <div class="mr-6 mb-1 flex shrink-0 items-center gap-2 text-black/80 dark:text-white/80">
+    <div class="tabbed-header flex items-end px-6">
+      <div class="tabbed-title mr-6 mb-1 flex shrink-0 items-center gap-2">
         <NIcon class="text-2xl" :component="icon" />
         <span class="text-base font-bold">{{ title }}</span>
       </div>
+      <!-- 分组标签：组名 + 组内标签，组之间有分隔 -->
+      <div v-if="groups" class="tab-groups">
+        <div v-for="(g, gi) in groups" :key="g.name" class="tab-group">
+          <span v-if="gi" class="tab-group__sep" />
+          <span class="tab-group__name">{{ g.name }}</span>
+          <button
+            v-for="tab in g.tabs"
+            :key="tab.key"
+            class="tab-group__tab"
+            :class="{ 'is-active': currentTab === tab.key }"
+            @click="currentTab = tab.key"
+          >
+            <NIcon class="text-base" :component="tab.icon" />
+            <span>{{ tab.name }}</span>
+          </button>
+        </div>
+      </div>
       <NTabs
+        v-else
         v-model:value="currentTab"
         :theme-overrides="{ tabGapMediumBar: '18px' }"
         size="medium"
@@ -22,7 +40,7 @@
       <KeepAlive v-if="disableTransition">
         <component :is="currentTabComponent" :key="currentTab" />
       </KeepAlive>
-      <Transition v-else :name="transitionType">
+      <Transition v-else name="tab-fade">
         <KeepAlive>
           <component :is="currentTabComponent" :key="currentTab" />
         </KeepAlive>
@@ -48,6 +66,8 @@ export interface TabConfig {
   name: string
   icon: ComponentC | FunctionalComponent
   component: ComponentC
+  /** 可选分组名；有任一标签带分组时，标题栏按组显示 */
+  group?: string
 }
 
 const props = defineProps<{
@@ -65,35 +85,22 @@ const props = defineProps<{
 
 const currentTab = ref(props.defaultTab ?? props.tabs[0]?.key ?? '')
 
+const groups = computed(() => {
+  if (!props.tabs.some((t) => t.group)) return null
+  const list: { name: string; tabs: TabConfig[] }[] = []
+  for (const t of props.tabs) {
+    const name = t.group ?? ''
+    let g = list.find((x) => x.name === name)
+    if (!g) list.push((g = { name, tabs: [] }))
+    g.tabs.push(t)
+  }
+  return list
+})
+
 const currentTabComponent = computed(() => {
   const tab = props.tabs.find((t) => t.key === currentTab.value)
   return tab?.component
 })
-
-const transitionType = ref<'move-from-right-fade' | 'move-from-left-fade'>('move-from-left-fade')
-watch(
-  () => currentTab.value,
-  (cur, prev) => {
-    if (props.disableTransition) {
-      return
-    }
-
-    if (!prev) {
-      transitionType.value = 'move-from-right-fade'
-      return
-    }
-
-    const curIndex = props.tabs.findIndex((tab) => tab.key === cur)
-    const prevIndex = props.tabs.findIndex((tab) => tab.key === prev)
-
-    if (curIndex > prevIndex) {
-      transitionType.value = 'move-from-right-fade'
-    } else {
-      transitionType.value = 'move-from-left-fade'
-    }
-  },
-  { immediate: true }
-)
 
 const route = useRoute()
 const router = useRouter()
@@ -125,6 +132,74 @@ watch(
 </script>
 
 <style scoped>
+/* 标签切换：150ms 淡入淡出，不再左右滑动 */
+.tab-fade-enter-active {
+  transition: opacity 0.15s ease;
+}
+.tab-fade-leave-active {
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.15s ease;
+}
+.tab-fade-enter-from,
+.tab-fade-leave-to {
+  opacity: 0;
+}
+.tab-groups {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tab-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.tab-group__sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 10px;
+  background: rgba(212, 175, 55, 0.3);
+}
+.tab-group__name {
+  margin-right: 4px;
+  font-size: 11px;
+  color: rgba(236, 230, 214, 0.74);
+}
+.tab-group__tab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px 9px;
+  font-size: 14px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.78);
+  border-bottom: 2px solid transparent;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
+}
+.tab-group__tab:hover {
+  color: var(--la-gold-1);
+}
+.tab-group__tab.is-active {
+  color: var(--la-gold-1);
+  border-bottom-color: var(--la-gold-2);
+}
+.tabbed-header {
+  border-bottom: 1px solid rgba(212, 175, 55, 0.14);
+  background: linear-gradient(180deg, rgba(212, 175, 55, 0.04), transparent);
+}
+.tabbed-title {
+  color: var(--la-gold-1);
+  text-shadow: 0 0 12px rgba(212, 175, 55, 0.25);
+}
+
 .move-from-left-fade-enter-active {
   position: relative;
   transition:

@@ -43,3 +43,16 @@
 .bi-fade-leave-from {
   opacity: 1;
 }
+
+/* 页面切换：淡入 + 轻微上浮 */
+.la-page-enter-active {
+  position: relative;
+  transition:
+    opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.la-page-enter-from {
+  opacity: 0;
+  transform: translateY(10px) scale(0.995);
+}

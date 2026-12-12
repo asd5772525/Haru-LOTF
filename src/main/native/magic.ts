@@ -8,8 +8,7 @@ let addon: MagicAddon | null | undefined
 
 export function magic(value: string) {
   if (addon === undefined) {
-    const addonPath =
-      process.platform === 'win32' && process.arch === 'x64' ? win32X64Path : null
+    const addonPath = process.platform === 'win32' && process.arch === 'x64' ? win32X64Path : null
 
     try {
       addon = addonPath ? (require(addonPath) as MagicAddon) : null

@@ -21,18 +21,6 @@ defineProps<{
   }
 }
 
-[data-theme='light'] {
-  .beautiful-akari {
-    background-image: linear-gradient(
-      90deg,
-      rgb(22, 155, 212),
-      rgb(0, 174, 255) 10%,
-      rgb(255, 26, 182) 55%,
-      rgb(255, 71, 197) 100%
-    );
-  }
-}
-
 .akari-bold {
   font-weight: bold;
 }

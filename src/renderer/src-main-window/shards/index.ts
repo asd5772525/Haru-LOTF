@@ -10,7 +10,6 @@ import { ClientInstallationRenderer } from '@renderer-shared/shards/client-insta
 import { ExtraAssetsRenderer } from '@renderer-shared/shards/extra-assets'
 import { FeatureGatingRenderer } from '@renderer-shared/shards/feature-gating'
 import { GameClientRenderer } from '@renderer-shared/shards/game-client'
-import { InGameSendRenderer } from '@renderer-shared/shards/in-game-send'
 import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
 import { KeyboardShortcutsRenderer } from '@renderer-shared/shards/keyboard-shortcut'
 import { LeagueClientRenderer } from '@renderer-shared/shards/league-client'
@@ -31,6 +30,7 @@ import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 
 import { LeagueClientPeekRenderer } from './league-client-peek'
 import { MainWindowUiRenderer } from './main-window-ui'
+import { OpggRenderer } from './opgg'
 import { PlayerTabsRenderer } from './player-tabs'
 import { SelfHostedLcuDataRenderer } from './self-hosted-lcu-data'
 import { SimpleNotificationsRenderer } from './simple-notifications'
@@ -49,13 +49,13 @@ manager.use(ClientInstallationRenderer)
 manager.use(ExtraAssetsRenderer)
 manager.use(FeatureGatingRenderer)
 manager.use(GameClientRenderer)
-manager.use(InGameSendRenderer)
 manager.use(KeyboardShortcutsRenderer)
 manager.use(LeagueClientPeekRenderer)
 manager.use(LeagueClientRenderer)
 manager.use(LeagueClientUxRenderer)
 manager.use(LoggerRenderer)
 manager.use(MainWindowUiRenderer)
+manager.use(OpggRenderer)
 manager.use(PlayerTabsRenderer)
 manager.use(OngoingGameRenderer)
 manager.use(PiniaMobxUtilsRenderer)

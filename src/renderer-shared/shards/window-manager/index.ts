@@ -15,13 +15,13 @@ import {
   AkariCdTimerWindow,
   AkariMainWindow,
   AkariOngoingGameWindow,
-  AkariOpggWindow
+  AkariTftOverlayWindow
 } from './windows'
 
 export {
   AkariCdTimerWindow,
   AkariOngoingGameWindow,
-  AkariOpggWindow,
+  AkariTftOverlayWindow,
   type WindowManagerRendererContext
 }
 
@@ -33,9 +33,9 @@ export class WindowManagerRenderer implements IAkariShardInitDispose {
 
   public mainWindow: AkariMainWindow
   public auxWindow: AkariAuxWindow
-  public opggWindow: AkariOpggWindow
   public ongoingGameWindow: AkariOngoingGameWindow
   public cdTimerWindow: AkariCdTimerWindow
+  public tftOverlayWindow: AkariTftOverlayWindow
 
   constructor(
     @Dep(AkariIpcRenderer) private readonly _ipc: AkariIpcRenderer,
@@ -51,9 +51,9 @@ export class WindowManagerRenderer implements IAkariShardInitDispose {
 
     this.mainWindow = new AkariMainWindow(this.context)
     this.auxWindow = new AkariAuxWindow(this.context)
-    this.opggWindow = new AkariOpggWindow(this.context)
     this.ongoingGameWindow = new AkariOngoingGameWindow(this.context)
     this.cdTimerWindow = new AkariCdTimerWindow(this.context)
+    this.tftOverlayWindow = new AkariTftOverlayWindow(this.context)
   }
 
   async onInit() {
@@ -63,9 +63,9 @@ export class WindowManagerRenderer implements IAkariShardInitDispose {
 
     await this.mainWindow.onInit()
     await this.auxWindow.onInit()
-    await this.opggWindow.onInit()
     await this.ongoingGameWindow.onInit()
     await this.cdTimerWindow.onInit()
+    await this.tftOverlayWindow.onInit()
   }
 
   setBackgroundMaterial(value: string) {

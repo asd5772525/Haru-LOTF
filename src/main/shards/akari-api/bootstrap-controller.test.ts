@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import {
-  AKARI_API_BOOTSTRAP_CACHE_PATH,
-  AkariApiBootstrapController
-} from './bootstrap-controller'
+import { AKARI_API_BOOTSTRAP_CACHE_PATH, AkariApiBootstrapController } from './bootstrap-controller'
 
 vi.mock('electron', () => ({
   app: {

@@ -123,12 +123,8 @@ watch(
       height: var(--indicator-rail-height);
       top: var(--indicator-top);
       border-radius: 2px;
-      background-color: #1ea90c;
-    }
-
-    [data-theme='dark'] &::before,
-    [data-theme='dark'] &::after {
-      background-color: #26dd0e;
+      background: linear-gradient(180deg, var(--la-gold-1), var(--la-gold-3));
+      box-shadow: 0 0 8px rgba(212, 175, 55, 0.55);
     }
 
     &::before {
@@ -169,7 +165,9 @@ watch(
     position: relative;
     align-items: center;
     border-radius: 8px;
-    transition: background-color 0.2s;
+    transition:
+      background-color 0.2s,
+      transform 0.12s;
     box-sizing: border-box;
   }
 
@@ -261,63 +259,29 @@ watch(
   &.active {
     .menu-item__icon,
     .menu-item__label {
-      color: rgba(0, 0, 0, 1);
+      color: var(--la-gold-1);
 
       [data-theme='dark'] & {
-        color: rgba(255, 255, 255, 1);
+        color: var(--la-gold-1);
       }
     }
 
     .menu-item__inner {
-      background-color: rgba(0, 0, 0, 0.08);
+      background: linear-gradient(90deg, rgba(212, 175, 55, 0.16), rgba(212, 175, 55, 0.04));
 
       [data-theme='dark'] & {
-        background-color: rgba(255, 255, 255, 0.05);
+        background: linear-gradient(90deg, rgba(212, 175, 55, 0.16), rgba(212, 175, 55, 0.04));
       }
     }
+  }
+
+  &:active:not(.disabled) .menu-item__inner {
+    transform: scale(0.97);
   }
 }
 
 .menu-item-popover {
   font-weight: bold;
   font-size: 14px;
-}
-
-[data-theme-id]:not([data-theme-id='light']):not([data-theme-id='dark']) {
-  .sidebar-menu .indicator-rail {
-    &::before,
-    &::after {
-      background-color: var(--la-color-link);
-    }
-  }
-
-  .menu-item {
-    .menu-item__icon,
-    .menu-item__label {
-      color: color-mix(in oklch, var(--la-color-text-themed) 84%, transparent);
-    }
-
-    &:hover:not(.disabled) {
-      .menu-item__icon,
-      .menu-item__label {
-        color: var(--la-color-text-themed);
-      }
-
-      .menu-item__inner {
-        background-color: color-mix(in oklch, var(--la-color-link) 12%, transparent);
-      }
-    }
-
-    &.active {
-      .menu-item__icon,
-      .menu-item__label {
-        color: var(--la-color-text-themed);
-      }
-
-      .menu-item__inner {
-        background-color: color-mix(in oklch, var(--la-color-link) 18%, transparent);
-      }
-    }
-  }
 }
 </style>

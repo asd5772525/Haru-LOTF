@@ -1,10 +1,12 @@
+import type { OverlayLineup } from '@shared/tft/lineup-insights'
+
 import { BaseAkariWindowRenderer } from './base-akari-window'
 import {
   MAIN_SHARD_NAMESPACE_AUX_WINDOW,
   MAIN_SHARD_NAMESPACE_CD_TIMER_WINDOW,
   MAIN_SHARD_NAMESPACE_MAIN_WINDOW,
   MAIN_SHARD_NAMESPACE_ONGOING_GAME_WINDOW,
-  MAIN_SHARD_NAMESPACE_OPGG_WINDOW,
+  MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW,
   type WindowManagerRendererContext
 } from './context'
 import {
@@ -12,7 +14,7 @@ import {
   useCdTimerWindowStore,
   useMainWindowStore,
   useOngoingGameWindowStore,
-  useOpggWindowStore
+  useTftOverlayWindowStore
 } from './store'
 
 export class AkariMainWindow extends BaseAkariWindowRenderer<
@@ -83,42 +85,6 @@ export class AkariAuxWindow extends BaseAkariWindowRenderer<
   }
 }
 
-export class AkariOpggWindow extends BaseAkariWindowRenderer<
-  ReturnType<typeof useOpggWindowStore>,
-  ReturnType<typeof useOpggWindowStore>['settings']
-> {
-  static SHOW_WINDOW_SHORTCUT_TARGET_ID = `${MAIN_SHARD_NAMESPACE_OPGG_WINDOW}/show`
-
-  constructor(_context: WindowManagerRendererContext) {
-    super(
-      _context,
-      MAIN_SHARD_NAMESPACE_OPGG_WINDOW,
-      () => useOpggWindowStore(),
-      () => useOpggWindowStore().settings
-    )
-  }
-
-  setAutoShow(value: boolean) {
-    return this._context.setting.set(MAIN_SHARD_NAMESPACE_OPGG_WINDOW, 'autoShow', value)
-  }
-
-  setEnabled(value: boolean) {
-    return this._context.setting.set(MAIN_SHARD_NAMESPACE_OPGG_WINDOW, 'enabled', value)
-  }
-
-  setShowShortcut(value: string | null) {
-    return this._context.setting.set(MAIN_SHARD_NAMESPACE_OPGG_WINDOW, 'showShortcut', value)
-  }
-
-  repositionToAlignLeagueClientUx() {
-    return this._context.ipc.call(
-      MAIN_SHARD_NAMESPACE_OPGG_WINDOW,
-      'repositionToAlignLeagueClientUx',
-      'top-left'
-    )
-  }
-}
-
 export class AkariOngoingGameWindow extends BaseAkariWindowRenderer<
   ReturnType<typeof useOngoingGameWindowStore>,
   ReturnType<typeof useOngoingGameWindowStore>['settings']
@@ -185,5 +151,43 @@ export class AkariCdTimerWindow extends BaseAkariWindowRenderer<
   // 一份复制后的逻辑, 嗯. 就这样吧
   sendInGame(text: string) {
     return this._context.ipc.call(MAIN_SHARD_NAMESPACE_CD_TIMER_WINDOW, 'sendInGame', text)
+  }
+}
+
+export class AkariTftOverlayWindow extends BaseAkariWindowRenderer<
+  ReturnType<typeof useTftOverlayWindowStore>,
+  ReturnType<typeof useTftOverlayWindowStore>['settings']
+> {
+  static SHOW_WINDOW_SHORTCUT_TARGET_ID = `${MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW}/show`
+
+  constructor(_context: WindowManagerRendererContext) {
+    super(
+      _context,
+      MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW,
+      () => useTftOverlayWindowStore(),
+      () => useTftOverlayWindowStore().settings
+    )
+  }
+
+  setShowShortcut(value: string | null) {
+    return this._context.setting.set(MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW, 'showShortcut', value)
+  }
+
+  setClickThrough(value: boolean) {
+    return this._context.setting.set(MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW, 'clickThrough', value)
+  }
+
+  /** 写入小窗阵容快照（纯数据，可结构化克隆） */
+  setLineup(value: OverlayLineup | null) {
+    return this._context.setting.set(
+      MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW,
+      'lineup',
+      value ? JSON.parse(JSON.stringify(value)) : null
+    )
+  }
+
+  /** 打开 / 关闭小窗（与快捷键相同） */
+  toggle() {
+    return this._context.ipc.call(MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW, 'toggle')
   }
 }

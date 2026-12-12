@@ -8,6 +8,7 @@
   >
     <SettingsModal v-model:show="isShowingSettingModal" v-model:tab-name="settingModelTab" />
     <MainWindowCloseConfirmModal />
+    <FirstRunGate />
 
     <SetupInAppScope />
 
@@ -20,7 +21,7 @@
 
       <div class="app-frame__right-content" ref="contentEl">
         <RouterView v-slot="{ Component }">
-          <Transition name="fade">
+          <Transition name="la-page">
             <KeepAlive>
               <component :is="Component" />
             </KeepAlive>
@@ -36,13 +37,17 @@
         :key="backgroundImageUrl"
         class="background-wallpaper"
         :class="{
-          'no-image': !backgroundImageUrl
+          'no-image': !backgroundImageUrl,
+          'is-art': isArtBg
         }"
         :style="{
           backgroundImage: `url('${backgroundImageUrl}')`
         }"
       ></div>
     </Transition>
+
+    <!-- 海克斯六边形底纹：极淡，只在空白处可见 -->
+    <div v-if="bgPref.pattern && !preferMica" class="hex-pattern" aria-hidden="true"></div>
 
     <!-- watermark -->
     <div v-if="as.isRabiVersion" class="version-watermark">
@@ -52,6 +57,9 @@
 </template>
 
 <script setup lang="ts">
+import FirstRunGate from './components/FirstRunGate.vue'
+import { useHaruBackground } from '@main-window/composables/useHaruBackground'
+import { useOpggAutoJump } from '@main-window/composables/useOpggAutoJump'
 import { useInstance } from '@renderer-shared/shards'
 import { AppCommonRenderer } from '@renderer-shared/shards/app-common'
 import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
@@ -59,7 +67,7 @@ import { SetupInAppScope } from '@renderer-shared/shards/setup-in-app-scope/setu
 import { greeting } from '@renderer-shared/utils/greeting'
 import { useElementSize } from '@vueuse/core'
 import { useTranslation } from 'i18next-vue'
-import { onBeforeUnmount, ref, useTemplateRef, watchEffect } from 'vue'
+import { computed, onBeforeUnmount, ref, useTemplateRef, watchEffect } from 'vue'
 
 import Sidebar from '@main-window/components/sidebar/Sidebar.vue'
 
@@ -69,11 +77,19 @@ import MainWindowTitlebar from './components/titlebar/MainWindowTitlebar.vue'
 import { useMicaAvailability } from './composables/useMicaAvailability'
 import { provideMainWindowAppContext } from './context'
 import { MainWindowUiRenderer } from './shards/main-window-ui'
+import { useMainWindowUiStore } from './shards/main-window-ui/store'
 
 const mui = useInstance(MainWindowUiRenderer)
 
 const app = useInstance(AppCommonRenderer)
 const as = useAppCommonStore()
+useOpggAutoJump()
+
+// 列表密度：写到根元素，CSS 变量据此切换
+const muiStore = useMainWindowUiStore()
+watchEffect(() => {
+  document.documentElement.dataset.density = muiStore.frontendSettings.listDensity
+})
 
 const { t } = useTranslation()
 
@@ -97,7 +113,11 @@ const isShowingSettingModal = ref(false)
 const settingModelTab = ref('basic')
 
 const preferMica = useMicaAvailability()
-const backgroundImageUrl = mui.usePreferredBackgroundImageUrl()
+const profileBackgroundUrl = mui.usePreferredBackgroundImageUrl()
+const { pref: bgPref, url: artUrl } = useHaruBackground()
+// 个人资料皮肤优先；没有时（未连接客户端或没选）用 Haru 原画
+const backgroundImageUrl = computed(() => profileBackgroundUrl.value ?? artUrl.value)
+const isArtBg = computed(() => !profileBackgroundUrl.value && !!artUrl.value)
 
 const toggleMicaClass = (enabled: boolean) => {
   document.documentElement.classList.toggle('mica-enabled', enabled)
@@ -132,20 +152,19 @@ app.onApplicationMenuSettingsClick(() => {
   min-height: var(--la-app-min-height);
 
   &.use-plain-bg:not(.mica) {
-    background-color: var(--la-background-color-primary);
+    background:
+      radial-gradient(900px 500px at 85% -10%, rgba(212, 175, 55, 0.07), transparent 60%),
+      radial-gradient(700px 400px at -10% 110%, rgba(212, 175, 55, 0.04), transparent 60%),
+      var(--la-background-color-primary);
   }
 
   .app-frame__left {
-    background-color: rgba(189, 189, 189, 0.2);
+    background-color: rgba(0, 0, 0, 0.45);
+    border-right: 1px solid rgba(212, 175, 55, 0.12);
     z-index: 10;
 
     [data-theme='dark'] & {
-      background-color: rgba(0, 0, 0, 0.2);
-    }
-
-    [data-theme-id]:not([data-theme-id='light']):not([data-theme-id='dark']) & {
-      background-color: var(--la-sidebar-bg);
-      border-right: 1px solid var(--la-sidebar-border);
+      background-color: rgba(0, 0, 0, 0.45);
     }
   }
 
@@ -213,15 +232,49 @@ app.onApplicationMenuSettingsClick(() => {
       rgba(0, 0, 0, 0.92) 100%
     );
   }
+}
 
-  [data-theme-id]:not([data-theme-id='light']):not([data-theme-id='dark']) &::before {
-    background: linear-gradient(
-      180deg,
-      var(--la-wallpaper-overlay-start) 0%,
-      var(--la-wallpaper-overlay-mid) 72%,
-      var(--la-wallpaper-overlay-end) 100%
-    );
+.background-wallpaper.is-art {
+  /* 原画放在右上，向左下渐隐到纯黑，内容区保持深色 */
+  background-size: cover;
+  background-position: right center;
+  background-repeat: no-repeat;
+  filter: saturate(0.95);
+  -webkit-mask-image: radial-gradient(
+    140% 130% at 80% 20%,
+    #000 0%,
+    rgba(0, 0, 0, 0.55) 45%,
+    transparent 80%
+  );
+  mask-image: radial-gradient(
+    140% 130% at 80% 20%,
+    #000 0%,
+    rgba(0, 0, 0, 0.55) 45%,
+    transparent 80%
+  );
+
+  [data-theme='dark'] &::before {
+    background:
+      linear-gradient(
+        90deg,
+        rgba(8, 8, 10, 0.85) 0%,
+        rgba(8, 8, 10, 0.45) 55%,
+        rgba(8, 8, 10, 0.12) 100%
+      ),
+      linear-gradient(180deg, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.75) 100%);
   }
+}
+
+.hex-pattern {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 0l28 16.2v32.3L28 64.7 0 48.5V16.2zM28 64.7v32.3' fill='none' stroke='%23d4af37' stroke-width='1'/%3E%3C/svg%3E");
+  background-size: 56px 97px;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.35) 60%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.35) 60%, transparent 100%);
 }
 
 .app-background {

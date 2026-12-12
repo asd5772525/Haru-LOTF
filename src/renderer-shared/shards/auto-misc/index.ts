@@ -83,6 +83,15 @@ export class AutoMiscRenderer implements IAkariShardInitDispose {
     return this.setRankedStatus({ ...store.settings.rankedStatus, division })
   }
 
+  setAutoClaimEnabled(enabled: boolean) {
+    return this._settingUtils.set(MAIN_SHARD_NAMESPACE, 'autoClaimEnabled', enabled)
+  }
+
+  /** 立即领取一次（只领不需要选择的） */
+  claimAllNow() {
+    return this._ipc.call(MAIN_SHARD_NAMESPACE, 'claimAllNow')
+  }
+
   applyStatusMessage(message?: string) {
     return this._ipc.call(MAIN_SHARD_NAMESPACE, 'applyStatusMessage', message)
   }

@@ -35,6 +35,26 @@
 
     <div class="app-sidebar__padding"></div>
 
+    <!-- 侧栏文字开关（设置 → 基础里也能改，状态会保存） -->
+    <NTooltip placement="right">
+      <template #trigger>
+        <button
+          class="app-sidebar__toggle"
+          :aria-label="mui.frontendSettings.sidebarCollapsed ? '展开侧栏' : '收起侧栏'"
+          @click="toggleCollapse"
+        >
+          <NIcon>
+            <PanelLeftExpand20Regular v-if="mui.frontendSettings.sidebarCollapsed" />
+            <PanelLeftContract20Regular v-else />
+          </NIcon>
+          <span class="app-sidebar__toggle-text">收起侧栏</span>
+        </button>
+      </template>
+      {{
+        mui.frontendSettings.sidebarCollapsed ? '展开侧栏（显示文字）' : '收起侧栏（只显示图标）'
+      }}
+    </NTooltip>
+
     <SidebarFixed
       class="app-sidebar__fixed"
       :is-collapsed="mui.frontendSettings.sidebarCollapsed"
@@ -49,6 +69,7 @@
 
 <script setup lang="tsx">
 import AkariLogo from '@renderer-shared/assets/icon/AkariLogo.vue'
+import OpggIcon from '@renderer-shared/assets/icon/OpggIcon.vue'
 import { useInstance } from '@renderer-shared/shards'
 import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
@@ -56,10 +77,14 @@ import { useOngoingGameStore } from '@renderer-shared/shards/ongoing-game/store'
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import { ToolFilled as ToolFilledIcon } from '@vicons/antd'
 import { AiStatus as AiStatusIcon, Trophy as TrophyIcon } from '@vicons/carbon'
-import { Games24Filled as Games24FilledIcon } from '@vicons/fluent'
+import {
+  Games24Filled as Games24FilledIcon,
+  PanelLeftContract20Regular,
+  PanelLeftExpand20Regular
+} from '@vicons/fluent'
 import { AnalyticsRound as AnalyticsRoundIcon } from '@vicons/material'
 import { useTranslation } from 'i18next-vue'
-import { NIcon } from 'naive-ui'
+import { NIcon, NTooltip } from 'naive-ui'
 import {
   Component as ComponentC,
   computed,
@@ -181,6 +206,11 @@ const menu = computed(() => {
       isDisabled: !lcs.isConnected
     },
     {
+      key: 'opgg',
+      icon: renderIcon(OpggIcon),
+      name: '英雄数据'
+    },
+    {
       key: 'tft',
       icon: renderIcon(TrophyIcon),
       name: t('navigation.sidebar.menu.tft')
@@ -276,6 +306,10 @@ watch(
   .app-sidebar__logo-text {
     font-size: 14px;
     font-weight: bold;
+    background: linear-gradient(135deg, #f7e3a3, #d4af37 60%, #a8842a);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
     font-family: 'Comfortaa', sans-serif;
     text-wrap-mode: nowrap;
     transition: opacity 0.2s;
@@ -301,14 +335,49 @@ watch(
     [data-theme='dark'] & {
       color: rgba(255, 255, 255, 1);
     }
-
-    [data-theme-id]:not([data-theme-id='light']):not([data-theme-id='dark']) & {
-      color: color-mix(in oklch, var(--la-color-text-themed) 92%, transparent);
-    }
   }
 
   .app-sidebar__padding {
     flex: 1;
+  }
+
+  .app-sidebar__toggle {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 30px;
+    margin: 0 var(--la-sidebar-icon-horizontal-padding) 4px;
+    padding: 0
+      calc(
+        (var(--la-sidebar-width-collapsed) - var(--la-sidebar-icon-horizontal-padding) * 2 - 18px) /
+          2
+      );
+    border-radius: 6px;
+    font-size: 18px;
+    color: rgba(236, 230, 214, 0.74);
+    overflow: hidden;
+    white-space: nowrap;
+    transition:
+      background-color 0.15s,
+      color 0.15s;
+
+    &:hover {
+      color: var(--la-gold-1);
+      background-color: rgba(212, 175, 55, 0.1);
+    }
+  }
+
+  .app-sidebar__toggle-text {
+    font-size: 12px;
+    transition: opacity 0.2s;
+
+    .collapsed & {
+      opacity: 0;
+    }
   }
 
   .app-sidebar__fixed {

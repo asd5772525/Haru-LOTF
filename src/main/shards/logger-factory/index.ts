@@ -78,6 +78,11 @@ export class LoggerFactoryMain implements IAkariShardInitDispose {
     this._ipcHandlers = new LoggerFactoryIpcHandlers(this._context)
   }
 
+  /** 当前日志文件路径（用于导出诊断信息） */
+  get logFilePath() {
+    return path.join(this._logsDir, this._shared.global.logFilename)
+  }
+
   openLogsDir() {
     return shell.showItemInFolder(path.join(this._logsDir, this._shared.global.logFilename))
   }

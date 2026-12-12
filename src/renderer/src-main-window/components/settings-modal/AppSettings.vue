@@ -16,6 +16,31 @@
           />
         </SettingsRow>
         <SettingsRow
+          label="列表密度"
+          label-description="影响云顶阵容列表的行距和头像大小"
+          :label-width="400"
+        >
+          <NRadioGroup
+            size="small"
+            :value="muis.frontendSettings.listDensity"
+            @update:value="(v) => (muis.frontendSettings.listDensity = v)"
+          >
+            <NRadio value="comfortable">舒适</NRadio>
+            <NRadio value="compact">紧凑</NRadio>
+          </NRadioGroup>
+        </SettingsRow>
+        <SettingsRow
+          label="侧栏显示文字"
+          label-description="展开左侧栏，图标旁显示页面名称；关闭时鼠标悬停图标显示名称"
+          :label-width="400"
+        >
+          <NSwitch
+            size="small"
+            :value="!muis.frontendSettings.sidebarCollapsed"
+            @update:value="(v) => (muis.frontendSettings.sidebarCollapsed = !v)"
+          />
+        </SettingsRow>
+        <SettingsRow
           label="语言 / Language"
           label-description="设置应用的主语言 / Set primary language"
           :label-width="400"
@@ -105,19 +130,6 @@
               }}
             </div>
           </div>
-        </SettingsRow>
-        <SettingsRow
-          :label="t('settings.app.basic.theme.label')"
-          :label-description="t('settings.app.basic.theme.description')"
-          :label-width="400"
-        >
-          <NSelect
-            class="w-40!"
-            size="small"
-            :value="as.settings.theme"
-            @update:value="(val) => app.setTheme(val)"
-            :options="themes"
-          />
         </SettingsRow>
       </SettingsSection>
       <SettingsSection
@@ -306,6 +318,13 @@
             </NFlex>
           </NRadioGroup>
         </SettingsRow>
+        <SettingsRow
+          label="六边形底纹"
+          label-description="极淡的海克斯底纹，不影响看字"
+          :label-width="400"
+        >
+          <NSwitch size="small" v-model:value="bgPref.pattern" />
+        </SettingsRow>
       </SettingsSection>
       <SettingsSection :title="t('settings.app.lcConnection.title')">
         <SettingsRow
@@ -445,12 +464,6 @@ import {
   useMainWindowStore,
   useWindowManagerStore
 } from '@renderer-shared/shards/window-manager/store'
-import {
-  AppThemeId,
-  BUILTIN_DARK_THEME_IDS,
-  BUILTIN_LIGHT_THEME_IDS,
-  getThemeColorTheme
-} from '@shared/types/app-theme'
 import { formatSeconds } from '@shared/utils/format'
 import { useMediaQuery } from '@vueuse/core'
 import { useTranslation } from 'i18next-vue'
@@ -474,6 +487,7 @@ import {
 } from 'naive-ui'
 import { computed } from 'vue'
 
+import { useHaruBackground } from '@main-window/composables/useHaruBackground'
 import { useMainWindowUiStore } from '@main-window/shards/main-window-ui/store'
 import { SimpleNotificationsRenderer } from '@main-window/shards/simple-notifications'
 
@@ -517,38 +531,6 @@ const lolSourceOptions = [
   { label: 'LCU', value: 'lcu' }
 ]
 
-const themeToneLabel = (id: AppThemeId) => {
-  const colorTheme = getThemeColorTheme(id)
-  return t(`settings.app.basic.theme.tone.${colorTheme}`)
-}
-
-const themeLabel = (id: AppThemeId) => {
-  return `${t(`settings.app.basic.theme.options.${id}`, { defaultValue: id })} · ${themeToneLabel(id)}`
-}
-
-const themes = computed(() => {
-  return [
-    {
-      type: 'group',
-      key: 'system',
-      label: t('settings.app.basic.theme.groups.system'),
-      children: [{ label: t('settings.app.basic.theme.options.default'), value: 'default' }]
-    },
-    {
-      type: 'group',
-      key: 'bright-core',
-      label: t('settings.app.basic.theme.groups.brightBuiltin'),
-      children: BUILTIN_LIGHT_THEME_IDS.map((id) => ({ label: themeLabel(id), value: id }))
-    },
-    {
-      type: 'group',
-      key: 'dark-core',
-      label: t('settings.app.basic.theme.groups.darkBuiltin'),
-      children: BUILTIN_DARK_THEME_IDS.map((id) => ({ label: themeLabel(id), value: id }))
-    }
-  ]
-})
-
 const logLevels = [
   { label: 'Info', value: 'info' },
   { label: 'Warn', value: 'warn' },
@@ -556,7 +538,9 @@ const logLevels = [
   { label: 'Debug', value: 'debug' }
 ]
 
-type MainWindowBackgroundMode = 'profile-skin' | 'none' | 'mica'
+type MainWindowBackgroundMode = 'profile-skin' | 'haru-art' | 'none' | 'mica'
+
+const { pref: bgPref } = useHaruBackground()
 
 const mainWindowBackgroundMode = computed<MainWindowBackgroundMode>(() => {
   if (wms.settings.backgroundMaterial === 'mica') {
@@ -565,6 +549,10 @@ const mainWindowBackgroundMode = computed<MainWindowBackgroundMode>(() => {
 
   if (muis.frontendSettings.useProfileSkinAsBackground) {
     return 'profile-skin'
+  }
+
+  if (bgPref.value.art) {
+    return 'haru-art'
   }
 
   return 'none'
@@ -576,6 +564,12 @@ const mainWindowBackgroundModeOptions = computed(() => {
       label: t('settings.app.mainWindowUi.background.options.profileSkin'),
       value: 'profile-skin',
       tooltip: t('settings.app.mainWindowUi.background.tooltips.profileSkin')
+    },
+    {
+      label: 'Haru 原画',
+      value: 'haru-art',
+      tooltip:
+        '随软件自带的原创背景图，压暗处理，不影响看内容；选「个人资料皮肤」时未连接客户端也会用它'
     },
     {
       label: t('settings.app.mainWindowUi.background.options.none'),
@@ -595,10 +589,12 @@ const handleMainWindowBackgroundModeUpdate = (value: string | number | boolean) 
 
   if (mode === 'profile-skin') {
     muis.frontendSettings.useProfileSkinAsBackground = true
+    bgPref.value.art = true
     void wm.setBackgroundMaterial('none')
     return
   }
 
+  bgPref.value.art = mode === 'haru-art'
   muis.frontendSettings.useProfileSkinAsBackground = false
   void wm.setBackgroundMaterial(mode === 'mica' ? 'mica' : 'none')
 }

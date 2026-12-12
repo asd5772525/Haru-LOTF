@@ -1,0 +1,48 @@
+import type { OverlayLineup } from '@shared/tft/lineup-insights'
+import { Rectangle } from 'electron'
+import { makeAutoObservable, observable } from 'mobx'
+
+/** 默认快捷键：Alt + Shift + T（Akari 快捷键写法：修饰键按读取顺序排列） */
+export const TFT_OVERLAY_DEFAULT_SHORTCUT = 'LeftShift+LeftAlt+T'
+
+export class TftOverlayWindowSettings {
+  pinned: boolean = true
+
+  opacity: number = 0.9
+
+  /** 快捷键开关小窗 */
+  showShortcut: string | null = TFT_OVERLAY_DEFAULT_SHORTCUT
+
+  /** 鼠标穿透：开启后点击会落到下面的游戏里 */
+  clickThrough: boolean = false
+
+  /** 小窗显示的阵容快照（由主窗口「设为小窗阵容」写入） */
+  lineup: OverlayLineup | null = null
+
+  constructor() {
+    makeAutoObservable(this, { lineup: observable.ref })
+  }
+}
+
+export class TftOverlayWindowState {
+  status: 'normal' | 'maximized' | 'minimized' = 'normal'
+
+  focus: 'focused' | 'blurred' = 'blurred'
+
+  ready: boolean = false
+
+  show: boolean = false
+
+  trackedBounds: Rectangle | null = null
+
+  /** 快捷键实际用哪种方式注册：akari（管理员 + 原生钩子）/ electron（系统热键）/ none */
+  shortcutBackend: 'akari' | 'electron' | 'none' = 'none'
+
+  setShortcutBackend(b: 'akari' | 'electron' | 'none') {
+    this.shortcutBackend = b
+  }
+
+  constructor() {
+    makeAutoObservable(this, { trackedBounds: observable.ref })
+  }
+}

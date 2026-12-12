@@ -1,7 +1,8 @@
 # 自用版发布流程（只构建 Windows x64）
 #
 # 用法：把代码推送到 main 分支即可，不需要打标签。
-#   1. 版本号自动生成：package.json 的 主版本.次版本 + 本工作流的运行序号，例如 1.6.42
+#   1. 版本号自动生成：主版本.次版本.(package.json 的修订号 + 本工作流运行序号)，例如 package.json 为 1.6.3、第 5 次运行 → 1.6.8
+#      这样版本号只增不减，已安装的旧版一定能检测到更新
 #   2. 写入你的仓库名（在线更新和远程配置都从这个仓库读取）
 #   3. 类型检查 + 单元测试 → 打包 → 自动打标签并发布 GitHub Release（附 .7z）
 #   4. 已安装的软件会定时检查最新 Release 并自动更新（设置里可关）
@@ -68,8 +69,8 @@ jobs:
           const run = process.env.GITHUB_RUN_NUMBER
           const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'))
 
-          const [major, minor] = pkg.version.split('.')
-          pkg.version = `${major}.${minor}.${run}`
+          const [major, minor, patch] = pkg.version.split('.')
+          pkg.version = `${major}.${minor}.${Number(patch) + Number(run)}`
           fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n')
           fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${pkg.version}\n`)
           console.log('version', pkg.version)
@@ -85,7 +86,7 @@ jobs:
         run: yarn typecheck
 
       - name: Unit tests
-        run: yarn vitest run src/shared src/main/shards/tencent-data src/main/shards/akari-api src/main/shards/self-update src/main/shards/sgp
+        run: yarn vitest run src/shared src/main/shards/tencent-data src/main/shards/akari-api src/main/shards/self-update src/main/shards/sgp src/main/shards/haru-diagnostics src/main/utils src/renderer
 
       - name: Build package
         run: yarn build:win

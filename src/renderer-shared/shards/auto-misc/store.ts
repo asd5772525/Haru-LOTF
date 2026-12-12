@@ -2,6 +2,14 @@ import type { AutoMiscRankedStatus } from '@shared/shards/auto-misc'
 import { defineStore } from 'pinia'
 import { shallowReactive } from 'vue'
 
+export interface AutoClaimResult {
+  at: number
+  claimed: string[]
+  manual: number
+  errors: string[]
+  automated: boolean
+}
+
 export const useAutoMiscStore = defineStore('shard:auto-misc-renderer', () => {
   const settings = shallowReactive({
     autoReplyEnabled: false,
@@ -10,6 +18,7 @@ export const useAutoMiscStore = defineStore('shard:auto-misc-renderer', () => {
     lockOfflineStatus: false,
     autoSetStatusMessageEnabled: false,
     statusMessage: '',
+    autoClaimEnabled: false,
     autoSetRankedStatusEnabled: false,
     rankedStatus: {
       queue: 'RANKED_SOLO_5x5',
@@ -18,7 +27,12 @@ export const useAutoMiscStore = defineStore('shard:auto-misc-renderer', () => {
     } as AutoMiscRankedStatus
   })
 
+  const state = shallowReactive({
+    lastAutoClaim: null as AutoClaimResult | null
+  })
+
   return {
-    settings
+    settings,
+    state
   }
 })

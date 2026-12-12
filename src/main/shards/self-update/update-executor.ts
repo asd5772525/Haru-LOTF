@@ -1,4 +1,5 @@
 import { i18next } from '@main/i18n'
+import { verifySha256 } from '@main/utils/file-hash'
 import icon from '@resources/LA_ICON.ico?asset'
 import updateExecutablePath from '@resources/akari-updater.exe?asset'
 import type { SelfUpdateReleaseInfo } from '@shared/shards/self-update'
@@ -81,6 +82,17 @@ export class SelfUpdateExecutor {
 
     try {
       const downloadPath = await this._downloadUpdate(artifact.downloadUrl, artifact.fileName, job)
+      // 校验 GitHub Release 提供的 SHA256，防止下载损坏或被篡改
+      const verified = await verifySha256(downloadPath, artifact.sha256)
+      if (!verified.ok) {
+        await ofs.promises.rm(downloadPath, { force: true }).catch(() => {})
+        throw new Error(
+          `更新包校验失败（SHA256 不一致，期望 ${artifact.sha256}，实际 ${verified.actual}），已删除，请重试`
+        )
+      }
+      if (verified.checked) {
+        this._context.logger.info(`Update archive SHA256 verified: ${verified.actual}`)
+      }
       await this._spawnUpdaterOnQuit(downloadPath, release.version, job)
 
       return { result: 'ok' }

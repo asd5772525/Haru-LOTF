@@ -12,6 +12,9 @@ import {
   parseTencentHextechRank
 } from '@shared/tencent/hextech-rank'
 import axios from 'axios'
+import { app } from 'electron'
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 
 import { AkariIpcMain } from '../ipc'
 import { AkariLogger, LoggerFactoryMain } from '../logger-factory'
@@ -19,6 +22,8 @@ import { AkariLogger, LoggerFactoryMain } from '../logger-factory'
 export const TENCENT_DATA_MAIN_NAMESPACE = TENCENT_DATA_NAMESPACE
 
 const CACHE_TTL = 30 * 60 * 1000
+const DISK_CACHE_FILE = 'tencent-data-cache.json'
+const DISK_CACHE_MAX_CHAMPIONS = 300
 
 /**
  * 腾讯数据源（掌盟）。接口没有 CORS 头，所以放在主进程请求，渲染进程通过 IPC 调用。
@@ -39,7 +44,46 @@ export class TencentDataMain implements IAkariShardInitDispose {
     this._logger = loggerFactory.create(TencentDataMain.id)
   }
 
+  private _saveTimer: NodeJS.Timeout | null = null
+
+  private get _diskCachePath() {
+    return join(app.getPath('userData'), DISK_CACHE_FILE)
+  }
+
+  /** 读本地缓存：接口挂了或断网时还能看到上次的数据 */
+  private async _loadDiskCache() {
+    try {
+      const raw = JSON.parse(await readFile(this._diskCachePath, 'utf-8'))
+      for (const [id, v] of Object.entries<any>(raw?.hextech ?? {})) {
+        if (v?.value?.augments?.length) this._cache.set(Number(id), v)
+      }
+      if (raw?.heroRank?.value?.heroes?.length) this._heroRankCache = raw.heroRank
+    } catch {
+      // 没有缓存或损坏：忽略
+    }
+  }
+
+  private _scheduleSave() {
+    if (this._saveTimer) return
+    this._saveTimer = setTimeout(() => {
+      this._saveTimer = null
+      const entries = [...this._cache.entries()]
+        .sort((a, b) => b[1].at - a[1].at)
+        .slice(0, DISK_CACHE_MAX_CHAMPIONS)
+      const data = { hextech: Object.fromEntries(entries), heroRank: this._heroRankCache }
+      writeFile(this._diskCachePath, JSON.stringify(data)).catch((e) =>
+        this._logger.warn('Failed to save Tencent data cache', e)
+      )
+    }, 3000)
+  }
+
+  async onDispose() {
+    if (this._saveTimer) clearTimeout(this._saveTimer)
+  }
+
   async onInit() {
+    await this._loadDiskCache()
+
     this._ipc.onCall(TencentDataMain.id, 'getHextechAugmentRank', (_, championId: number) =>
       this.getHextechAugmentRank(championId)
     )
@@ -69,13 +113,15 @@ export class TencentDataMain implements IAkariShardInitDispose {
         const parsed = parseAramHeroRank(data, date)
         if (parsed) {
           this._heroRankCache = { at: Date.now(), value: parsed }
+          this._scheduleSave()
           return parsed
         }
       } catch (error) {
         this._logger.warn(`Failed to load ARAM hero rank for ${date}`, error)
       }
     }
-    return this._heroRankCache?.value ?? null
+    // 全部失败：返回本地缓存（标记为离线数据）
+    return this._heroRankCache ? { ...this._heroRankCache.value, stale: true } : null
   }
 
   async getHextechAugmentRank(championId: number): Promise<TencentHextechRank | null> {
@@ -96,12 +142,18 @@ export class TencentDataMain implements IAkariShardInitDispose {
       const parsed = parseTencentHextechRank(data, championId)
       if (parsed && parsed.augments.length) {
         this._cache.set(championId, { at: Date.now(), value: parsed })
+        this._scheduleSave()
         return parsed
       }
-      return null
+      return this._staleHextech(championId)
     } catch (error) {
       this._logger.warn(`Failed to load Tencent hextech rank for ${championId}`, error)
-      return null
+      return this._staleHextech(championId)
     }
+  }
+
+  private _staleHextech(championId: number): TencentHextechRank | null {
+    const cached = this._cache.get(championId)
+    return cached ? { ...cached.value, stale: true } : null
   }
 }

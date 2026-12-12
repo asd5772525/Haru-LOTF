@@ -16,7 +16,6 @@ export const AKARI_API_BOOTSTRAP_CACHE_PATH = 'bootstrap.json'
 const AKARI_API_REQUEST_TIMEOUT = 10_000
 
 export class AkariApiBootstrapController {
-
   public readonly apiHttp = axios.create({
     baseURL: DEFAULT_AKARI_SERVICE_BASE_URLS.api,
     timeout: AKARI_API_REQUEST_TIMEOUT,

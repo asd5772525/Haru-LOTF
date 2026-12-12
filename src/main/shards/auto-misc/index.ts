@@ -7,6 +7,7 @@ import { AkariLogger, LoggerFactoryMain } from '../logger-factory'
 import { MobxUtilsMain } from '../mobx-utils'
 import { SettingFactoryMain } from '../setting-factory'
 import { SetterSettingService } from '../setting-factory/setter-setting-service'
+import { AutoMiscAutoClaimController } from './auto-claim-controller'
 import { AutoMiscAutoReplyController } from './auto-reply-controller'
 import {
   AUTO_MISC_MAIN_NAMESPACE,
@@ -15,19 +16,21 @@ import {
 } from './context'
 import { AutoMiscIpcHandlers } from './ipc-handlers'
 import { AutoMiscLoginAutomationController } from './login-automation-controller'
-import { AutoMiscSettings } from './state'
+import { AutoMiscSettings, AutoMiscState } from './state'
 
 @Shard(AutoMiscMain.id)
 export class AutoMiscMain implements IAkariShardInitDispose {
   static id = AUTO_MISC_MAIN_NAMESPACE
 
   public readonly settings = new AutoMiscSettings()
+  public readonly state = new AutoMiscState()
 
   private readonly _logger: AkariLogger
   private readonly _settingService: SetterSettingService
   private readonly _context: AutoMiscMainContext
   private readonly _autoReplyController: AutoMiscAutoReplyController
   private readonly _loginAutomationController: AutoMiscLoginAutomationController
+  private readonly _autoClaimController: AutoMiscAutoClaimController
   private readonly _ipcHandlers: AutoMiscIpcHandlers
 
   constructor(
@@ -53,6 +56,7 @@ export class AutoMiscMain implements IAkariShardInitDispose {
           schema: z.boolean()
         },
         statusMessage: { default: this.settings.statusMessage, schema: z.string() },
+        autoClaimEnabled: { default: this.settings.autoClaimEnabled, schema: z.boolean() },
         autoSetRankedStatusEnabled: {
           default: this.settings.autoSetRankedStatusEnabled,
           schema: z.boolean()
@@ -82,6 +86,7 @@ export class AutoMiscMain implements IAkariShardInitDispose {
     this._context = {
       namespace: AutoMiscMain.id,
       settings: this.settings,
+      state: this.state,
       logger: this._logger,
       leagueClient: this._leagueClient,
       mobxUtils: this._mobxUtils,
@@ -89,7 +94,12 @@ export class AutoMiscMain implements IAkariShardInitDispose {
     }
     this._autoReplyController = new AutoMiscAutoReplyController(this._context)
     this._loginAutomationController = new AutoMiscLoginAutomationController(this._context)
-    this._ipcHandlers = new AutoMiscIpcHandlers(this._context, this._loginAutomationController)
+    this._autoClaimController = new AutoMiscAutoClaimController(this._context)
+    this._ipcHandlers = new AutoMiscIpcHandlers(
+      this._context,
+      this._loginAutomationController,
+      this._autoClaimController
+    )
   }
 
   async onInit() {
@@ -98,8 +108,11 @@ export class AutoMiscMain implements IAkariShardInitDispose {
       ...AUTO_MISC_SETTING_KEYS
     ])
 
+    this._context.mobxUtils.propSync(AutoMiscMain.id, 'state', this.state, ['lastAutoClaim'])
+
     this._ipcHandlers.register()
     this._autoReplyController.watch()
     this._loginAutomationController.watch()
+    this._autoClaimController.watch()
   }
 }

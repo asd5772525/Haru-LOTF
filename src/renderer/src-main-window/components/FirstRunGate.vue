@@ -1,0 +1,179 @@
+<template>
+  <Transition name="la-fade">
+    <div v-if="step !== 'done'" class="gate">
+      <Transition name="la-slide" mode="out-in">
+        <div v-if="step === 'disclaimer'" key="d" class="gate-card la-card">
+          <div class="gate-title">免责声明</div>
+          <div class="gate-body">
+            <p>Haru-LOTF 是个人自用的第三方辅助工具，与腾讯、Riot Games 无关，未获得其认可。</p>
+            <p>
+              本软件通过英雄联盟客户端本地接口和公开数据工作，不读取游戏内存、不修改游戏文件。但任何第三方工具都可能违反游戏服务条款，存在账号被警告、限制或封禁的风险。
+            </p>
+            <p>
+              阵容、海克斯、出装等数据来自腾讯资料库、掌上英雄联盟和
+              OP.GG，仅供参考，不保证准确与及时。
+            </p>
+            <p>使用本软件产生的一切后果由使用者自行承担。</p>
+          </div>
+          <div class="gate-tip">
+            请在下方输入「<b>{{ AGREE }}</b
+            >」以继续
+          </div>
+          <NInput
+            v-model:value="input"
+            :placeholder="AGREE"
+            size="large"
+            :status="input && !agreeOk ? 'warning' : undefined"
+            @keyup.enter="next"
+          />
+          <div class="gate-actions">
+            <NButton quaternary @click="quit">不同意并退出</NButton>
+            <NButton type="primary" :disabled="!agreeOk" @click="next">继续</NButton>
+          </div>
+        </div>
+
+        <div v-else key="p" class="gate-card la-card">
+          <div class="gate-title">最后一步</div>
+          <div class="gate-body center">解锁全部功能，请输入：</div>
+          <div class="gate-phrase">{{ PRAISE }}</div>
+          <NInput
+            v-model:value="input"
+            :placeholder="PRAISE"
+            size="large"
+            :status="input && !praiseOk ? 'warning' : undefined"
+            @keyup.enter="finish"
+          />
+          <div class="gate-actions">
+            <NButton quaternary @click="back">返回</NButton>
+            <NButton type="primary" :disabled="!praiseOk" @click="finish">开始使用</NButton>
+          </div>
+        </div>
+      </Transition>
+    </div>
+  </Transition>
+</template>
+
+<script setup lang="ts">
+import { useInstance } from '@renderer-shared/shards'
+import { AppCommonRenderer } from '@renderer-shared/shards/app-common'
+import { NButton, NInput, useMessage } from 'naive-ui'
+import { computed, ref } from 'vue'
+
+import { CONSENT_STORAGE_KEY, consentPhraseMatches } from './first-run-gate'
+
+const AGREE = '我同意并知悉风险'
+const PRAISE = '我觉得Haru真帅'
+
+const loadStep = (): 'disclaimer' | 'praise' | 'done' => {
+  try {
+    const v = JSON.parse(localStorage.getItem(CONSENT_STORAGE_KEY) || 'null')
+    if (v?.agreed && v?.praised) return 'done'
+    if (v?.agreed) return 'praise'
+  } catch {
+    // ignore
+  }
+  return 'disclaimer'
+}
+
+const step = ref(loadStep())
+const input = ref('')
+const message = useMessage()
+const app = useInstance(AppCommonRenderer)
+
+const agreeOk = computed(() => consentPhraseMatches(input.value, AGREE))
+const praiseOk = computed(() => consentPhraseMatches(input.value, PRAISE))
+
+const save = (v: Record<string, unknown>) =>
+  localStorage.setItem(CONSENT_STORAGE_KEY, JSON.stringify({ ...v, at: new Date().toISOString() }))
+
+const next = () => {
+  if (!agreeOk.value) return
+  save({ agreed: true })
+  input.value = ''
+  step.value = 'praise'
+}
+
+const back = () => {
+  input.value = ''
+  step.value = 'disclaimer'
+}
+
+const finish = () => {
+  if (!praiseOk.value) return
+  save({ agreed: true, praised: true })
+  input.value = ''
+  step.value = 'done'
+  message.success('Haru 也觉得你很有眼光')
+}
+
+const quit = () => app.exit()
+</script>
+
+<style scoped>
+.gate {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(800px 500px at 50% 0%, rgba(212, 175, 55, 0.12), transparent 70%),
+    rgba(6, 6, 8, 0.96);
+  -webkit-app-region: drag;
+}
+.gate-card {
+  width: 520px;
+  max-width: 90vw;
+  padding: 28px 28px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  -webkit-app-region: no-drag;
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.6),
+    0 0 40px rgba(212, 175, 55, 0.08);
+}
+.gate-title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  background: linear-gradient(135deg, #f7e3a3, #d4af37 60%, #a8842a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.gate-body {
+  font-size: 13px;
+  line-height: 1.8;
+  color: rgba(255, 255, 255, 0.75);
+  max-height: 40vh;
+  overflow: auto;
+}
+.gate-body p {
+  margin: 0 0 6px;
+}
+.gate-body.center {
+  text-align: center;
+}
+.gate-tip {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.6);
+}
+.gate-tip b {
+  color: var(--la-gold-1);
+}
+.gate-phrase {
+  text-align: center;
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--la-gold-1);
+  text-shadow: 0 0 18px rgba(212, 175, 55, 0.4);
+  letter-spacing: 2px;
+}
+.gate-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+</style>

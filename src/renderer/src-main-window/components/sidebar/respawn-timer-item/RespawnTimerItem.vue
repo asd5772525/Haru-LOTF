@@ -180,10 +180,4 @@ const progressRailColor = 'color-mix(in oklch, var(--respawn-timer-accent) 24%, 
     color: rgba(255, 255, 255, 1);
   }
 }
-
-[data-theme-id]:not([data-theme-id='light']):not([data-theme-id='dark']) {
-  .respawn-timer-item:hover .respawn-timer-item__inner {
-    background-color: color-mix(in oklch, var(--la-color-link) 12%, transparent);
-  }
-}
 </style>

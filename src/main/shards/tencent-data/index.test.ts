@@ -6,6 +6,13 @@ import { TencentDataMain } from './index'
 
 const { get } = vi.hoisted(() => ({ get: vi.fn() }))
 vi.mock('axios', () => ({ default: { get } }))
+const { userData } = vi.hoisted(() => {
+  const os = require('node:os')
+  const fs = require('node:fs')
+  const path = require('node:path')
+  return { userData: fs.mkdtempSync(path.join(os.tmpdir(), 'haru-tencent-')) }
+})
+vi.mock('electron', () => ({ app: { getPath: () => userData } }))
 vi.mock('../ipc', () => ({ AkariIpcMain: class {} }))
 vi.mock('../logger-factory', () => ({ LoggerFactoryMain: class {}, AkariLogger: class {} }))
 
@@ -50,5 +57,26 @@ describe('TencentDataMain', () => {
     expect(get).toHaveBeenCalledTimes(2)
     await shard.getAramHeroRank()
     expect(get).toHaveBeenCalledTimes(2)
+  })
+
+  it('falls back to the disk cache when offline', async () => {
+    vi.useFakeTimers()
+    get.mockReset()
+    get.mockResolvedValue({ data: fixture })
+    const a = create()
+    await a.shard.onInit()
+    await a.shard.getHextechAugmentRank(103)
+    await vi.advanceTimersByTimeAsync(3500)
+    vi.useRealTimers()
+    await new Promise((r) => setTimeout(r, 50))
+
+    get.mockReset()
+    get.mockRejectedValue(new Error('offline'))
+    const b = create()
+    await b.shard.onInit()
+    ;(b.shard as any)._cache.forEach((v: any) => (v.at = 0))
+    const r = await b.shard.getHextechAugmentRank(103)
+    expect(r?.stale).toBe(true)
+    expect(r?.augments[0].id).toBe(1030)
   })
 })

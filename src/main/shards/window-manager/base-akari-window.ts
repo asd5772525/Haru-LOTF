@@ -237,6 +237,24 @@ export abstract class BaseAkariWindow<
       this.showOrRestore(inactive)
     })
 
+    // 任务栏闪烁提醒（不抢前台）。窗口隐藏在托盘时先最小化到任务栏，再闪烁
+    this._context.ipc.onCall(this._namespace, 'flashFrame', (_, flag: boolean = true) => {
+      const w = this._window
+      if (!w || w.isDestroyed()) return
+      if (!flag) {
+        w.flashFrame(false)
+        return
+      }
+      if (w.isFocused()) return
+      if (!w.isVisible()) {
+        w.minimize()
+      }
+      w.flashFrame(true)
+      w.once('focus', () => {
+        if (!w.isDestroyed()) w.flashFrame(false)
+      })
+    })
+
     this._context.ipc.onCall(this._namespace, 'resetPosition', () => {
       this.resetPosition()
     })

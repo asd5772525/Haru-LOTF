@@ -1,4 +1,5 @@
 import { DownloadTask, MainWindowCloseAction } from '@shared/shards/window-manager'
+import type { OverlayLineup } from '@shared/tft/lineup-insights'
 import { defineStore } from 'pinia'
 import { ref, shallowReactive, shallowRef } from 'vue'
 
@@ -67,23 +68,6 @@ export const useAuxWindowStore = defineStore('shard:window-manager-renderer/aux-
   }
 })
 
-export const useOpggWindowStore = defineStore('shard:window-manager-renderer/opgg-window', () => {
-  const settings = shallowReactive({
-    enabled: true,
-    autoShow: true,
-    opacity: 0.9,
-    pinned: true,
-    showShortcut: null as string | null
-  })
-
-  const basicWindowState = useBasicWindowStates()
-
-  return {
-    settings,
-    ...basicWindowState
-  }
-})
-
 export const useOngoingGameWindowStore = defineStore(
   'shard:window-manager-renderer/ongoing-game-window',
   () => {
@@ -130,6 +114,28 @@ export const useCdTimerWindowStore = defineStore(
       settings,
       supportedGameModes,
       gameTime,
+      ...basicWindowState
+    }
+  }
+)
+
+export const useTftOverlayWindowStore = defineStore(
+  'shard:window-manager-renderer/tft-overlay-window',
+  () => {
+    const settings = shallowReactive({
+      opacity: 0.9,
+      pinned: true,
+      showShortcut: null as string | null,
+      clickThrough: false,
+      lineup: null as OverlayLineup | null
+    })
+
+    const basicWindowState = useBasicWindowStates()
+    const shortcutBackend = ref<'akari' | 'electron' | 'none'>('none')
+
+    return {
+      settings,
+      shortcutBackend,
       ...basicWindowState
     }
   }

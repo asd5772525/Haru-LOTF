@@ -83,6 +83,22 @@
       <ClientConnection ref="client-connection-body" />
     </NPopover>
 
+    <!-- self check -->
+    <NTooltip placement="right" :disabled="!isCollapsed">
+      <template #trigger>
+        <div class="menu-item" @click="showSelfCheck = true">
+          <div class="menu-item__inner">
+            <NBadge dot :show="selfCheckFailed" :offset="[-6, 8]">
+              <NIcon class="menu-item__icon"><Stethoscope24FilledIcon /></NIcon>
+            </NBadge>
+            <div class="menu-item__label">自检</div>
+          </div>
+        </div>
+      </template>
+      <span class="menu-item-popover">自检与诊断</span>
+    </NTooltip>
+    <SelfCheckModal v-model:show="showSelfCheck" />
+
     <!-- settings -->
     <NTooltip placement="right" :disabled="!isCollapsed">
       <template #trigger>
@@ -112,16 +128,20 @@ import { SelfUpdateRenderer } from '@renderer-shared/shards/self-update'
 import { useSelfUpdateStore } from '@renderer-shared/shards/self-update/store'
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import { useMainWindowStore } from '@renderer-shared/shards/window-manager/store'
+import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
+import { HARU_DIAGNOSTICS_NAMESPACE, type SelfCheckReport } from '@shared/shards/haru-diagnostics'
 import { SummonerInfo } from '@shared/types/league-client/summoner'
 import {
   PlugDisconnected20Filled as PlugDisconnected20FilledIcon,
-  Settings28Filled as Settings28FilledIcon
+  Settings28Filled as Settings28FilledIcon,
+  Stethoscope24Filled as Stethoscope24FilledIcon
 } from '@vicons/fluent'
 import { useElementSize } from '@vueuse/core'
 import { useTranslation } from 'i18next-vue'
 import { NBadge, NIcon, NPopover, NProgress, NTooltip, useNotification } from 'naive-ui'
-import { computed, useTemplateRef, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 
+import SelfCheckModal from '@main-window/components/SelfCheckModal.vue'
 import { useMainWindowAppContext } from '@main-window/context'
 import { PlayerTabsRenderer } from '@main-window/shards/player-tabs'
 
@@ -144,6 +164,7 @@ const sus = useSelfUpdateStore()
 const pt = useInstance(PlayerTabsRenderer)
 const su = useInstance(SelfUpdateRenderer)
 const wm = useInstance(WindowManagerRenderer)
+const ipc = useInstance(AkariIpcRenderer)
 
 const updateStatus = computed(() =>
   resolveUpdateStatusDisplay(sus.releaseInfo, sus.updateProgressInfo, sus.settings.ignoreVersion)
@@ -187,6 +208,18 @@ const handleSummonerClick = (summoner: SummonerInfo) => {
 }
 
 const { openSettingsModal } = useMainWindowAppContext()
+const showSelfCheck = ref(false)
+// 启动后静默自检一次，有数据源不可用时在「自检」上显示红点
+const selfCheckFailed = ref(false)
+setTimeout(async () => {
+  try {
+    const r = await ipc.call<SelfCheckReport>(HARU_DIAGNOSTICS_NAMESPACE, 'runSelfCheck')
+    selfCheckFailed.value = r.items.some((i) => i.status === 'fail')
+  } catch {
+    // ignore
+  }
+}, 20_000)
+watch(showSelfCheck, (v) => v && (selfCheckFailed.value = false))
 
 const otherClients = computed(() => {
   return lcuxs.launchedClients.filter((c) => c.pid !== lcs.auth?.pid)
@@ -425,35 +458,6 @@ watch(
     position: absolute;
     right: 0px;
     bottom: 0px;
-  }
-}
-
-[data-theme-id]:not([data-theme-id='light']):not([data-theme-id='dark']) {
-  .menu-item {
-    .menu-item__icon,
-    .menu-item__label,
-    .menu-item__label .menu-item__label-tag-line,
-    .menu-item__label.menu-item__label--not-connected {
-      color: color-mix(in oklch, var(--la-color-text-themed) 84%, transparent);
-    }
-
-    &:hover {
-      .menu-item__icon,
-      .menu-item__label {
-        color: var(--la-color-text-themed);
-      }
-
-      .menu-item__inner {
-        background-color: color-mix(in oklch, var(--la-color-link) 12%, transparent);
-      }
-    }
-
-    &:not(.menu-item-no-click):active {
-      .menu-item__icon,
-      .menu-item__label {
-        color: color-mix(in oklch, var(--la-color-text-themed) 90%, transparent);
-      }
-    }
   }
 }
 </style>

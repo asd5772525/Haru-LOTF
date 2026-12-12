@@ -119,12 +119,6 @@ const shouldShowBottomBorder = computed(() => {
   }
 }
 
-[data-theme='light'] {
-  .app-name {
-    color: rgba(0, 0, 0, 0.8);
-  }
-}
-
 .divider {
   width: 1px;
   height: 40%;
@@ -140,28 +134,6 @@ const shouldShowBottomBorder = computed(() => {
 [data-theme='dark'] {
   .divider {
     background-color: rgba(255, 255, 255, 0.15);
-  }
-}
-
-[data-theme='light'] {
-  .divider {
-    background-color: rgba(0, 0, 0, 0.15);
-  }
-}
-
-[data-theme-id]:not([data-theme-id='light']):not([data-theme-id='dark']) {
-  .app-name {
-    color: color-mix(in oklch, var(--la-color-text-themed) 84%, transparent);
-  }
-
-  .app-titlebar {
-    &.should-show-bottom-border {
-      border-bottom-color: rgb(var(--la-card-border-rgb) / 0.22);
-    }
-  }
-
-  .divider {
-    background-color: rgb(var(--la-card-border-rgb) / 0.3);
   }
 }
 </style>

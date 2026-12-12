@@ -66,6 +66,11 @@ export class BaseAkariWindowRenderer<
     return this._context.ipc.call(this._mainShardNamespace, 'show', inactive)
   }
 
+  /** 任务栏闪烁提醒，不把窗口拉到前台 */
+  flashFrame(flag = true) {
+    return this._context.ipc.call(this._mainShardNamespace, 'flashFrame', flag)
+  }
+
   hide() {
     return this._context.ipc.call(this._mainShardNamespace, 'hide')
   }

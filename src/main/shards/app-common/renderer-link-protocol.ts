@@ -62,10 +62,6 @@ export class RendererLinkProtocol {
       case 'ongoing-game-window':
         windowManager.ongoingGameWindow.window?.webContents.executeJavaScript(code)
         break
-
-      case 'opgg-window':
-        windowManager.opggWindow.window?.webContents.executeJavaScript(code)
-        break
     }
   }
 

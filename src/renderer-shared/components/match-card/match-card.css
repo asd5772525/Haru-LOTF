@@ -21,15 +21,3 @@
 [data-theme='dark'] .shadow-remake {
   background-color: rgba(148, 163, 184, 0.12);
 }
-
-[data-theme-id]:not([data-theme-id='light']):not([data-theme-id='dark']) .shadow-win {
-  background-color: var(--la-match-win-solid);
-}
-
-[data-theme-id]:not([data-theme-id='light']):not([data-theme-id='dark']) .shadow-loss {
-  background-color: var(--la-match-loss-solid);
-}
-
-[data-theme-id]:not([data-theme-id='light']):not([data-theme-id='dark']) .shadow-remake {
-  background-color: var(--la-match-neutral-solid);
-}

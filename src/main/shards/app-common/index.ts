@@ -57,7 +57,7 @@ export class AppCommonMain implements IAkariShardInitDispose {
           schema: z.boolean()
         },
         locale: { default: this._getSystemLocale(), schema: z.string() },
-        theme: { default: this.settings.theme, schema: z.enum(APP_THEME_VALUES) },
+        theme: { default: this.settings.theme, schema: z.enum(APP_THEME_VALUES).catch('dark') },
         httpProxy: {
           default: this.settings.httpProxy,
           schema: z.object({

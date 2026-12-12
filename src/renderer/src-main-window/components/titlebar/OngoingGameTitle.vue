@@ -389,16 +389,4 @@ const titleModel = computed(() => {
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.36);
   }
 }
-
-[data-theme='light'] {
-  .ongoing-game-title {
-    color: #000d;
-  }
-}
-
-[data-theme-id]:not([data-theme-id='light']):not([data-theme-id='dark']) {
-  .ongoing-game-title {
-    color: color-mix(in oklch, var(--la-color-text-themed) 92%, transparent);
-  }
-}
 </style>
