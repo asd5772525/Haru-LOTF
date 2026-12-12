@@ -1,0 +1,106 @@
+<template>
+  <!-- 云顶棋盘站位图：4 行 × 7 列，偶数行错开半格 -->
+  <div class="tft-board" :style="{ '--cell': `${cell}px` }">
+    <div v-for="row in 4" :key="row" class="tft-board__row" :class="{ 'is-offset': row % 2 === 0 }">
+      <div v-for="col in 7" :key="col" class="tft-board__cell">
+        <template v-if="grid[row - 1][col - 1]">
+          <TftChampionAvatar
+            :champion="chessById.get(grid[row - 1][col - 1]!.heroId)"
+            :fallback="grid[row - 1][col - 1]!.heroId"
+            :size="cell - 6"
+            :star="grid[row - 1][col - 1]!.star > 1 ? grid[row - 1][col - 1]!.star : undefined"
+          />
+          <div class="tft-board__items">
+            <img
+              v-for="(e, i) in grid[row - 1][col - 1]!.equipment"
+              :key="i"
+              :src="equipByKey.get(e)?.image"
+              :title="equipByKey.get(e)?.name ?? e"
+              loading="lazy"
+            />
+          </div>
+        </template>
+      </div>
+    </div>
+    <div v-if="unplaced.length" class="mt-2 flex flex-wrap gap-1">
+      <span class="la-meta mr-1 text-xs">未标站位</span>
+      <TftChampionAvatar
+        v-for="h in unplaced"
+        :key="h.heroId"
+        :champion="chessById.get(h.heroId)"
+        :fallback="h.heroId"
+        :size="28"
+      />
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { type TftLineupHero, parseBoardLocation } from '@shared/tft/tencent-data'
+import { computed } from 'vue'
+
+import TftChampionAvatar from './TftChampionAvatar.vue'
+import { useTftData } from './use-tft-data'
+
+const props = withDefaults(defineProps<{ heroes: TftLineupHero[]; cell?: number }>(), {
+  cell: 46
+})
+
+const { chessById, equipByKey } = useTftData()
+
+const layout = computed(() => {
+  const grid: (TftLineupHero | null)[][] = Array.from({ length: 4 }, () => Array(7).fill(null))
+  const unplaced: TftLineupHero[] = []
+  for (const h of props.heroes) {
+    const p = parseBoardLocation(h.location)
+    if (p && !grid[p.row - 1][p.col - 1]) grid[p.row - 1][p.col - 1] = h
+    else unplaced.push(h)
+  }
+  return { grid, unplaced }
+})
+const grid = computed(() => layout.value.grid)
+const unplaced = computed(() => layout.value.unplaced)
+</script>
+
+<style scoped>
+.tft-board {
+  display: inline-block;
+  padding: 10px 12px 10px 10px;
+  border-radius: 10px;
+  background:
+    radial-gradient(120% 100% at 50% 0%, rgba(212, 175, 55, 0.08), transparent 70%),
+    rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(212, 175, 55, 0.18);
+}
+.tft-board__row {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 2px;
+}
+.tft-board__row.is-offset {
+  margin-left: calc(var(--cell) / 2);
+}
+.tft-board__cell {
+  position: relative;
+  width: var(--cell);
+  height: var(--cell);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: rgba(255, 255, 255, 0.05);
+}
+.tft-board__items {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 1px;
+}
+.tft-board__items img {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+</style>
