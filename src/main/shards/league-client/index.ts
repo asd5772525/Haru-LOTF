@@ -538,10 +538,15 @@ export class LeagueClientMain implements IAkariShardInitDispose {
       headers: {
         Authorization: `Basic ${Buffer.from(`riot:${auth.authToken}`).toString('base64')}`
       },
+      // 复用连接：不开 keepAlive 时每个请求都新建 TLS 连接，打几局后 Windows 临时端口耗尽，
+      // 请求报 EADDRINUSE，自动接受/回房间随之失效（Akari issue #341/#342）
       httpsAgent: new https.Agent({
-        rejectUnauthorized: false
+        rejectUnauthorized: false,
+        keepAlive: true,
+        maxSockets: 32,
+        maxFreeSockets: 8
       }),
-      httpAgent: new https.Agent(),
+      httpAgent: new https.Agent({ keepAlive: true }),
       timeout: LeagueClientMain.REQUEST_TIMEOUT_MS,
       proxy: false
     })
@@ -639,10 +644,15 @@ export class LeagueClientMain implements IAkariShardInitDispose {
       headers: {
         Authorization: `Basic ${Buffer.from(`riot:${auth.authToken}`).toString('base64')}`
       },
+      // 复用连接：不开 keepAlive 时每个请求都新建 TLS 连接，打几局后 Windows 临时端口耗尽，
+      // 请求报 EADDRINUSE，自动接受/回房间随之失效（Akari issue #341/#342）
       httpsAgent: new https.Agent({
-        rejectUnauthorized: false
+        rejectUnauthorized: false,
+        keepAlive: true,
+        maxSockets: 32,
+        maxFreeSockets: 8
       }),
-      httpAgent: new https.Agent(),
+      httpAgent: new https.Agent({ keepAlive: true }),
       timeout: LeagueClientMain.REQUEST_TIMEOUT_MS,
       proxy: false
     })
