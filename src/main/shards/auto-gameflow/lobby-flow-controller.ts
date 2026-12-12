@@ -15,11 +15,59 @@ export class AutoGameflowLobbyFlowController {
     private readonly _actionController: AutoGameflowActionController
   ) {}
 
+  private _readyCheckPollTimer: NodeJS.Timeout | null = null
+
   watch() {
     this._watchAutoAccept()
+    this._watchReadyCheckPolling()
     this._watchAutoPlayAgain()
     this._watchAutoReconnect()
     this._watchPreEndOfGame()
+  }
+
+  /**
+   * 兜底轮询：客户端更新后偶尔不推送 ready-check / gameflow 事件，导致自动接受不触发。
+   * 开启自动接受且已连接、不在选人/对局中时，每秒主动查一次确认框状态并写回状态。
+   */
+  private _watchReadyCheckPolling() {
+    const { leagueClient, mobxUtils, settings } = this._context
+
+    const stop = () => {
+      if (this._readyCheckPollTimer) {
+        clearInterval(this._readyCheckPollTimer)
+        this._readyCheckPollTimer = null
+      }
+    }
+
+    const poll = async () => {
+      try {
+        const { data } = await leagueClient.api.matchmaking.getReadyCheck()
+        const cur = leagueClient.data.matchmaking.readyCheck
+        if (!cur || cur.state !== data?.state || cur.playerResponse !== data?.playerResponse) {
+          leagueClient.data.matchmaking.setReadyCheck(data ?? null)
+        }
+      } catch {
+        // 不在匹配中时接口返回 404：清掉残留的确认框状态
+        if (leagueClient.data.matchmaking.readyCheck) {
+          leagueClient.data.matchmaking.setReadyCheck(null)
+        }
+      }
+    }
+
+    mobxUtils.reaction(
+      () =>
+        settings.autoAcceptEnabled &&
+        leagueClient.state.connectionState === 'connected' &&
+        leagueClient.data.gameflow.phase !== 'ChampSelect' &&
+        leagueClient.data.gameflow.phase !== 'InProgress',
+      (shouldPoll) => {
+        stop()
+        if (shouldPoll) {
+          this._readyCheckPollTimer = setInterval(poll, 1000)
+        }
+      },
+      { fireImmediately: true }
+    )
   }
 
   private _watchAutoAccept() {

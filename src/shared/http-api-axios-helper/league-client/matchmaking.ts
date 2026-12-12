@@ -1,4 +1,4 @@
-import { GetSearch } from '@shared/types/league-client/matchmaking'
+import { GetSearch, ReadyCheck } from '@shared/types/league-client/matchmaking'
 import { AxiosInstance } from 'axios'
 
 import type { HttpApiRequestOptions } from '../request-options'
@@ -14,6 +14,12 @@ export class MatchmakingHttpApi {
 
   decline(options: HttpApiRequestOptions = {}) {
     return this._http.post('/lol-matchmaking/v1/ready-check/decline', undefined, {
+      signal: options.signal
+    })
+  }
+
+  getReadyCheck(options: HttpApiRequestOptions = {}) {
+    return this._http.get<ReadyCheck>('/lol-matchmaking/v1/ready-check', {
       signal: options.signal
     })
   }

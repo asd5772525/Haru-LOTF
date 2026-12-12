@@ -33,14 +33,6 @@
               <NButton size="small" secondary :loading="isLoading" @click="load(true)"
                 >刷新</NButton
               >
-              <label class="flex items-center gap-1 text-xs">
-                <NSwitch
-                  size="small"
-                  :value="gameflowStore.settings.autoAcceptEnabled"
-                  @update:value="(val: boolean) => gameflow.setAutoAcceptEnabled(val)"
-                />
-                自动接受对局
-              </label>
               <span class="la-meta text-xs">
                 数据：腾讯官方阵容库
                 <template v-if="meta">· {{ meta.season }} · 版本 {{ meta.version }}</template>
@@ -285,20 +277,7 @@
 </template>
 
 <script setup lang="ts">
-import { useInstance } from '@renderer-shared/shards'
-import { AutoGameflowRenderer } from '@renderer-shared/shards/auto-gameflow'
-import { useAutoGameflowStore } from '@renderer-shared/shards/auto-gameflow/store'
-import {
-  NAlert,
-  NButton,
-  NCheckbox,
-  NEmpty,
-  NInput,
-  NScrollbar,
-  NSelect,
-  NSpin,
-  NSwitch
-} from 'naive-ui'
+import { NAlert, NButton, NCheckbox, NEmpty, NInput, NScrollbar, NSelect, NSpin } from 'naive-ui'
 import { carryHeroIds, lineupTraits } from '@shared/tft/lineup-insights'
 import { type TftLineup, heroItemStats, shopChampions } from '@shared/tft/tencent-data'
 import { useWindowSize } from '@vueuse/core'
@@ -367,8 +346,6 @@ const selectedTraits = computed(() =>
 )
 const qualityBarClass = (q: string) =>
   q.startsWith('SS') ? 'q-ss' : q === 'S' ? 'q-s' : q === 'A' ? 'q-a' : 'q-other'
-const gameflow = useInstance(AutoGameflowRenderer)
-const gameflowStore = useAutoGameflowStore()
 
 const keyword = ref('')
 const qualityFilter = ref('all')

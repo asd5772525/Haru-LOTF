@@ -35,6 +35,9 @@
           </div>
         </NTab>
       </NTabs>
+      <div v-if="$slots.extra" class="mb-1 ml-auto flex shrink-0 items-center gap-2">
+        <slot name="extra" />
+      </div>
     </div>
     <div class="relative h-0 flex-1">
       <KeepAlive v-if="disableTransition">
