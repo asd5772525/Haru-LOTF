@@ -84,7 +84,8 @@ export class AkariAuxWindow extends BaseAkariWindow<AuxWindowState, AuxWindowSet
         }
 
         if (timing === 'show') {
-          this.showOrRestore()
+          // 自动弹出时不抢前台（不打断游戏客户端/选人界面的键盘输入）
+          this.showOrRestore(true)
         } else {
           this.hide()
         }

@@ -174,17 +174,7 @@
 </template>
 
 <script setup lang="ts">
-import RankedBronze from '@renderer-shared/assets/ranked-icons-large/bronze.png'
-import RankedChallenger from '@renderer-shared/assets/ranked-icons-large/challenger.png'
-import RankedDiamond from '@renderer-shared/assets/ranked-icons-large/diamond.png'
-import RankedEmerald from '@renderer-shared/assets/ranked-icons-large/emerald.png'
-import RankedGold from '@renderer-shared/assets/ranked-icons-large/gold.png'
-import RankedGrandmaster from '@renderer-shared/assets/ranked-icons-large/grandmaster.png'
-import RankedIron from '@renderer-shared/assets/ranked-icons-large/iron.png'
-import RankedMaster from '@renderer-shared/assets/ranked-icons-large/master.png'
-import RankedPlatinum from '@renderer-shared/assets/ranked-icons-large/platinum.png'
-import RankedSilver from '@renderer-shared/assets/ranked-icons-large/silver.png'
-import RankedNone from '@renderer-shared/assets/ranked-icons-large/unranked.png'
+import RankedNone from '@renderer-shared/assets/ranked-icons/unranked.png'
 import BronzeMedal from '@renderer-shared/assets/ranked-icons/bronze.png'
 import ChallengerMedal from '@renderer-shared/assets/ranked-icons/challenger.png'
 import DiamondMedal from '@renderer-shared/assets/ranked-icons/diamond.png'
@@ -231,16 +221,16 @@ const displayedRankedEntries = computed(() => {
 
 const rankedImageMap: Record<string, string> = {
   UNRANKED: RankedNone,
-  IRON: RankedIron,
-  BRONZE: RankedBronze,
-  SILVER: RankedSilver,
-  GOLD: RankedGold,
-  EMERALD: RankedEmerald,
-  PLATINUM: RankedPlatinum,
-  DIAMOND: RankedDiamond,
-  MASTER: RankedMaster,
-  GRANDMASTER: RankedGrandmaster,
-  CHALLENGER: RankedChallenger
+  IRON: IronMedal,
+  BRONZE: BronzeMedal,
+  SILVER: SilverMedal,
+  GOLD: GoldMedal,
+  EMERALD: EmeraldMedal,
+  PLATINUM: PlatinumMedal,
+  DIAMOND: DiamondMedal,
+  MASTER: MasterMedal,
+  GRANDMASTER: GrandmasterMedal,
+  CHALLENGER: ChallengerMedal
 }
 
 const rankedMedalMap: Record<string, string> = {
