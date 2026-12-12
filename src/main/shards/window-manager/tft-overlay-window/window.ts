@@ -46,6 +46,7 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
         pinned: { default: settings.pinned, schema: z.boolean(), transform: () => true },
         showShortcut: { default: settings.showShortcut, schema: z.string().nullable() },
         clickThrough: { default: settings.clickThrough, schema: z.boolean() },
+        autoShowInTft: { default: settings.autoShowInTft, schema: z.boolean() },
         lineup: { default: settings.lineup, schema: z.any().nullable() }
       },
       browserWindowOptions: {
@@ -170,6 +171,25 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
       { fireImmediately: true, equals: comparer.shallow }
     )
 
+    // 云顶对局开始自动弹出（不抢焦点），结束自动隐藏
+    this._mobxUtils.reaction(
+      () => {
+        const lc = this._leagueClient.data.gameflow
+        const mode = lc.session?.gameData?.queue?.gameMode
+        return lc.phase === 'InProgress' && mode === 'TFT'
+      },
+      (inTftGame) => {
+        if (!this.settings.autoShowInTft) return
+        if (inTftGame) {
+          if (!this._window || this._window.isDestroyed()) this.createWindow()
+          else this.show(true)
+        } else if (this.state.show) {
+          this.hide()
+        }
+      },
+      { fireImmediately: true }
+    )
+
     this._ipc.onCall(this._namespace, 'toggle', () => this.toggle())
   }
 
@@ -202,6 +222,6 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
   }
 
   protected override getSettingPropKeys() {
-    return ['showShortcut', 'clickThrough', 'lineup'] as const
+    return ['showShortcut', 'clickThrough', 'autoShowInTft', 'lineup'] as const
   }
 }

@@ -1,7 +1,7 @@
 # 自用版发布流程（只构建 Windows x64）
 #
 # 用法：把代码推送到 main 分支即可，不需要打标签。
-#   1. 版本号自动生成：主版本.次版本.(package.json 的修订号 + 本工作流运行序号)，例如 package.json 为 1.6.3、第 5 次运行 → 1.6.8
+#   1. 版本号 = package.json 的版本；该版本已发布过则自动取已发布最高版本 +1（例如已有 v1.6.11 → 1.6.12）
 #      这样版本号只增不减，已安装的旧版一定能检测到更新
 #   2. 写入你的仓库名（在线更新和远程配置都从这个仓库读取）
 #   3. 类型检查 + 单元测试 → 打包 → 自动打标签并发布 GitHub Release（附 .7z）
@@ -69,8 +69,18 @@ jobs:
           const run = process.env.GITHUB_RUN_NUMBER
           const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'))
 
-          const [major, minor, patch] = pkg.version.split('.')
-          pkg.version = `${major}.${minor}.${Number(patch) + Number(run)}`
+          // 版本号 = package.json 的版本；如果这个版本已经发过，就在已发布的最高版本上 +1
+          const [major, minor, patch] = pkg.version.split('.').map(Number)
+          const tags = require('node:child_process')
+            .execSync('git ls-remote --tags origin', { encoding: 'utf8' })
+            .split('\n')
+            .map((l) => l.match(/refs\/tags\/v(\d+)\.(\d+)\.(\d+)$/))
+            .filter((m) => m && Number(m[1]) === major && Number(m[2]) === minor)
+            .map((m) => Number(m[3]))
+          const highest = tags.length ? Math.max(...tags) : -1
+          const next = patch > highest ? patch : highest + 1
+          void run
+          pkg.version = `${major}.${minor}.${next}`
           fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n')
           fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${pkg.version}\n`)
           console.log('version', pkg.version)

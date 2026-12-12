@@ -65,12 +65,26 @@ export class AutoGameflowActionController {
   private async _acceptMatch() {
     const { ipc, leagueClient, logger, namespace, state } = this._context
 
-    try {
-      await leagueClient.api.matchmaking.accept()
-    } catch (error) {
-      ipc.sendEvent(namespace, 'error-accept-match', formatError(error))
-
-      logger.warn(`Failed to accept match`, error)
+    // 失败时重试几次：刚弹出确认框时客户端偶尔还没准备好接受
+    let lastError: unknown = null
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const rc = leagueClient.data.matchmaking.readyCheck
+      if (rc && rc.playerResponse && rc.playerResponse !== 'None') {
+        lastError = null
+        break
+      }
+      try {
+        await leagueClient.api.matchmaking.accept()
+        lastError = null
+        break
+      } catch (error) {
+        lastError = error
+        logger.warn(`Failed to accept match (attempt ${attempt + 1})`, error)
+        await new Promise((r) => setTimeout(r, 500))
+      }
+    }
+    if (lastError) {
+      ipc.sendEvent(namespace, 'error-accept-match', formatError(lastError))
     }
     state.clearAutoAccept()
   }

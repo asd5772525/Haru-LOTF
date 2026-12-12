@@ -26,13 +26,18 @@ export class AutoGameflowLobbyFlowController {
     const { leagueClient, logger, mobxUtils, settings, state } = this._context
 
     mobxUtils.reaction(
-      () => leagueClient.data.gameflow.phase,
-      (phase) => {
+      // 同时看 gameflow 阶段和 ready-check 本身：国服云顶有时 phase 推送晚于 ready-check
+      () =>
+        leagueClient.data.gameflow.phase === 'ReadyCheck' ||
+        (leagueClient.data.matchmaking.readyCheck?.state === 'InProgress' &&
+          leagueClient.data.matchmaking.readyCheck?.playerResponse === 'None'),
+      (inReadyCheck) => {
         if (!settings.autoAcceptEnabled) {
           return
         }
 
-        if (phase === 'ReadyCheck') {
+        if (inReadyCheck) {
+          if (this._actionController.isAutoAcceptStarted) return
           const delay = settings.autoAcceptDelaySeconds * 1e3
           state.setAcceptAt(Date.now() + delay)
           this._actionController.startAutoAccept(delay)

@@ -13,6 +13,9 @@ export class TftOverlayWindowSettings {
   /** 快捷键开关小窗 */
   showShortcut: string | null = TFT_OVERLAY_DEFAULT_SHORTCUT
 
+  /** 进入云顶对局时自动显示小窗，对局结束自动隐藏 */
+  autoShowInTft: boolean = true
+
   /** 鼠标穿透：开启后点击会落到下面的游戏里 */
   clickThrough: boolean = false
 

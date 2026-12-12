@@ -230,6 +230,17 @@
           />
         </SettingsRow>
         <SettingsRow
+          label="云顶对局自动弹出"
+          label-description="进入云顶对局时自动显示小窗（不抢焦点），对局结束自动隐藏。游戏需用「无边框」模式，全屏独占模式下任何置顶窗口都看不到"
+          :label-width="400"
+        >
+          <NSwitch
+            size="small"
+            :value="tows.settings.autoShowInTft"
+            @update:value="(val) => wm.tftOverlayWindow.setAutoShowInTft(val)"
+          />
+        </SettingsRow>
+        <SettingsRow
           label="鼠标穿透"
           label-description="开启后点击小窗会落到下面的游戏里；需要拖动小窗时先关掉"
           :label-width="400"
