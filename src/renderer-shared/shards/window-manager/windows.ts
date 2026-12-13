@@ -182,6 +182,11 @@ export class AkariTftOverlayWindow extends BaseAkariWindowRenderer<
     return this._context.ipc.call(MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW, 'open')
   }
 
+  /** 展开（过渡细节）/ 收起（只看成型阵容） */
+  setExpanded(value: boolean) {
+    return this._context.ipc.call(MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW, 'setExpanded', value)
+  }
+
   setAutoShowInTft(value: boolean) {
     return this._context.setting.set(
       MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW,

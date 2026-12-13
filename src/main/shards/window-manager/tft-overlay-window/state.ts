@@ -19,6 +19,13 @@ export class TftOverlayWindowSettings {
   /** 鼠标穿透：开启后点击会落到下面的游戏里 */
   clickThrough: boolean = false
 
+  /** 展开模式：显示过渡阵容、运营思路、阵容图；收起就是只看成型阵容的小窗 */
+  expanded: boolean = false
+
+  /** 两种模式各自记住的窗口大小 */
+  collapsedSize: { width: number; height: number } | null = null
+  expandedSize: { width: number; height: number } | null = null
+
   /** 小窗显示的阵容快照（由主窗口「设为小窗阵容」写入） */
   lineup: OverlayLineup | null = null
 

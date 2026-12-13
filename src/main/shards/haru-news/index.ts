@@ -25,6 +25,12 @@ import {
   sortActivities,
   summarize
 } from '@shared/haru/news'
+import {
+  type WechatArticle,
+  isWechatArticleUrl,
+  isWechatBlockedPage,
+  parseWechatArticle
+} from '@shared/haru/wechat'
 import axios from 'axios'
 import { app } from 'electron'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -84,6 +90,9 @@ export class HaruNewsMain implements IAkariShardInitDispose {
     )
     this._ipc.onCall(HaruNewsMain.id, 'getActivities', (_, force?: boolean) =>
       this.getActivities(!!force)
+    )
+    this._ipc.onCall(HaruNewsMain.id, 'importWechatArticle', (_, url: string) =>
+      this.importWechatArticle(url)
     )
   }
 
@@ -335,5 +344,53 @@ export class HaruNewsMain implements IAkariShardInitDispose {
         ? { ...prev, items: sortActivities(prev.items, Date.now()), stale: true, error: e?.message }
         : { items: [], fetchedAt: Date.now(), stale: true, error: e?.message ?? '获取失败' }
     }
+  }
+
+  // -------------------------------------------------------------------------
+  // 公众号阵容文章
+
+  /**
+   * 读公众号文章：标题、阵容码、正文图片。图片在主进程下载后以 data URL 返回
+   * （微信图床会拦截带外站 Referer 的请求，渲染进程直接引用会显示「图片不可引用」）。
+   */
+  async importWechatArticle(
+    url: string
+  ): Promise<WechatArticle & { images: string[]; failedImages: number }> {
+    if (!isWechatArticleUrl(url)) throw new Error('不是公众号文章链接（mp.weixin.qq.com/s/…）')
+    const { data: html } = await axios.get<string>(url.trim(), {
+      timeout: TIMEOUT,
+      responseType: 'text',
+      headers: { 'User-Agent': UA }
+    })
+    if (isWechatBlockedPage(String(html))) {
+      throw new Error('微信要求验证（访问太频繁），等一会儿再试')
+    }
+    const article = parseWechatArticle(String(html), url.trim())
+    if (!article.title && !article.imageUrls.length) {
+      throw new Error('没读到文章内容（可能已删除，或需要在微信里打开）')
+    }
+
+    const images: string[] = []
+    let failedImages = 0
+    // 汇总文章（没有阵容码、只有一串链接）：图片只是小图标，不下载，由渲染进程逐篇导入
+    const isIndex = !article.code && article.links.length > 0
+    for (const src of isIndex ? [] : article.imageUrls.slice(0, 8)) {
+      try {
+        const res = await axios.get<ArrayBuffer>(src, {
+          timeout: TIMEOUT,
+          responseType: 'arraybuffer',
+          headers: { 'User-Agent': UA }
+        })
+        const buf = Buffer.from(res.data)
+        if (buf.length < 15 * 1024) continue // 太小的多半是二维码 / 装饰图
+        const type = String(res.headers['content-type'] ?? 'image/jpeg').split(';')[0]
+        images.push(`data:${type};base64,${buf.toString('base64')}`)
+      } catch (e: any) {
+        failedImages++
+        this._logger.warn(`Wechat image failed: ${src}`, e?.message)
+      }
+    }
+    this._logger.info(`Wechat article imported: ${article.title} (${images.length} images)`)
+    return { ...article, images, failedImages }
   }
 }

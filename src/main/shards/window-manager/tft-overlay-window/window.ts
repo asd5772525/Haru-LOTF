@@ -47,6 +47,9 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
         showShortcut: { default: settings.showShortcut, schema: z.string().nullable() },
         clickThrough: { default: settings.clickThrough, schema: z.boolean() },
         autoShowInTft: { default: settings.autoShowInTft, schema: z.boolean() },
+        expanded: { default: settings.expanded, schema: z.boolean() },
+        collapsedSize: { default: settings.collapsedSize, schema: z.any().nullable() },
+        expandedSize: { default: settings.expandedSize, schema: z.any().nullable() },
         lineup: { default: settings.lineup, schema: z.any().nullable() }
       },
       browserWindowOptions: {
@@ -224,6 +227,38 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
 
     this._ipc.onCall(this._namespace, 'toggle', () => this.toggle())
     this._ipc.onCall(this._namespace, 'open', () => this.open())
+    this._ipc.onCall(this._namespace, 'setExpanded', (_, value: boolean) =>
+      this.setExpanded(!!value)
+    )
+  }
+
+  static readonly EXPANDED_WIDTH = 460
+  static readonly EXPANDED_HEIGHT = 640
+
+  /** 展开 / 收起：记住当前模式的大小，切到另一模式记住的大小（左上角不动） */
+  async setExpanded(value: boolean) {
+    const w = this._window
+    if (w && !w.isDestroyed()) {
+      const [width, height] = w.getContentSize()
+      await this._settingService.set(this.settings.expanded ? 'expandedSize' : 'collapsedSize', {
+        width,
+        height
+      })
+      const target = value
+        ? (this.settings.expandedSize ?? {
+            width: AkariTftOverlayWindow.EXPANDED_WIDTH,
+            height: AkariTftOverlayWindow.EXPANDED_HEIGHT
+          })
+        : (this.settings.collapsedSize ?? {
+            width: AkariTftOverlayWindow.BASE_WIDTH,
+            height: AkariTftOverlayWindow.BASE_HEIGHT
+          })
+      if (value !== this.settings.expanded) {
+        w.setContentSize(Math.round(target.width), Math.round(target.height))
+        this.repositionWindowIfInvisible()
+      }
+    }
+    await this._settingService.set('expanded', value)
   }
 
   override async onInit() {
@@ -249,6 +284,6 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
   }
 
   protected override getSettingPropKeys() {
-    return ['showShortcut', 'clickThrough', 'autoShowInTft', 'lineup'] as const
+    return ['showShortcut', 'clickThrough', 'autoShowInTft', 'lineup', 'expanded'] as const
   }
 }

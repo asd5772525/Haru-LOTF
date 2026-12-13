@@ -128,6 +128,7 @@ export const useTftOverlayWindowStore = defineStore(
       showShortcut: null as string | null,
       clickThrough: false,
       autoShowInTft: true,
+      expanded: false,
       lineup: null as OverlayLineup | null
     })
 

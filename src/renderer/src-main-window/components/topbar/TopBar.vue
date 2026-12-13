@@ -43,7 +43,7 @@
     <button
       class="pill"
       :class="{ 'is-on': ags.settings.autoAcceptEnabled }"
-      title="匹配成功时自动接受"
+      :title="autoAcceptTitle"
       @click="gameflow.setAutoAcceptEnabled(!ags.settings.autoAcceptEnabled)"
     >
       <b class="switch" />自动接受
@@ -114,7 +114,10 @@ import { useLeagueClientStore } from '@renderer-shared/shards/league-client/stor
 import { useRespawnTimerStore } from '@renderer-shared/shards/respawn-timer/store'
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import { useTftOverlayWindowStore } from '@renderer-shared/shards/window-manager/store'
-import { computed, watch } from 'vue'
+import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
+import { TFT_CLIENT_NAMESPACE, type TftClientStatus } from '@shared/haru/tft-client'
+import { useIntervalFn } from '@vueuse/core'
+import { computed, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { worldOfGameMode } from '@main-window/views/aram/modes'
@@ -180,6 +183,35 @@ watch(
 )
 const steps = computed(() => worldSteps(railWorld.value))
 const stepIndex = computed(() => gameflowStepIndex(lcs.gameflow.phase, railWorld.value))
+
+// 云顶独立客户端连接状态（云顶 18.6 起不在英雄联盟客户端里，自动接受要连它自己的接口）
+const ipc = useInstance(AkariIpcRenderer)
+const tftStatus = shallowRef<TftClientStatus | null>(null)
+useIntervalFn(
+  async () => {
+    if (currentWorld.value !== 'tft') return
+    try {
+      tftStatus.value = await ipc.call<TftClientStatus>(TFT_CLIENT_NAMESPACE, 'getStatus')
+    } catch {
+      tftStatus.value = null
+    }
+  },
+  5000,
+  { immediateCallback: true }
+)
+const autoAcceptTitle = computed(() => {
+  if (currentWorld.value !== 'tft') return '匹配成功时自动接受'
+  const st = tftStatus.value
+  if (!st) return '匹配成功时自动接受（云顶客户端：检测中）'
+  const live = st.apis.filter((a) => a.connected)
+  const lines = [
+    '匹配成功时自动接受',
+    live.length ? `云顶/Riot 客户端接口：已连 ${live.length} 个` : '云顶客户端：还没找到（开着云顶客户端时会自动连）',
+    st.readyCheckPaths.length ? `确认框接口：${st.readyCheckPaths.join('、')}` : '确认框接口：等第一次匹配时认出',
+    st.lastAcceptResult ? `上次接受：${st.lastAcceptResult}` : ''
+  ]
+  return lines.filter(Boolean).join('\n')
+})
 
 const goWorld = (w: World | 'events') => {
   if (w !== 'events') rememberWorld(w)

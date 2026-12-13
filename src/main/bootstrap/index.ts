@@ -16,6 +16,7 @@ import { FeatureGatingMain } from '@main/shards/feature-gating'
 import { GameClientMain } from '@main/shards/game-client'
 import { HaruDiagnosticsMain } from '@main/shards/haru-diagnostics'
 import { HaruNewsMain } from '@main/shards/haru-news'
+import { TftClientMain } from '@main/shards/tft-client'
 import { AkariIpcMain } from '@main/shards/ipc'
 import { KeyboardShortcutsMain } from '@main/shards/keyboard-shortcuts'
 import { LeagueClientMain } from '@main/shards/league-client'
@@ -337,6 +338,7 @@ export function bootstrap() {
     manager.use(TencentDataMain)
     manager.use(HaruDiagnosticsMain)
     manager.use(HaruNewsMain)
+    manager.use(TftClientMain)
     manager.use(AutoSelectMain)
     manager.use(OngoingGameMain)
     manager.use(RespawnTimerMain)

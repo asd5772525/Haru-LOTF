@@ -6,6 +6,69 @@
           <div class="mb-2 text-sm font-bold text-[var(--la-gold-1)]">
             {{ editingId ? '编辑阵容' : '添加阵容' }}
           </div>
+          <div v-if="!editingId" class="mb-3 flex flex-wrap items-center gap-2">
+            <NInput
+              v-model:value="wechatUrl"
+              size="small"
+              clearable
+              :placeholder="
+                importMode === 'collection'
+                  ? '粘贴合集文章链接（一篇里链着很多阵容的那种），导入里面全部阵容并加进来源'
+                  : '粘贴单篇阵容文章链接，导入它的阵容码和一图'
+              "
+              class="min-w-[280px] flex-1"
+              @keyup.enter="importWechat()"
+            />
+            <NRadioGroup v-model:value="importMode" size="small">
+              <NRadioButton value="single">单篇阵容</NRadioButton>
+              <NRadioButton value="collection">合集</NRadioButton>
+            </NRadioGroup>
+            <NButton
+              size="small"
+              secondary
+              :loading="importing"
+              :disabled="!wechatUrl.trim()"
+              @click="importWechat()"
+            >
+              导入
+            </NButton>
+          </div>
+          <div v-if="!editingId" class="sources mb-3">
+            <div class="sources__head">
+              <span class="text-xs font-bold">合集来源</span>
+              <span class="la-meta text-xs">点「更新」把汇总里新出的阵容码和一图导进来，已导入的自动跳过</span>
+              <span class="flex-1" />
+              <NButton size="tiny" secondary :loading="importing" @click="updateAllSources">
+                全部更新
+              </NButton>
+            </div>
+            <div v-for="(src, i) in sources" :key="src.url" class="sources__row">
+              <span class="sources__name" :title="src.url">{{ src.name || src.url }}</span>
+              <span v-if="src.lastAt" class="la-meta text-xs">
+                {{ new Date(src.lastAt).toLocaleDateString() }} 更新过
+              </span>
+              <span class="flex-1" />
+              <NButton size="tiny" quaternary :disabled="importing" @click="updateSource(src)">
+                更新
+              </NButton>
+              <NButton size="tiny" quaternary :disabled="importing" @click="removeSource(i)">
+                移除
+              </NButton>
+            </div>
+            <div class="sources__row">
+              <NInput
+                v-model:value="newSource"
+                size="tiny"
+                placeholder="添加汇总文章链接"
+                class="flex-1"
+                @keyup.enter="addSource"
+              />
+              <NButton size="tiny" secondary :disabled="!newSource.trim()" @click="addSource">
+                添加
+              </NButton>
+            </div>
+          </div>
+          <div v-if="importedNote" class="mb-2 text-xs text-[var(--la-dim)]">{{ importedNote }}</div>
           <div class="flex flex-wrap gap-2">
             <NInput
               v-model:value="form.name"
@@ -82,7 +145,7 @@
               <div class="mb-2 flex items-center gap-2">
                 <span class="flex-1 truncate font-bold" :title="item.name">{{ item.name }}</span>
                 <CopyButton label="使用" :action="() => use(item)" />
-                <OverlayButton :title="item.name" :hero-ids="item.heroIds" />
+                <OverlayButton :title="item.name" :hero-ids="item.heroIds" :images="item.images" />
               </div>
               <div
                 v-if="item.images.length && item.heroIds.length"
@@ -142,11 +205,25 @@
 
 <script setup lang="ts">
 import { decodeTeamCode, normalizeCharacterId } from '@shared/tft/team-code'
-import { NButton, NEmpty, NInput, NPopconfirm, NScrollbar, useMessage } from 'naive-ui'
+import {
+  NButton,
+  NEmpty,
+  NInput,
+  NPopconfirm,
+  NRadioButton,
+  NRadioGroup,
+  NScrollbar,
+  useMessage
+} from 'naive-ui'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 
 import CopyButton from './CopyButton.vue'
 import OverlayButton from './OverlayButton.vue'
+import { useInstance } from '@renderer-shared/shards'
+import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
+import { HARU_NEWS_NAMESPACE } from '@shared/haru/news'
+import { type WechatArticle, findWechatUrl, wechatArticleKey } from '@shared/haru/wechat'
+
 import TftChampionAvatar from './TftChampionAvatar.vue'
 import { type MyLineup, compressImage, useMyLineups } from './use-my-lineups'
 import { useTeamCode } from './use-team-code'
@@ -209,6 +286,14 @@ const onPaste = async (e: ClipboardEvent) => {
   // 粘贴的是阵容码文本且焦点不在输入框：自动填进去
   const text = e.clipboardData?.getData('text')?.trim()
   const target = e.target as HTMLElement
+  // 粘贴公众号文章链接（不在输入框里）：直接导入
+  const wx = text ? findWechatUrl(text) : null
+  if (wx && !['INPUT', 'TEXTAREA'].includes(target?.tagName)) {
+    e.preventDefault()
+    wechatUrl.value = wx
+    await importWechat()
+    return
+  }
   if (text && !['INPUT', 'TEXTAREA'].includes(target?.tagName)) {
     try {
       decodeTeamCode(text)
@@ -216,6 +301,228 @@ const onPaste = async (e: ClipboardEvent) => {
     } catch {
       // 不是阵容码
     }
+  }
+}
+
+// ---- 公众号文章导入 ----
+const ipc = useInstance(AkariIpcRenderer)
+const wechatUrl = ref('')
+const importing = ref(false)
+const importedNote = ref('')
+
+const dataUrlToBlob = (dataUrl: string) => {
+  const [head, b64] = dataUrl.split(',')
+  const type = /data:([^;]+)/.exec(head)?.[1] ?? 'image/jpeg'
+  const bin = atob(b64)
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  return new Blob([bytes], { type })
+}
+
+type ImportedArticle = WechatArticle & { images: string[]; failedImages: number }
+
+const readArticle = (url: string) =>
+  ipc.call<ImportedArticle>(HARU_NEWS_NAMESPACE, 'importWechatArticle', url)
+
+const toImages = async (a: ImportedArticle) => {
+  const images: string[] = []
+  for (const d of a.images) {
+    try {
+      images.push(await compressImage(dataUrlToBlob(d), 2000, 0.9))
+    } catch {
+      // 跳过读不了的图
+    }
+  }
+  return images
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+// 已经处理过的文章（导入过或确认没有阵容码），下次更新直接跳过，不再请求微信
+const IMPORTED_KEY = 'haru-wechat-imported-v1'
+const importedKeys = new Set<string>(
+  (() => {
+    try {
+      return JSON.parse(localStorage.getItem(IMPORTED_KEY) ?? '[]') as string[]
+    } catch {
+      return []
+    }
+  })()
+)
+const markImported = (key: string) => {
+  importedKeys.add(key)
+  localStorage.setItem(IMPORTED_KEY, JSON.stringify([...importedKeys].slice(-3000)))
+}
+
+/** 汇总文章：逐篇打开里面链接的阵容文章，有阵容码的直接存进我的阵容 */
+const importIndex = async (index: ImportedArticle) => {
+  await ensureTeamPlanner()
+  const known = new Set(list.value.map((x) => x.code.trim()))
+  let added = 0
+  let skipped = 0
+  let noCode = 0
+  let failed = 0
+  for (let i = 0; i < index.links.length; i++) {
+    const link = index.links[i]
+    const key = wechatArticleKey(link)
+    if (importedKeys.has(key)) {
+      skipped++
+      continue
+    }
+    importedNote.value = `「${index.title}」：正在导入 ${i + 1} / ${index.links.length}…`
+    try {
+      const a = await readArticle(link)
+      if (!a.code) {
+        noCode++
+      } else if (known.has(a.code)) {
+        skipped++
+      } else {
+        const label = index.linkLabels[i]
+        const name = label && label.length >= 2 ? `${label}｜${a.title}` : a.title
+        await save({ name: name.slice(0, 40), code: a.code, images: await toImages(a) })
+        known.add(a.code)
+        added++
+      }
+      markImported(key)
+    } catch (e: any) {
+      failed++
+      // 微信拦截时后面也会失败，直接停；下次更新从没导入的继续
+      if (/验证|频繁/.test(e?.message ?? '')) {
+        importedNote.value = `微信要求验证，已停在第 ${i + 1} 篇（已新增 ${added} 套）。等几分钟再点更新，会从这里继续`
+        message.warning(importedNote.value)
+        return added
+      }
+    }
+    await sleep(800) // 别太快，免得被微信拦
+  }
+  importedNote.value = [
+    `「${index.title}」：新增 ${added} 套`,
+    skipped ? `${skipped} 篇之前导入过` : '',
+    noCode ? `${noCode} 篇没有阵容码` : '',
+    failed ? `${failed} 篇打不开` : ''
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  return added
+}
+
+// ---- 阵容来源（用户自己维护的汇总文章列表）----
+interface WechatSource {
+  url: string
+  name: string
+  lastAt?: number
+}
+const SOURCES_KEY = 'haru-wechat-sources-v1'
+const DEFAULT_SOURCES: WechatSource[] = [
+  { url: 'https://mp.weixin.qq.com/s/p_1kHS7P7cdWWNrMK6_0dA', name: '云顶S19最强阵容一图汇总' },
+  { url: 'https://mp.weixin.qq.com/s/ZiUdfj2b5Q5DDC3FZbKaiA', name: '小鱼一图流 · S19铲榜' }
+]
+const sources = ref<WechatSource[]>(
+  (() => {
+    try {
+      const raw = localStorage.getItem(SOURCES_KEY)
+      return raw ? (JSON.parse(raw) as WechatSource[]) : DEFAULT_SOURCES.map((x) => ({ ...x }))
+    } catch {
+      return DEFAULT_SOURCES.map((x) => ({ ...x }))
+    }
+  })()
+)
+const saveSources = () => localStorage.setItem(SOURCES_KEY, JSON.stringify(sources.value))
+const newSource = ref('')
+
+const addSource = () => {
+  const url = findWechatUrl(newSource.value)
+  if (!url) {
+    message.warning('不是公众号文章链接')
+    return
+  }
+  if (sources.value.some((x) => wechatArticleKey(x.url) === wechatArticleKey(url))) {
+    message.info('已经在列表里了')
+  } else {
+    sources.value.push({ url, name: '' })
+    saveSources()
+  }
+  newSource.value = ''
+}
+
+const removeSource = (i: number) => {
+  sources.value.splice(i, 1)
+  saveSources()
+}
+
+const updateSource = async (src: WechatSource) => {
+  if (importing.value) return 0
+  importing.value = true
+  try {
+    const a = await readArticle(src.url)
+    src.name = a.title || src.name
+    let added = 0
+    if (!a.code && a.links.length) added = await importIndex(a)
+    else message.info('这篇是单篇阵容，不是合集，用上面「单篇阵容」导入')
+    src.lastAt = Date.now()
+    saveSources()
+    return added
+  } catch (e: any) {
+    message.warning(`更新失败：${e?.message ?? e}`)
+    return 0
+  } finally {
+    importing.value = false
+  }
+}
+
+const updateAllSources = async () => {
+  let total = 0
+  for (const src of sources.value) total += await updateSource(src)
+  message.success(`全部更新完成，新增 ${total} 套阵容`)
+}
+
+// 单篇 = 一篇文章一套阵容；合集 = 汇总文章，里面链着很多篇单篇
+// 选错了也没关系：读到文章后按实际内容处理，并把开关拨到对的那边
+const importMode = ref<'single' | 'collection'>('single')
+
+const importWechat = async () => {
+  const url = findWechatUrl(wechatUrl.value) ?? wechatUrl.value.trim()
+  if (!url || importing.value) return
+  importing.value = true
+  importedNote.value = ''
+  try {
+    const a = await readArticle(url)
+    const isCollection = !a.code && a.links.length > 1
+    if (isCollection !== (importMode.value === 'collection')) {
+      importMode.value = isCollection ? 'collection' : 'single'
+      message.info(isCollection ? '这是合集文章，按合集导入' : '这是单篇阵容文章，按单篇导入')
+    }
+    if (isCollection) {
+      const added = await importIndex(a)
+      message.success(`新增 ${added} 套阵容`)
+      // 汇总文章顺手加进来源列表，下次点「更新」就行
+      if (!sources.value.some((x) => wechatArticleKey(x.url) === wechatArticleKey(url))) {
+        sources.value.push({ url, name: a.title, lastAt: Date.now() })
+        saveSources()
+      }
+      wechatUrl.value = ''
+      return
+    }
+    const images = await toImages(a)
+    form.name = a.title.slice(0, 40)
+    form.code = a.code
+    form.images = images
+    if (a.code && !codeError.value) {
+      if (list.value.some((x) => x.code.trim() === a.code)) {
+        importedNote.value = `这套阵容已经在我的阵容里了：${a.title}`
+        resetForm()
+      } else {
+        await submit()
+        importedNote.value = `已导入：${a.title}（${images.length} 张图）`
+      }
+      wechatUrl.value = ''
+    } else {
+      importedNote.value = `文章里没找到电脑端阵容码，${images.length} 张图已放进表单，补上阵容码后保存`
+    }
+  } catch (e: any) {
+    message.warning(`导入失败：${e?.message ?? e}`)
+  } finally {
+    importing.value = false
   }
 }
 
@@ -409,5 +716,28 @@ onMounted(async () => {
   align-items: center;
   gap: 8px;
   font-size: 13px;
+}
+
+.sources {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--la-line);
+  background: rgba(255, 255, 255, 0.02);
+}
+.sources__head,
+.sources__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sources__name {
+  max-width: 420px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
 }
 </style>

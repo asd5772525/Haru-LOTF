@@ -249,12 +249,27 @@ export interface OverlayLineupHero {
   items: { name: string; image: string }[]
 }
 
+export interface OverlayStage {
+  /** 前期 / 中期 / 成型 */
+  label: string
+  level: number | null
+  /** 阶段对应的回合说明，如 3-2 */
+  round: string
+  heroes: Omit<OverlayLineupHero, 'items'>[]
+}
+
 export interface OverlayLineup {
   name: string
   quality: string
   tempo: string
   heroes: OverlayLineupHero[]
   savedAt: number
+  /** 展开模式：前期 → 中期 → 成型 的过渡阵容（没有数据时为空） */
+  stages?: OverlayStage[]
+  /** 展开模式：运营思路 / D 牌节奏 / 装备 / 站位 等文字 */
+  tips?: { label: string; text: string }[]
+  /** 我的阵容（如公众号一图）：展开时显示的图片 */
+  images?: string[]
 }
 
 /** 生成小窗用的快照（名字、图片都存下来，小窗不再请求阵容数据） */
@@ -288,7 +303,64 @@ export function buildOverlayLineup(
   }
   heroes.sort((a, b) => Number(b.carry) - Number(a.carry) || a.cost - b.cost)
   const tempo = tempoCard(lineup)
-  return { name: lineup.name, quality: lineup.quality, tempo: tempo.label, heroes, savedAt: now }
+
+  const stageHeroes = (list: { heroId: string }[] | undefined) => {
+    const out: Omit<OverlayLineupHero, 'items'>[] = []
+    const seenIds = new Set<string>()
+    for (const h of list ?? []) {
+      if (seenIds.has(h.heroId)) continue
+      seenIds.add(h.heroId)
+      const c = chessById.get(h.heroId) ?? looseChess.get(normalizeCharacterId(h.heroId))
+      out.push({
+        heroId: h.heroId,
+        name: c?.name ?? h.heroId,
+        image: c?.image ?? '',
+        cost: c?.cost ?? 0,
+        carry: carry.has(h.heroId)
+      })
+    }
+    return out.sort((a, b) => a.cost - b.cost)
+  }
+
+  const stages: OverlayStage[] = [
+    {
+      label: '前期',
+      level: lineup.needLevelEarly ?? null,
+      round: lineup.earlyRound ?? '',
+      heroes: stageHeroes(lineup.earlyHeroes)
+    },
+    {
+      label: '中期',
+      level: lineup.needLevelMid ?? null,
+      round: lineup.midRound ?? '',
+      heroes: stageHeroes(lineup.midHeroes)
+    },
+    {
+      label: '成型',
+      level: lineup.needLevel ?? null,
+      round: '',
+      heroes: stageHeroes(lineup.heroes)
+    }
+  ].filter((st) => st.heroes.length)
+
+  const tips = [
+    { label: '运营', text: lineup.earlyInfo },
+    { label: 'D 牌', text: lineup.dTimeInfo },
+    { label: '装备', text: lineup.equipmentInfo },
+    { label: '站位', text: lineup.locationInfo }
+  ]
+    .map((t) => ({ label: t.label, text: (t.text ?? '').replace(/\s+/g, ' ').trim() }))
+    .filter((t) => t.text)
+
+  return {
+    name: lineup.name,
+    quality: lineup.quality,
+    tempo: tempo.label,
+    heroes,
+    savedAt: now,
+    stages: stages.length > 1 ? stages : [],
+    tips
+  }
 }
 
 // ---------------------------------------------------------------- 羁绊

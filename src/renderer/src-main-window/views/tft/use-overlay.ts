@@ -18,9 +18,9 @@ export function useOverlay() {
     return true
   }
 
-  /** 我的阵容只有英雄列表：包装成只有成型阶段的阵容 */
-  const setOverlayFromHeroes = (name: string, heroIds: string[]) =>
-    setOverlay({
+  /** 我的阵容只有英雄列表（和可选图片）：包装成只有成型阶段的阵容，图片在小窗展开时显示 */
+  const setOverlayFromHeroes = async (name: string, heroIds: string[], images: string[] = []) => {
+    const snapshot = buildOverlayLineup({
       id: `mine:${name}`,
       name,
       quality: '',
@@ -30,7 +30,11 @@ export function useOverlay() {
       midHeroes: [],
       needLevel: null,
       dTimeInfo: ''
-    } as unknown as TftLineup)
+    } as unknown as TftLineup, chessById.value, equipByKey.value)
+    // 小窗只放前两张，避免设置文件过大
+    await wm.tftOverlayWindow.setLineup({ ...snapshot, images: images.slice(0, 2) })
+    return true
+  }
 
   const isOverlay = (name: string) => store.settings.lineup?.name === name
 
