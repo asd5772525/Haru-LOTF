@@ -182,6 +182,16 @@ export class AkariTftOverlayWindow extends BaseAkariWindowRenderer<
     return this._context.ipc.call(MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW, 'open')
   }
 
+  /** 鼠标在小窗按钮上：穿透模式下临时接收点击 */
+  setHoverControls(value: boolean) {
+    return this._context.ipc.call(MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW, 'setHoverControls', value)
+  }
+
+  /** 拖把手调整小窗大小 */
+  resizeTo(width: number, height: number) {
+    return this._context.ipc.call(MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW, 'resizeTo', width, height)
+  }
+
   /** 展开（过渡细节）/ 收起（只看成型阵容） */
   setExpanded(value: boolean) {
     return this._context.ipc.call(MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW, 'setExpanded', value)

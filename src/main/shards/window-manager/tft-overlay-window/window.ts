@@ -21,8 +21,8 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
   static readonly NAMESPACE_SUFFIX = 'tft-overlay-window'
   static readonly HTML_ENTRY = 'tft-overlay-window.html'
   static readonly TITLE = 'TFT Overlay'
-  static readonly BASE_WIDTH = 320
-  static readonly BASE_HEIGHT = 240
+  static readonly BASE_WIDTH = 360
+  static readonly BASE_HEIGHT = 260
   static readonly MIN_WIDTH = 180
   static readonly MIN_HEIGHT = 80
 
@@ -81,7 +81,30 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
     if (!this._window || this._window.isDestroyed()) return
     this._window.setSkipTaskbar(true)
     this._window.setAlwaysOnTop(true, 'screen-saver', 1)
-    this._window.setIgnoreMouseEvents(this.settings.clickThrough, { forward: true })
+    this._window.setIgnoreMouseEvents(this.settings.clickThrough && !this._hoverControls, {
+      forward: true
+    })
+  }
+
+  /**
+   * 鼠标在小窗的按钮 / 调整大小把手上：穿透模式下临时接收点击，
+   * 否则开了穿透就再也点不到「穿透中」按钮关掉它。
+   */
+  private _hoverControls = false
+
+  setHoverControls(value: boolean) {
+    if (this._hoverControls === value) return
+    this._hoverControls = value
+    this._applyOverlayBehavior()
+  }
+
+  /** 拖右下角把手调整大小（透明窗口在 Windows 上不能拖边框调整） */
+  resizeTo(width: number, height: number) {
+    const w = this._window
+    if (!w || w.isDestroyed()) return
+    const cw = Math.max(AkariTftOverlayWindow.MIN_WIDTH, Math.min(2400, Math.round(width)))
+    const ch = Math.max(AkariTftOverlayWindow.MIN_HEIGHT, Math.min(1600, Math.round(height)))
+    w.setContentSize(cw, ch)
   }
 
   /** 窗口还没准备好时，准备好后要显示 */
@@ -227,13 +250,19 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
 
     this._ipc.onCall(this._namespace, 'toggle', () => this.toggle())
     this._ipc.onCall(this._namespace, 'open', () => this.open())
+    this._ipc.onCall(this._namespace, 'setHoverControls', (_, value: boolean) =>
+      this.setHoverControls(!!value)
+    )
+    this._ipc.onCall(this._namespace, 'resizeTo', (_, width: number, height: number) =>
+      this.resizeTo(Number(width), Number(height))
+    )
     this._ipc.onCall(this._namespace, 'setExpanded', (_, value: boolean) =>
       this.setExpanded(!!value)
     )
   }
 
-  static readonly EXPANDED_WIDTH = 460
-  static readonly EXPANDED_HEIGHT = 640
+  static readonly EXPANDED_WIDTH = 560
+  static readonly EXPANDED_HEIGHT = 760
 
   /** 展开 / 收起：记住当前模式的大小，切到另一模式记住的大小（左上角不动） */
   async setExpanded(value: boolean) {

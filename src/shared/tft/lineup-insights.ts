@@ -270,6 +270,10 @@ export interface OverlayLineup {
   tips?: { label: string; text: string }[]
   /** 我的阵容（如公众号一图）：展开时显示的图片 */
   images?: string[]
+  /** 阵容码（使用小窗时自动复制，小窗里也能再复制） */
+  code?: string
+  /** 自动复制阵容码的时间，小窗据此显示几秒「去导入」提示 */
+  copiedAt?: number
 }
 
 /** 生成小窗用的快照（名字、图片都存下来，小窗不再请求阵容数据） */

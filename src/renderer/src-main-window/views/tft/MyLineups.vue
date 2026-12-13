@@ -239,6 +239,7 @@
                   :title="item.name"
                   :hero-ids="item.heroIds.length ? item.heroIds : decodeHeroes(item.code)"
                   :images="item.images"
+                  :code="item.code"
                 />
               </div>
               <div

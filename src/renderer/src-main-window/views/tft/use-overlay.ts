@@ -18,14 +18,19 @@ export function useOverlay() {
   const store = useTftOverlayWindowStore()
   const { chessById, equipByKey } = useTftData()
 
-  const setOverlay = async (lineup: TftLineup) => {
+  const setOverlay = async (lineup: TftLineup, extra: { code?: string } = {}) => {
     const snapshot = buildOverlayLineup(lineup, chessById.value, equipByKey.value)
-    await wm.tftOverlayWindow.setLineup(snapshot)
+    await wm.tftOverlayWindow.setLineup({ ...snapshot, ...extra })
     return true
   }
 
   /** 我的阵容只有英雄列表（和可选图片）：包装成只有成型阶段的阵容，图片在小窗展开时显示 */
-  const setOverlayFromHeroes = async (name: string, heroIds: string[], images: string[] = []) => {
+  const setOverlayFromHeroes = async (
+    name: string,
+    heroIds: string[],
+    images: string[] = [],
+    extra: { code?: string } = {}
+  ) => {
     const snapshot = buildOverlayLineup({
       id: `mine:${name}`,
       name,
@@ -37,16 +42,18 @@ export function useOverlay() {
       needLevel: null,
       dTimeInfo: ''
     } as unknown as TftLineup, chessById.value, equipByKey.value)
-    // 小窗只放前两张，并缩到 1000 像素宽，避免设置文件过大、小窗加载慢
+    // 小窗只放前两张，缩到 1600 像素（够放大看清，又不至于设置文件过大）
     const small: string[] = []
     for (const src of images.slice(0, 2)) {
       try {
-        small.push(await shrinkDataUrl(src, 1000, 0.82))
+        small.push(await shrinkDataUrl(src, 1600, 0.85))
       } catch {
         small.push(src)
       }
     }
-    await wm.tftOverlayWindow.setLineup({ ...snapshot, images: small })
+    await wm.tftOverlayWindow.setLineup({ ...snapshot, images: small, ...extra })
+    // 有阵容图时切到展开模式（更大的窗口），图才看得清
+    if (small.length && !store.settings.expanded) await wm.tftOverlayWindow.setExpanded(true)
     return true
   }
 

@@ -5,23 +5,37 @@
       <span class="ov-name" :title="lineup?.name">{{ lineup?.name ?? '云顶小窗' }}</span>
       <span v-if="lineup?.tempo" class="ov-tempo">{{ lineup.tempo }}</span>
       <span class="ov-spacer" />
-      <button
-        class="ov-btn"
-        :title="expanded ? '收起：只看成型阵容' : '展开：看过渡阵容、运营和阵容图'"
-        @click="toggleExpanded"
-      >
-        {{ expanded ? '收起' : '展开' }}
-      </button>
-      <button
-        class="ov-btn"
-        :title="s.settings.clickThrough ? '关闭鼠标穿透' : '开启鼠标穿透（点击会落到游戏里）'"
-        @click="toggleThrough"
-      >
-        {{ s.settings.clickThrough ? '穿透中' : '穿透' }}
-      </button>
-      <button class="ov-btn" title="隐藏（快捷键可再打开）" @click="wm.tftOverlayWindow.hide()">
-        ✕
-      </button>
+      <span class="ov-actions" @mouseenter="hoverControls(true)" @mouseleave="hoverControls(false)">
+        <template v-if="hasImages">
+          <button class="ov-btn" title="缩小图片" :disabled="imgZoom <= 1" @click="zoomBy(-1)">图−</button>
+          <button class="ov-btn" title="放大图片（放大后可滚动查看）" @click="zoomBy(1)">图+</button>
+        </template>
+        <button v-if="lineup?.code" class="ov-btn" title="复制阵容码，去云顶阵容规划器粘贴导入" @click="copyCode">
+          {{ codeCopied ? '已复制' : '复制码' }}
+        </button>
+        <button
+          class="ov-btn"
+          :title="expanded ? '收起：只看成型阵容' : '展开：看过渡阵容、运营和阵容图'"
+          @click="toggleExpanded"
+        >
+          {{ expanded ? '收起' : '展开' }}
+        </button>
+        <button
+          class="ov-btn"
+          :class="{ 'is-active': s.settings.clickThrough }"
+          :title="s.settings.clickThrough ? '点一下关闭鼠标穿透' : '开启鼠标穿透（点击会落到游戏里，按钮仍可点）'"
+          @click="toggleThrough"
+        >
+          {{ s.settings.clickThrough ? '穿透中' : '穿透' }}
+        </button>
+        <button class="ov-btn" title="隐藏（Alt+Shift+T 可再打开）" @click="wm.tftOverlayWindow.hide()">
+          ✕
+        </button>
+      </span>
+    </div>
+
+    <div v-if="showImportHint" class="ov-hint">
+      阵容码已复制：打开云顶客户端的「阵容规划器」→ 导入 / Ctrl+V 粘贴，即可开启拿牌提醒
     </div>
 
     <Transition name="ov-mode" mode="out-in">
@@ -31,8 +45,11 @@
           v-for="(img, i) in lineup.images ?? []"
           :key="`img${i}`"
           class="ov-image"
+          :style="imgStyle"
           :src="img"
           draggable="false"
+          title="点击放大 / 还原"
+          @click="toggleZoom"
         />
 
         <!-- 过渡：前期 → 中期 → 成型，标出每一步新上的棋子 -->
@@ -122,8 +139,11 @@
           v-for="(img, i) in lineup.images"
           :key="`cimg${i}`"
           class="ov-image"
+          :style="imgStyle"
           :src="img"
           draggable="false"
+          title="点击放大 / 还原"
+          @click="toggleZoom"
         />
       </div>
       <div v-else-if="lineup" class="ov-empty">
@@ -135,9 +155,18 @@
       </div>
     </Transition>
 
-    <div class="ov-foot">
+    <div v-if="!lineup" class="ov-foot">
       只显示你选定的阵容，不读取游戏画面。游戏需用「无边框」模式，全屏独占时看不到小窗。
     </div>
+
+    <!-- 右下角拖动调整大小（透明窗口不能拖边框） -->
+    <div
+      class="ov-grip"
+      title="拖动调整小窗大小"
+      @mouseenter="hoverControls(true)"
+      @mouseleave="hoverControls(false)"
+      @pointerdown="startResize"
+    />
   </div>
 </template>
 
@@ -145,7 +174,7 @@
 import { useInstance } from '@renderer-shared/shards'
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import { useTftOverlayWindowStore } from '@renderer-shared/shards/window-manager/store'
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 
 const s = useTftOverlayWindowStore()
 const wm = useInstance(WindowManagerRenderer)
@@ -163,6 +192,85 @@ const toggleThrough = () => wm.tftOverlayWindow.setClickThrough(!s.settings.clic
 
 const expanded = computed(() => !!s.settings.expanded)
 const toggleExpanded = () => wm.tftOverlayWindow.setExpanded(!expanded.value)
+
+// 穿透模式下，鼠标移到按钮 / 把手上临时接收点击（否则关不掉穿透）
+let hovering = false
+const hoverControls = (v: boolean) => {
+  if (resizing && !v) return
+  hovering = v
+  void wm.tftOverlayWindow.setHoverControls(v)
+}
+
+// 图片缩放：1 = 铺满宽度；放大后可滚动
+const ZOOMS = [1, 1.5, 2, 3]
+const imgZoom = ref(Number(localStorage.getItem('haru-ov-img-zoom')) || 1)
+const setZoom = (z: number) => {
+  imgZoom.value = z
+  localStorage.setItem('haru-ov-img-zoom', String(z))
+}
+const zoomBy = (d: number) => {
+  const i = Math.max(0, ZOOMS.indexOf(imgZoom.value))
+  setZoom(ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, i + d))])
+}
+const toggleZoom = () => setZoom(imgZoom.value > 1 ? 1 : 2)
+const imgStyle = computed(() => ({
+  width: `${imgZoom.value * 100}%`,
+  maxWidth: 'none',
+  cursor: imgZoom.value > 1 ? 'zoom-out' : 'zoom-in'
+}))
+const hasImages = computed(() => (lineup.value?.images ?? []).length > 0)
+
+// 阵容码：设为小窗时主窗口已自动复制，这里显示提示，也能再复制
+const now = ref(Date.now())
+const tick = setInterval(() => (now.value = Date.now()), 1000)
+onBeforeUnmount(() => clearInterval(tick))
+const showImportHint = computed(
+  () => !!lineup.value?.copiedAt && now.value - lineup.value.copiedAt < 15_000
+)
+const codeCopied = ref(false)
+const copyCode = async () => {
+  const code = lineup.value?.code
+  if (!code) return
+  try {
+    await navigator.clipboard.writeText(code)
+  } catch {
+    // 窗口没焦点时可能失败，用老办法
+    const ta = document.createElement('textarea')
+    ta.value = code
+    document.body.appendChild(ta)
+    ta.select()
+    document.execCommand('copy')
+    ta.remove()
+  }
+  codeCopied.value = true
+  setTimeout(() => (codeCopied.value = false), 1500)
+}
+
+// 右下角把手调整大小
+let resizing = false
+let start = { x: 0, y: 0, w: 0, h: 0 }
+let raf = 0
+const startResize = (e: PointerEvent) => {
+  resizing = true
+  start = { x: e.screenX, y: e.screenY, w: window.innerWidth, h: window.innerHeight }
+  const el = e.currentTarget as HTMLElement
+  el.setPointerCapture(e.pointerId)
+  const move = (ev: PointerEvent) => {
+    const w = start.w + ev.screenX - start.x
+    const h = start.h + ev.screenY - start.y
+    cancelAnimationFrame(raf)
+    raf = requestAnimationFrame(() => void wm.tftOverlayWindow.resizeTo(w, h))
+  }
+  const up = (ev: PointerEvent) => {
+    resizing = false
+    el.releasePointerCapture(ev.pointerId)
+    el.removeEventListener('pointermove', move)
+    el.removeEventListener('pointerup', up)
+    if (!hovering) hoverControls(false)
+  }
+  el.addEventListener('pointermove', move)
+  el.addEventListener('pointerup', up)
+}
 
 /** 每个阶段相对上一阶段：新上了谁、卖了谁 */
 const stages = computed(() => {
@@ -190,6 +298,7 @@ body,
   user-select: none;
 }
 .ov {
+  position: relative;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -248,6 +357,44 @@ body,
   background: rgba(255, 255, 255, 0.06);
   cursor: pointer;
 }
+.ov-actions {
+  -webkit-app-region: no-drag;
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+}
+.ov-btn.is-active {
+  border-color: rgba(127, 224, 184, 0.8);
+  color: #7fe0b8;
+}
+.ov-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ov-hint {
+  padding: 5px 8px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #1a1408;
+  background: #e9cf7f;
+}
+.ov-grip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  background: linear-gradient(
+    135deg,
+    transparent 0 55%,
+    rgba(233, 207, 127, 0.75) 55% 62%,
+    transparent 62% 72%,
+    rgba(233, 207, 127, 0.75) 72% 79%,
+    transparent 79%
+  );
+  z-index: 5;
+}
 .ov-btn:hover {
   background: rgba(255, 255, 255, 0.16);
 }
@@ -272,19 +419,21 @@ body,
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 8px;
+  padding: 6px;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 .ov-detail::-webkit-scrollbar {
   width: 6px;
+  height: 6px;
 }
 .ov-detail::-webkit-scrollbar-thumb {
   border-radius: 3px;
   background: rgba(233, 207, 127, 0.35);
 }
 .ov-image {
+  flex-shrink: 0;
   width: 100%;
   border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.12);

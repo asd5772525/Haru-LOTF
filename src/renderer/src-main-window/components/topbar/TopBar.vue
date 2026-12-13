@@ -117,6 +117,7 @@ import { useTftOverlayWindowStore } from '@renderer-shared/shards/window-manager
 import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
 import { TFT_CLIENT_NAMESPACE, type TftClientStatus } from '@shared/haru/tft-client'
 import { useIntervalFn } from '@vueuse/core'
+import { useMessage } from 'naive-ui'
 import { computed, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -214,19 +215,49 @@ watch(
 const steps = computed(() => worldSteps(railWorld.value))
 const stepIndex = computed(() => gameflowStepIndex(lcs.gameflow.phase, railWorld.value))
 
+const LOBBY_STATE_TEXT: Record<string, string> = {
+  Frontend: '主界面',
+  SoloMode: '房间',
+  SocialMode: '房间',
+  Matchmaking: '匹配中',
+  Reconnect: '重连',
+  InGame: '对局中',
+  EndOfGameInterstitial: '结算',
+  EndOfGameSummary: '结算'
+}
+
 const autoAcceptTitle = computed(() => {
-  if (currentWorld.value !== 'tft') return '匹配成功时自动接受'
+  const on = ags.settings.autoAcceptEnabled
+  const delay = ags.settings.autoAcceptDelaySeconds
+  const head = on
+    ? `自动接受：已开启（点击关闭）\n匹配到对局后${delay > 0 ? ` ${delay} 秒` : '立即'}替你点「接受」，大乱斗和云顶都生效`
+    : '自动接受：已关闭（点击开启）\n开启后匹配到对局会自动点「接受」'
   const st = tftStatus.value
-  if (!st) return '匹配成功时自动接受（云顶客户端：检测中）'
-  const lines = [
-    '匹配成功时自动接受',
-    st.logFile
-      ? `云顶客户端：${st.clientActive ? `已识别（${st.lobbyState ?? '大厅'}）` : '未运行'}`
-      : '云顶客户端：还没找到日志（打开云顶客户端后自动识别）',
-    st.lastAcceptResult ? `上次接受：${st.lastAcceptResult}` : ''
-  ]
-  return lines.filter(Boolean).join('\n')
+  const tft = !st
+    ? '云顶客户端：检测中'
+    : st.logFile
+      ? `云顶客户端：${st.clientActive ? `已识别（${LOBBY_STATE_TEXT[st.lobbyState ?? ''] ?? '大厅'}）` : '未运行'}`
+      : '云顶客户端：还没找到（打开云顶后自动识别）'
+  const last = st?.lastAcceptAt
+    ? `上次云顶自动接受：${new Date(st.lastAcceptAt).toLocaleTimeString()} ${st.lastAcceptResult?.startsWith('ok') ? '成功' : '失败'}`
+    : ''
+  return [head, tft, last].filter(Boolean).join('\n')
 })
+
+// 云顶自动接受后在主窗口弹提示（成功 / 失败原因）
+const message = useMessage()
+watch(
+  () =>
+    tftStatus.value?.lastAcceptAt
+      ? `${tftStatus.value.lastAcceptAt}|${tftStatus.value.lastAcceptResult}`
+      : undefined,
+  (v, old) => {
+    if (!v || old === undefined || v === old) return
+    const r = tftStatus.value?.lastAcceptResult ?? ''
+    if (r.startsWith('ok')) message.success('云顶对局已自动接受', { duration: 4000 })
+    else message.warning(`云顶自动接受失败：${r.replace(/^fail\s*/, '')}`, { duration: 6000 })
+  }
+)
 
 const goWorld = (w: World | 'events') => {
   if (w !== 'events') rememberWorld(w)

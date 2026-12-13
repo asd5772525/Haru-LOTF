@@ -4,7 +4,7 @@
       <div class="mx-auto flex max-w-[800px] flex-col gap-6 p-6">
         <SettingsSection
           :title="t('automation.gameflow.sections.readyCheck')"
-          :footer="t('automation.gameflow.autoAcceptEnabled.footer')"
+          :footer="`${t('automation.gameflow.autoAcceptEnabled.footer')} 云顶之弈（独立客户端）也生效：识别到「对局已找到」后替你接受，需要英雄联盟客户端保持登录；云顶确认只有约 10 秒，延迟最多按 6 秒算。接受后主窗口会弹提示。`"
         >
           <SettingsRow
             :label="t('automation.gameflow.common.enabled')"
