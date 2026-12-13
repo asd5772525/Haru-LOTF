@@ -1,6 +1,9 @@
 <template>
   <NScrollbar class="h-full">
     <div class="tft-home">
+      <HaruTip id="tft-home" guide-section="tft">
+        点阵容的「设为小窗阵容」：自动复制阵容码并打开置顶小窗。到云顶客户端「阵容规划器」→ 导入（Ctrl+V）粘贴，就会提示该拿的牌。小窗快捷键 Alt+Shift+T。
+      </HaruTip>
       <!-- 数据状态 -->
       <div v-if="!lineups.length" class="la-card state">
         <template v-if="isLoading">正在读取腾讯阵容数据…</template>
@@ -175,6 +178,7 @@
 </template>
 
 <script setup lang="ts">
+import HaruTip from '@main-window/components/help/HaruTip.vue'
 import { carryHeroIds, tempoCard } from '@shared/tft/lineup-insights'
 import type { TftLineup } from '@shared/tft/tencent-data'
 import { NButton, NScrollbar } from 'naive-ui'

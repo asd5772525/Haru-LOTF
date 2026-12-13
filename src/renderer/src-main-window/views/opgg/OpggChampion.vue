@@ -95,6 +95,7 @@
         <!-- 堆叠的艺术 -->
         <OpggChampionBalance />
         <OpggChampionCounters />
+        <AramBuildSynergy v-if="mode === 'aram'" />
         <OpggChampionKiwiAugments />
         <OpggChampionSpells />
         <OpggChampionRunes />
@@ -128,6 +129,7 @@ import { NButton, NScrollbar, NSpin } from 'naive-ui'
 import { computed } from 'vue'
 
 import { useOpgg } from './context'
+import AramBuildSynergy from './widgets/AramBuildSynergy.vue'
 import { getTierRingColorClass, getTierTextColorClass } from './utils/theme'
 import OpggChampionAugments from './widgets/OpggChampionAugments.vue'
 import OpggChampionBalance from './widgets/OpggChampionBalance.vue'
@@ -144,7 +146,7 @@ import OpggChampionSpells from './widgets/OpggChampionSpells.vue'
 import OpggChampionStarterItems from './widgets/OpggChampionStarterItems.vue'
 import OpggChampionSynergies from './widgets/OpggChampionSynergies.vue'
 
-const { champion, position, kiwiAugments, cancel, isLoading } = useOpgg()
+const { champion, position, kiwiAugments, cancel, isLoading, mode } = useOpgg()
 
 const { t } = useTranslation()
 

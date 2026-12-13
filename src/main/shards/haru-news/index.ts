@@ -6,10 +6,12 @@ import {
   type AramPatchNotesResult,
   HARU_NEWS_NAMESPACE,
   type NewsListItem,
+  TENCENT_CROSS_OFFICIAL_URL,
   TENCENT_HERO_LIST_URL,
   TENCENT_NEWS_CONTENT_URL,
   TENCENT_NEWS_DETAIL_URL,
   TENCENT_NEWS_LIST_URL,
+  TENCENT_NEWS_EXTRA_TARGETS,
   TENCENT_NEWS_TARGETS,
   attachChampionIds,
   dedupeNews,
@@ -20,6 +22,7 @@ import {
   isTrustedExternalUrl,
   normalizeUrl,
   parseHeroList,
+  detectFreebie,
   parseNewsList,
   parsePatchPage,
   sniffCharset,
@@ -44,7 +47,7 @@ import { AkariLogger, LoggerFactoryMain } from '../logger-factory'
 const CACHE_TTL = 30 * 60 * 1000
 const DISK_CACHE_FILE = 'haru-news-cache.json'
 const TIMEOUT = 15000
-const MAX_ACTIVITY_DOCS = 24
+const MAX_ACTIVITY_DOCS = 40
 const CONCURRENCY = 4
 /** 没写活动时间的公告，超过这么久就不显示了 */
 const UNDATED_MAX_AGE = 30 * 24 * 3600 * 1000
@@ -173,6 +176,22 @@ export class HaruNewsMain implements IAkariShardInitDispose {
             })
         )
       }
+    }
+    // 更多来源：掌盟内容库「官方」频道 + 官网社区
+    tasks.push(
+      this._getJson(TENCENT_CROSS_OFFICIAL_URL(pages > 1 ? 120 : 60))
+        .then(parseNewsList)
+        .catch((e) => {
+          this._logger.warn('News list failed (cross official)', e?.message)
+          return []
+        })
+    )
+    for (const target of TENCENT_NEWS_EXTRA_TARGETS) {
+      tasks.push(
+        this._getJson(TENCENT_NEWS_LIST_URL(target, 1))
+          .then(parseNewsList)
+          .catch(() => [])
+      )
     }
     const all = (await Promise.all(tasks)).flat()
     return dedupeNews(all)
@@ -306,7 +325,8 @@ export class HaruNewsMain implements IAkariShardInitDispose {
       startAt: period?.startAt ?? null,
       endAt: period?.endAt ?? null,
       summary: summarize(text),
-      newsUrl: TENCENT_NEWS_DETAIL_URL(item.docId)
+      newsUrl: TENCENT_NEWS_DETAIL_URL(item.docId),
+      freebie: detectFreebie(item.title, text)
     }
   }
 
@@ -334,7 +354,7 @@ export class HaruNewsMain implements IAkariShardInitDispose {
           const item = candidates[cursor++]
           // 已经解析出截止时间的公告不用重复抓正文
           const prev = prevById.get(item.docId)
-          const act = prev?.endAt ? prev : await this._activityOf(item)
+          const act = prev?.endAt && prev.freebie !== undefined ? prev : await this._activityOf(item)
           if (act) out.push(act)
         }
       }

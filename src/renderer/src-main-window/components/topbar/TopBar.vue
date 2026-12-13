@@ -76,6 +76,10 @@
       <b class="switch" />自动选人
     </button>
 
+    <button class="help-btn" title="使用指南：每个功能在哪、怎么用" @click="openGuide(guideSectionForRoute)">
+      ?
+    </button>
+
     <!-- 我的 -->
     <button class="me" :class="{ 'is-on': isMeRoute }" @click="goMe">
       <LcuImage
@@ -124,6 +128,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useMainWindowAppContext } from '@main-window/context'
 import { worldOfGameMode } from '@main-window/views/aram/modes'
 
+import { openGuide } from '../help/help-state'
 import CommonButtons from '../titlebar/CommonButtons.vue'
 import TrafficButtons from '../titlebar/TrafficButtons.vue'
 import { ME_ROUTE_NAMES, type World, gameflowStepIndex, rememberWorld, worldSteps } from './world'
@@ -259,6 +264,14 @@ watch(
   }
 )
 
+/** 「?」按当前页面打开对应的指南分类 */
+const guideSectionForRoute = computed(() => {
+  if (currentWorld.value === 'aram') return 'aram'
+  if (currentWorld.value === 'tft') return 'tft'
+  if (currentWorld.value === 'events') return 'events'
+  return 'start'
+})
+
 const goWorld = (w: World | 'events') => {
   if (w !== 'events') rememberWorld(w)
   void router.replace({ name: w })
@@ -270,6 +283,23 @@ const goMe = () => {
 </script>
 
 <style scoped>
+.help-btn {
+  -webkit-app-region: no-drag;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  margin-right: 6px;
+  border-radius: 50%;
+  border: 1px solid rgba(214, 178, 94, 0.5);
+  background: transparent;
+  color: #e9cf7f;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.help-btn:hover {
+  background: rgba(214, 178, 94, 0.16);
+}
 .topbar {
   position: relative;
   z-index: 100;

@@ -177,3 +177,21 @@ describe('activities', () => {
     expect(sniffCharset('', 'https://lol.qq.com/gicp/news/410/1.html')).toBe('gbk')
   })
 })
+
+import { detectFreebie, parseNewsList as parseNewsList2 } from './news'
+
+describe('detectFreebie', () => {
+  it('marks free claimable rewards', () => {
+    expect(detectFreebie('BLG冠军纪念图标&表情开放领取', '活动期间登录游戏即可领取冠军图标与表情')).toEqual({
+      rewards: ['图标', '表情']
+    })
+    expect(detectFreebie('冰雪节活动', '完成任务可获得永久皮肤和宝箱')!.rewards).toEqual(['皮肤', '宝箱'])
+  })
+  it('ignores paid gacha / discounts and plain news', () => {
+    expect(detectFreebie('璀璨臻彩召唤活动上新', '召唤可获得皮肤，免费领取一次')).toBeNull()
+    expect(detectFreebie('荣誉之路 限时开放', '对局获得荣誉点数')).toBeNull()
+    expect(
+      parseNewsList2({ data: { items: [{ iDocID: '1', sTitle: 't', sCreated: '2026-12-11 10:00:00', sIMGNew: 'http://a/b.jpg' }] } })
+    ).toEqual([{ docId: '1', title: 't', time: '2026-12-11 10:00:00', cover: 'https://a/b.jpg' }])
+  })
+})

@@ -91,8 +91,22 @@ export class AkariApiReleaseLoader {
       responseType: 'text'
     })
 
+    const parsed = parseExpandedAssets(page.data, tag)
+
+    // 发布说明（CI 上传的 release-notes.md；走下载地址，不受 API 限流）
+    let body = ''
+    const notes = parsed.find((a) => a.name.toLowerCase() === 'release-notes.md')
+    if (notes) {
+      try {
+        const r = await axios.get<string>(notes.url, { timeout: 10000, responseType: 'text', maxRedirects: 5 })
+        body = typeof r.data === 'string' ? r.data.slice(0, 20000) : ''
+      } catch {
+        // 拿不到说明不影响更新
+      }
+    }
+
     const assets = await Promise.all(
-      parseExpandedAssets(page.data, tag)
+      parsed
         .filter((a) => a.name.toLowerCase().endsWith('.7z'))
         .map(async (a) => {
           let size = 0
@@ -107,7 +121,7 @@ export class AkariApiReleaseLoader {
     )
 
     return AkariReleaseSchema.parse(
-      githubReleaseToAkariRelease(webReleaseToGithubRelease(tag, assets))
+      githubReleaseToAkariRelease(webReleaseToGithubRelease(tag, assets, body))
     )
   }
 }

@@ -10,10 +10,14 @@
             网络不通，显示的是上次获取的内容
           </template>
           <template v-else-if="activities">
-            来自英雄联盟国服官网 · {{ dayjs(activities.fetchedAt).format('HH:mm') }} 更新
+            来自国服官网与掌盟官方频道 · {{ dayjs(activities.fetchedAt).format('HH:mm') }} 更新
           </template>
         </span>
         <div class="spacer" />
+        <label class="filter" title="只显示免费可领奖励（皮肤、图标、宝箱等）的活动">
+          <input v-model="onlyFree" type="checkbox" />只看白嫖
+          <span v-if="freeCount" class="filter__n">{{ freeCount }}</span>
+        </label>
         <button class="link" :disabled="activitiesLoading" @click="loadActivities(true)">
           刷新
         </button>
@@ -27,16 +31,26 @@
         </template>
       </div>
 
+      <HaruTip id="events" guide-section="events">
+        标「白嫖」的是免费可领奖励的活动（按公告文字识别，以活动页为准）。领完点「标记已领取」，会收进最下面的「已领取」里。
+      </HaruTip>
+
       <template v-for="sec in sections" :key="sec.key">
-        <div v-if="sec.items.length" class="section-title">
+        <div
+          v-if="sec.items.length"
+          class="section-title"
+          :class="{ 'is-fold': sec.key === 'claimed' }"
+          @click="sec.key === 'claimed' && (showClaimed = !showClaimed)"
+        >
           {{ sec.title }} <span class="dim small">{{ sec.items.length }}</span>
+          <span v-if="sec.key === 'claimed'" class="dim small">{{ showClaimed ? '收起' : '展开' }}</span>
         </div>
-        <div class="grid">
+        <div v-if="sec.key !== 'claimed' || showClaimed" class="grid">
           <div
             v-for="a in sec.items"
             :key="a.docId"
             class="la-card card"
-            :class="{ urgent: isUrgent(a) }"
+            :class="{ urgent: isUrgent(a), claimed: claimed.has(a.docId) }"
             role="link"
             tabindex="0"
             :title="`打开：${a.url}`"
@@ -48,6 +62,10 @@
               <span v-if="a.endAt" class="deadline" :class="{ urgent: isUrgent(a) }">
                 {{ remainText(a.endAt) }}
               </span>
+              <span v-if="a.freebie" class="free" :title="`免费可领：${a.freebie.rewards.join('、')}`">
+                白嫖 · {{ a.freebie.rewards.join(' / ') }}
+              </span>
+              <span v-if="claimed.has(a.docId)" class="claimed-badge">已领取</span>
             </div>
             <div class="card__body">
               <b class="card__title">{{ a.title }}</b>
@@ -63,6 +81,9 @@
               </div>
               <div class="card__source">
                 <span>来源：{{ activitySource(a) }}</span>
+                <button class="link" @click.stop="toggleClaimed(a.docId)">
+                  {{ claimed.has(a.docId) ? '取消已领取' : '标记已领取' }}
+                </button>
                 <button
                   v-if="a.newsUrl && a.newsUrl !== a.url"
                   class="link"
@@ -80,13 +101,14 @@
 </template>
 
 <script setup lang="ts">
+import HaruTip from '@main-window/components/help/HaruTip.vue'
 import { useInstance } from '@renderer-shared/shards'
 import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
 import { type ActivityItem, HARU_NEWS_NAMESPACE, activitySource } from '@shared/haru/news'
 import { useIntervalFn } from '@vueuse/core'
 import dayjs from 'dayjs'
 import { NScrollbar } from 'naive-ui'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 
 import { useHaruNews } from '@main-window/composables/useHaruNews'
 
@@ -106,9 +128,28 @@ const formatTime = (iso: string) => dayjs(iso).format('M月D日 HH:mm')
 
 const DAY = 24 * 3600 * 1000
 
-const items = computed(() =>
+const live = computed(() =>
   (activities.value?.items ?? []).filter((a) => !a.endAt || Date.parse(a.endAt) > now.value)
 )
+
+// 已领取：本机记住，收进折叠区
+const CLAIMED_KEY = 'haru-activity-claimed-v1'
+const claimed = ref(new Set<string>(JSON.parse(localStorage.getItem(CLAIMED_KEY) || '[]')))
+const toggleClaimed = (id: string) => {
+  const next = new Set(claimed.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  claimed.value = next
+  localStorage.setItem(CLAIMED_KEY, JSON.stringify([...next].slice(-300)))
+}
+const showClaimed = ref(false)
+
+const ONLY_FREE_KEY = 'haru-activity-only-free-v1'
+const onlyFree = ref(localStorage.getItem(ONLY_FREE_KEY) === '1')
+watch(onlyFree, (v) => localStorage.setItem(ONLY_FREE_KEY, v ? '1' : '0'))
+const freeCount = computed(() => live.value.filter((a) => a.freebie && !claimed.value.has(a.docId)).length)
+
+const items = computed(() => live.value.filter((a) => !onlyFree.value || a.freebie))
 
 const isUrgent = (a: ActivityItem) => !!a.endAt && Date.parse(a.endAt) - now.value < 3 * DAY
 
@@ -123,11 +164,16 @@ const remainText = (iso: string) => {
 }
 
 const sections = computed(() => {
-  const dated = items.value.filter((a) => a.endAt)
+  const open = items.value.filter((a) => !claimed.value.has(a.docId))
+  // 白嫖的排在每个分组前面
+  const freeFirst = (list: ActivityItem[]) =>
+    [...list].sort((a, b) => Number(!!b.freebie) - Number(!!a.freebie))
+  const dated = open.filter((a) => a.endAt)
   return [
-    { key: 'soon', title: '即将截止（3 天内）', items: dated.filter(isUrgent) },
-    { key: 'dated', title: '进行中', items: dated.filter((a) => !isUrgent(a)) },
-    { key: 'undated', title: '未注明截止时间', items: items.value.filter((a) => !a.endAt) }
+    { key: 'soon', title: '即将截止（3 天内）', items: freeFirst(dated.filter(isUrgent)) },
+    { key: 'dated', title: '进行中', items: freeFirst(dated.filter((a) => !isUrgent(a))) },
+    { key: 'undated', title: '未注明截止时间', items: freeFirst(open.filter((a) => !a.endAt)) },
+    { key: 'claimed', title: '已领取', items: items.value.filter((a) => claimed.value.has(a.docId)) }
   ]
 })
 
@@ -135,6 +181,53 @@ onMounted(() => loadActivities())
 </script>
 
 <style scoped>
+.filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--la-gold-2);
+  cursor: pointer;
+}
+.filter__n {
+  padding: 0 5px;
+  border-radius: 8px;
+  font-size: 11px;
+  color: #1a1408;
+  background: #7fe0b8;
+}
+.tip-line {
+  margin: -4px 0 6px;
+}
+.free {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  max-width: calc(100% - 16px);
+  color: #0f2a1f;
+  background: #7fe0b8;
+}
+.claimed-badge {
+  position: absolute;
+  right: 8px;
+  bottom: 30px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: #ddd;
+  background: rgba(0, 0, 0, 0.6);
+}
+.card.claimed {
+  opacity: 0.6;
+}
+.section-title.is-fold {
+  cursor: pointer;
+}
 .events {
   padding-top: 14px;
   padding-bottom: 28px;

@@ -121,14 +121,15 @@ export function parseExpandedAssets(html: string, tag: string, repo = UPDATE_GIT
   return result
 }
 
-/** 网页方式拿到的信息 → 与 API 相同的结构（没有发布说明和 SHA256，大小另行获取） */
+/** 网页方式拿到的信息 → 与 API 相同的结构（发布说明来自 release-notes.md 资产；没有 SHA256，大小另行获取） */
 export function webReleaseToGithubRelease(
   tag: string,
-  assets: { name: string; url: string; size: number }[]
+  assets: { name: string; url: string; size: number }[],
+  body = ''
 ): GithubRelease {
   return {
     tag_name: tag,
-    body: '',
+    body,
     published_at: null,
     assets: assets.map((a) => ({
       name: a.name,

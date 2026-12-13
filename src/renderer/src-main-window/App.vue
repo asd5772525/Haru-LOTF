@@ -9,6 +9,7 @@
     <SettingsModal v-model:show="isShowingSettingModal" v-model:tab-name="settingModelTab" />
     <MainWindowCloseConfirmModal />
     <FirstRunGate />
+    <HelpModals />
 
     <SetupInAppScope />
 
@@ -65,6 +66,7 @@ import { useElementSize } from '@vueuse/core'
 import { useTranslation } from 'i18next-vue'
 import { computed, onBeforeUnmount, ref, useTemplateRef, watchEffect } from 'vue'
 
+import HelpModals from '@main-window/components/help/HelpModals.vue'
 import TopBar from '@main-window/components/topbar/TopBar.vue'
 
 import MainWindowCloseConfirmModal from './components/MainWindowCloseConfirmModal.vue'

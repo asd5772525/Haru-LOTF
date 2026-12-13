@@ -7,7 +7,7 @@
         size="small"
         clearable
         placeholder="搜英雄"
-        class="w-[180px]"
+        class="rank__search"
       />
       <div class="sorts">
         <button
@@ -20,7 +20,7 @@
           {{ s.label }}
         </button>
       </div>
-      <span class="dim small">
+      <span class="dim small nowrap">
         <template v-if="loading">正在读取…</template>
         <template v-else-if="rank">
           掌盟国服 · {{ formatDate(rank.statDate) }}{{ rank.stale ? '（上次缓存）' : '' }}
@@ -29,6 +29,10 @@
       <div class="spacer" />
       <button class="link" :disabled="loading" @click="load(true)">刷新</button>
     </div>
+
+    <HaruTip id="aram-rank" guide-section="aram">
+      点英雄看出装和海克斯搭配。进入大乱斗选人后会自动打开「选人」，英雄定下来后自动跳到「英雄出装」。
+    </HaruTip>
 
     <div v-if="!rank && !loading" class="la-card empty">
       没拿到海克斯大乱斗胜率榜。
@@ -95,6 +99,7 @@
 </template>
 
 <script setup lang="ts">
+import HaruTip from '@main-window/components/help/HaruTip.vue'
 import ChampionIcon from '@renderer-shared/components/widgets/ChampionIcon.vue'
 import { useInstance } from '@renderer-shared/shards'
 import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
@@ -203,7 +208,8 @@ onMounted(() => {
 .rank__head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
 }
 
 .spacer {
@@ -230,7 +236,18 @@ onMounted(() => {
   opacity: 0.5;
 }
 
+.rank__search {
+  flex: 0 1 220px;
+  min-width: 120px;
+}
+
+.nowrap {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .sorts {
+  flex-shrink: 0;
   display: flex;
   padding: 3px;
   border-radius: 10px;
@@ -238,6 +255,8 @@ onMounted(() => {
 }
 
 .sorts__item {
+  flex-shrink: 0;
+  white-space: nowrap;
   padding: 3px 12px;
   border: 0;
   border-radius: 7px;

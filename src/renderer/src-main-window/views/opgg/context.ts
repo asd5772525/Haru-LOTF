@@ -63,6 +63,8 @@ export type OpggContext = {
   kiwiAugmentsSource: Ref<'tencent' | 'opgg' | null>
   /** 腾讯数据的统计日期，如 20261210 */
   kiwiAugmentsStatDate: Ref<string | null>
+  /** 掌盟海克斯大乱斗原始数据（含国服出装），用于出装与海克斯搭配 */
+  tencentAram: Ref<TencentHextechRank | null>
 
   isLoading: Ref<boolean>
 
@@ -173,6 +175,7 @@ export function provideOpgg() {
   const kiwiAugments = shallowRef<OpggAramMayhemChampionAugmentsResponse | null>(null)
   const kiwiAugmentsSource = ref<'tencent' | 'opgg' | null>(null)
   const kiwiAugmentsStatDate = ref<string | null>(null)
+  const tencentAram = shallowRef<TencentHextechRank | null>(null)
   const ipc = useInstance(AkariIpcRenderer)
 
   const queueKeeper = new QueueKeeper([{ id: 'default' }])
@@ -301,6 +304,7 @@ export function provideOpgg() {
       let updatedKiwiAugmentsData: OpggAramMayhemChampionAugmentsResponse | null = null
       let updatedKiwiAugmentsSource: 'tencent' | 'opgg' | null = null
       let updatedKiwiAugmentsStatDate: string | null = null
+      let updatedTencentAram: TencentHextechRank | null = null
 
       // 海克斯大乱斗：优先使用腾讯掌盟的国服数据，失败时回退到 OP.GG
       if (targetChampionId && targetMode === 'aram') {
@@ -312,6 +316,7 @@ export function provideOpgg() {
           )
           .catch(() => null)
 
+        if (tencent) updatedTencentAram = tencent
         if (tencent && tencent.augments.length) {
           updatedKiwiAugmentsData = tencentRankToKiwiAugments(tencent)
           updatedKiwiAugmentsSource = 'tencent'
@@ -351,6 +356,7 @@ export function provideOpgg() {
       kiwiAugments.value = updatedKiwiAugmentsData
       kiwiAugmentsSource.value = updatedKiwiAugmentsSource
       kiwiAugmentsStatDate.value = updatedKiwiAugmentsStatDate
+      tencentAram.value = updatedTencentAram
     } catch (error) {
       if (isAbortError(error)) {
         return
@@ -607,6 +613,7 @@ export function provideOpgg() {
     kiwiAugments,
     kiwiAugmentsSource,
     kiwiAugmentsStatDate,
+    tencentAram,
 
     isLoading,
 

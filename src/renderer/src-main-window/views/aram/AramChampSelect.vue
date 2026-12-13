@@ -1,6 +1,9 @@
 <template>
   <div class="cs">
     <div class="cs__main">
+      <HaruTip id="aram-cs" guide-section="aram">
+        替补席上的百分比是海克斯大乱斗胜率，「荐 / 慎」按国服排名，点英雄就换。队友胜率在右侧，方便商量交换。
+      </HaruTip>
       <!-- 手里的英雄 -->
       <section class="la-card mine">
         <div class="mine__head">
@@ -130,6 +133,7 @@
       <!-- 出装 / 符文：沿用英雄数据页的组件 -->
       <section v-if="myChampionId" class="la-card build">
         <div class="eyebrow mb-2">{{ championName(myChampionId) }} · 出装与符文</div>
+        <AramBuildSynergy />
         <OpggChampionRunes />
         <OpggChampionCoreItems />
       </section>
@@ -159,7 +163,13 @@
               <span>{{ m.name }}</span>
             </StreamerModeMaskedText>
             <span v-if="m.tag" class="flag" :title="m.tag">你标记过：{{ m.tag }}</span>
-            <small>{{ m.sub }}</small>
+            <small>
+              {{ m.sub }}<template v-if="heroInfo(m.championId)">
+                · 胜率 {{ (heroInfo(m.championId)!.winRate * 100).toFixed(1) }}%{{
+                  heroInfo(m.championId)!.label ? `（${heroInfo(m.championId)!.label}）` : ''
+                }}</template
+              >
+            </small>
           </div>
           <div class="mate__kda">
             <template v-if="m.stats">
@@ -177,6 +187,7 @@
 </template>
 
 <script setup lang="ts">
+import HaruTip from '@main-window/components/help/HaruTip.vue'
 import StreamerModeMaskedText from '@renderer-shared/components/StreamerModeMaskedText.vue'
 import ChampionIcon from '@renderer-shared/components/widgets/ChampionIcon.vue'
 import { useHaruNews } from '@main-window/composables/useHaruNews'
@@ -188,6 +199,7 @@ import { useMessage } from 'naive-ui'
 import { computed, onMounted, ref } from 'vue'
 
 import { useOpgg } from '../opgg/context'
+import AramBuildSynergy from '../opgg/widgets/AramBuildSynergy.vue'
 import OpggChampionCoreItems from '../opgg/widgets/OpggChampionCoreItems.vue'
 import OpggChampionKiwiAugments from '../opgg/widgets/OpggChampionKiwiAugments.vue'
 import OpggChampionRunes from '../opgg/widgets/OpggChampionRunes.vue'

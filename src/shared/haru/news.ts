@@ -17,6 +17,13 @@ export const TENCENT_NEWS_TARGETS = [24, 23] as const
 export const TENCENT_NEWS_LIST_URL = (target: number, page = 1, num = 30) =>
   `https://apps.game.qq.com/cmc/zmMcnTargetContentList?page=${page}&num=${num}&target=${target}&source=web_pc`
 
+/** 掌盟内容库「官方」频道（含公告、新闻、云顶公告，比官网两个列表更全） */
+export const TENCENT_CROSS_OFFICIAL_URL = (limit = 80) =>
+  `https://apps.game.qq.com/cmc/cross?serviceId=3&tagids=1291&limit=${limit}&source=glzx&typeids=1`
+
+/** 官网「社区」列表（符文战场、周边等活动获取汇总会发在这里） */
+export const TENCENT_NEWS_EXTRA_TARGETS = [28] as const
+
 export const TENCENT_NEWS_CONTENT_URL = (docId: string) =>
   `https://apps.game.qq.com/cmc/zmMcnContentInfo?r0=json&source=web_pc&type=0&docid=${docId}`
 
@@ -86,6 +93,8 @@ export interface ActivityItem {
   summary: string
   /** 官网公告原文地址（url 是活动页时，另给公告出处） */
   newsUrl?: string
+  /** 白嫖：免费可领的奖励（皮肤、图标、宝箱…）；null = 不是免费活动 */
+  freebie?: { rewards: string[] } | null
 }
 
 /** 活动来源说明：活动页 / 官网公告，带域名 */
@@ -121,7 +130,8 @@ export interface ActivitiesResult {
 // 列表
 
 export function parseNewsList(raw: any): NewsListItem[] {
-  const list = raw?.data?.result
+  // 官网列表在 data.result，掌盟内容库在 data.items，字段相同
+  const list = raw?.data?.result ?? raw?.data?.items
   if (!Array.isArray(list)) return []
   const out: NewsListItem[] = []
   for (const r of list) {
@@ -129,7 +139,10 @@ export function parseNewsList(raw: any): NewsListItem[] {
     const title = typeof r?.sTitle === 'string' ? r.sTitle.trim() : ''
     if (!docId || !title) continue
     const coverRaw =
-      (Array.isArray(r.sCoverList) && r.sCoverList.find((c: any) => c?.url)?.url) || r.sIMG || ''
+      (Array.isArray(r.sCoverList) && r.sCoverList.find((c: any) => c?.url)?.url) ||
+      r.sIMG ||
+      r.sIMGNew ||
+      ''
     out.push({
       docId,
       title,
@@ -172,6 +185,39 @@ const ACTIVITY_INCLUDE =
   /活动|限时|开启|开放|召唤|领取|夺宝|兑换|福利|宝箱|通行证|折扣|特惠|返场|回归|庆典|抽奖|赠礼|礼包|商店/
 const ACTIVITY_EXCLUDE =
   /版本更新公告|周免|停机|处罚|治理|公示|研究所|下线|预告片|赛事|赛制|开发者日志|圆桌|即将上线|宣传片|纪录片/
+
+// ---------------------------------------------------------------------------
+// 白嫖识别：免费可领 + 有实物奖励；付费抽奖、礼包、折扣不算
+
+const FREE_WORDS =
+  /免费|白嫖|领取|赠送|送出|免费送|登录(?:即|就)?(?:可|送|领)|签到|完成任务|做任务|任务.{0,6}(?:获得|领取)|开放领取|兑换(?:获得)?|累计.{0,6}(?:获得|领取)/
+const PAID_WORDS = /(?:购买|售价|付费|充值|点券购买|折扣|特惠|直购|礼包售价|召唤|抽取|开启.{0,4}召唤)/
+const REWARD_WORDS: [RegExp, string][] = [
+  [/(?:永久)?皮肤(?!碎片)/, '皮肤'],
+  [/皮肤碎片/, '皮肤碎片'],
+  [/炫彩/, '炫彩'],
+  [/小小英雄/, '小小英雄'],
+  [/棋盘|竞技场皮肤/, '棋盘'],
+  [/图标/, '图标'],
+  [/表情/, '表情'],
+  [/守卫(?:皮肤|眼)?/, '守卫'],
+  [/宝石|星之碎片|星光/, '宝石'],
+  [/精粹/, '精粹'],
+  [/宝箱|钥匙|海克斯/, '宝箱'],
+  [/代币|点券|金币|云顶币/, '代币'],
+  [/英雄(?:碎片|永久)/, '英雄']
+]
+
+/** 识别免费活动：返回能领的奖励类型，不是白嫖返回 null */
+export function detectFreebie(title: string, text: string): { rewards: string[] } | null {
+  const all = `${title}\n${text}`
+  if (!FREE_WORDS.test(all)) return null
+  // 标题是付费类（召唤、特惠、礼包）且正文没明确写「免费」的不算
+  if (PAID_WORDS.test(title) && !/免费|白嫖/.test(title)) return null
+  const rewards = REWARD_WORDS.filter(([re]) => re.test(all)).map(([, name]) => name)
+  if (!rewards.length) return null
+  return { rewards: [...new Set(rewards)].slice(0, 4) }
+}
 
 export function isActivityTitle(title: string) {
   return ACTIVITY_INCLUDE.test(title) && !ACTIVITY_EXCLUDE.test(title)

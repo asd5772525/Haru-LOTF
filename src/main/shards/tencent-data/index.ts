@@ -130,7 +130,7 @@ export class TencentDataMain implements IAkariShardInitDispose {
     }
 
     const cached = this._cache.get(championId)
-    if (cached && Date.now() - cached.at < CACHE_TTL) {
+    if (cached && cached.value.build && Date.now() - cached.at < CACHE_TTL) {
       return cached.value
     }
 

@@ -38,3 +38,14 @@ describe('tencent hextech augment rank', () => {
     expect(parseTencentHextechRank(null, 1)).toBeNull()
   })
 })
+
+describe('parseTencentAramBuild', () => {
+  it('parses shoes, cores, single items and full builds from the fixture', () => {
+    const r = parseTencentHextechRank(fixture, 103)!
+    expect(r.build!.shoes[0]).toEqual({ id: 3020, pickRate: 0.4074, winRate: 0.5138 })
+    expect(r.build!.cores[0]).toEqual({ ids: [6655, 4645, 3089], pickRate: 0.1543, winRate: 0.5287 })
+    expect(r.build!.items[0]).toEqual({ id: 4645, pickRate: 0.775, winRate: 0.5186 })
+    expect(r.build!.full[0].ids).toEqual([3020, 3089, 3135, 4645, 4646, 6655])
+    expect(r.build!.full[0].winRate).toBeCloseTo(0.4923)
+  })
+})

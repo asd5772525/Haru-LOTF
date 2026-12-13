@@ -2,9 +2,23 @@
   <!-- 大乱斗：选人时是一屏决策面板；其余时候是 胜率榜（默认）/ 版本资讯 / 英雄数据 -->
   <div class="h-full w-full">
     <Transition name="tab-fade" mode="out-in">
-      <NScrollbar v-if="inAramChampSelect" key="cs" class="h-full">
-        <AramChampSelect />
-      </NScrollbar>
+      <div v-if="inAramChampSelect" key="cs" class="aram">
+        <nav class="aram__tabs">
+          <button class="aram__tab" :class="{ 'is-on': csTab === 'pick' }" @click="pickCsTab('pick')">
+            选人 · 替补席胜率
+          </button>
+          <button class="aram__tab" :class="{ 'is-on': csTab === 'build' }" @click="pickCsTab('build')">
+            英雄出装 · 海克斯搭配
+          </button>
+          <span class="aram__hint">英雄定下来 2 秒后自动切到出装；换英雄可随时点回「选人」</span>
+        </nav>
+        <div class="aram__body">
+          <NScrollbar v-if="csTab === 'pick'" class="h-full">
+            <AramChampSelect />
+          </NScrollbar>
+          <OpggView v-else class="mx-auto h-full max-w-[1100px]" />
+        </div>
+      </div>
       <div v-else key="data" class="aram">
         <nav class="aram__tabs">
           <button
@@ -34,7 +48,7 @@
 <script setup lang="ts">
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { NScrollbar } from 'naive-ui'
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import OpggView from '../opgg/OpggView.vue'
 import { provideOpgg } from '../opgg/context'
@@ -65,6 +79,33 @@ const inAramChampSelect = computed(
     ARAM_MODES.has(lcs.gameflow.session?.gameData.queue.gameMode ?? '')
 )
 
+// 选人：英雄定下来后自动切到「英雄出装」（用户手动点回「选人」后，这个英雄不再自动切）
+const csTab = ref<'pick' | 'build'>('pick')
+const myChampionId = computed(() => lcs.champSelect.currentChampion || 0)
+let manualFor: number | null = null
+let jumpTimer: ReturnType<typeof setTimeout> | null = null
+const pickCsTab = (t: 'pick' | 'build') => {
+  csTab.value = t
+  if (t === 'pick') manualFor = myChampionId.value
+}
+watch(
+  [inAramChampSelect, myChampionId],
+  ([inCs, id]) => {
+    if (jumpTimer) clearTimeout(jumpTimer)
+    if (!inCs) {
+      csTab.value = 'pick'
+      manualFor = null
+      return
+    }
+    if (!id || manualFor === id) return
+    jumpTimer = setTimeout(() => {
+      if (inAramChampSelect.value && myChampionId.value === id && manualFor !== id) csTab.value = 'build'
+    }, 2000)
+  },
+  { immediate: true }
+)
+onBeforeUnmount(() => jumpTimer && clearTimeout(jumpTimer))
+
 /** 胜率榜点英雄：切到出装页，用大乱斗数据打开这个英雄 */
 const openChampion = async (championId: number) => {
   tab.value = 'opgg'
@@ -82,6 +123,13 @@ const openChampion = async (championId: number) => {
   flex-direction: column;
   height: 100%;
   width: 100%;
+}
+
+.aram__hint {
+  margin-left: auto;
+  align-self: center;
+  font-size: 11px;
+  color: var(--la-dim);
 }
 
 .aram__tabs {

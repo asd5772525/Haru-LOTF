@@ -155,6 +155,12 @@
             @update:value="(val: boolean) => su.setAutoDownloadUpdates(val)"
           />
         </SettingsRow>
+        <SettingsRow label="更新内容与使用指南" label-description="历次更新了什么、每个功能怎么用" :label-width="400">
+          <NFlex align="center" class="max-w-full justify-end">
+            <NButton size="small" secondary @click="openWhatsNew('all')">查看更新内容</NButton>
+            <NButton size="small" secondary @click="openGuide()">使用指南</NButton>
+          </NFlex>
+        </SettingsRow>
         <SettingsRow
           :label="t('settings.app.selfUpdate.checkUpdates')"
           :label-width="400"
@@ -434,6 +440,7 @@
 </template>
 
 <script setup lang="ts">
+import { openGuide, openWhatsNew } from '@main-window/components/help/help-state'
 import SettingsRow from '@renderer-shared/components/SettingsRow.vue'
 import SettingsSection from '@renderer-shared/components/SettingsSection.vue'
 import { useInstance } from '@renderer-shared/shards'
