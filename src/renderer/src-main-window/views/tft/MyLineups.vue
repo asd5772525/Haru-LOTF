@@ -388,12 +388,12 @@ const importIndex = async (index: ImportedArticle) => {
       failed++
       // 微信拦截时后面也会失败，直接停；下次更新从没导入的继续
       if (/验证|频繁/.test(e?.message ?? '')) {
-        importedNote.value = `微信要求验证，已停在第 ${i + 1} 篇（已新增 ${added} 套）。等几分钟再点更新，会从这里继续`
+        importedNote.value = `微信要求验证，已停在第 ${i + 1} 篇（已新增 ${added} 套）。再点更新会从这里继续`
         message.warning(importedNote.value)
         return added
       }
     }
-    await sleep(800) // 别太快，免得被微信拦
+    await sleep(1200 + Math.random() * 800) // 别太快，免得被微信拦
   }
   importedNote.value = [
     `「${index.title}」：新增 ${added} 套`,

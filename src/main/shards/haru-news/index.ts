@@ -32,7 +32,7 @@ import {
   parseWechatArticle
 } from '@shared/haru/wechat'
 import axios from 'axios'
-import { app } from 'electron'
+import { BrowserWindow, app, session } from 'electron'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -353,17 +353,100 @@ export class HaruNewsMain implements IAkariShardInitDispose {
    * 读公众号文章：标题、阵容码、正文图片。图片在主进程下载后以 data URL 返回
    * （微信图床会拦截带外站 Referer 的请求，渲染进程直接引用会显示「图片不可引用」）。
    */
+  /** 微信专用会话：Chromium 网络栈 + 持久 Cookie（验证通过后一直有效） */
+  private get _wechatSession() {
+    return session.fromPartition('persist:haru-wechat')
+  }
+
+  private async _fetchWechatHtml(url: string) {
+    const ses = this._wechatSession
+    ses.setUserAgent(UA)
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), TIMEOUT)
+    try {
+      const res = await ses.fetch(url, { signal: controller.signal, headers: { 'User-Agent': UA } })
+      if (!res.ok) throw new Error(`微信返回 ${res.status}`)
+      return await res.text()
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  private _verifying: Promise<string> | null = null
+
+  /**
+   * 打开微信验证窗口，用户完成验证、文章显示出来后读取页面并关闭窗口。
+   * 同一时间只开一个；用户关掉窗口或 3 分钟没过，就报「验证未完成」。
+   */
+  private _verifyInWindow(url: string) {
+    if (this._verifying) return this._verifying.then(() => this._fetchWechatHtml(url))
+    this._verifying = new Promise<string>((resolve, reject) => {
+      const win = new BrowserWindow({
+        width: 460,
+        height: 760,
+        title: '微信要求验证：完成后会自动继续导入',
+        autoHideMenuBar: true,
+        alwaysOnTop: true,
+        webPreferences: {
+          partition: 'persist:haru-wechat',
+          sandbox: true,
+          contextIsolation: true,
+          nodeIntegration: false
+        }
+      })
+      win.webContents.setUserAgent(UA)
+      // 页面里的链接一律不新开窗口
+      win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+      let done = false
+      const finish = (err: Error | null, html?: string) => {
+        if (done) return
+        done = true
+        clearInterval(poll)
+        clearTimeout(timeout)
+        if (!win.isDestroyed()) win.destroy()
+        err ? reject(err) : resolve(html!)
+      }
+      const poll = setInterval(async () => {
+        if (win.isDestroyed()) return
+        try {
+          const ready = await win.webContents.executeJavaScript(
+            `!!document.getElementById('js_content')`
+          )
+          if (ready) {
+            const html = await win.webContents.executeJavaScript(
+              'document.documentElement.outerHTML'
+            )
+            this._logger.info('Wechat verification passed')
+            finish(null, String(html))
+          }
+        } catch {
+          // 页面跳转中，下次再看
+        }
+      }, 800)
+      const timeout = setTimeout(
+        () => finish(new Error('微信验证未完成（3 分钟超时），稍后再点更新会接着导入')),
+        3 * 60 * 1000
+      )
+      win.on('closed', () =>
+        finish(new Error('微信验证窗口被关掉了，验证未完成；再点更新会接着导入'))
+      )
+      win.loadURL(url).catch(() => {})
+    }).finally(() => {
+      this._verifying = null
+    })
+    return this._verifying
+  }
+
   async importWechatArticle(
     url: string
   ): Promise<WechatArticle & { images: string[]; failedImages: number }> {
     if (!isWechatArticleUrl(url)) throw new Error('不是公众号文章链接（mp.weixin.qq.com/s/…）')
-    const { data: html } = await axios.get<string>(url.trim(), {
-      timeout: TIMEOUT,
-      responseType: 'text',
-      headers: { 'User-Agent': UA }
-    })
-    if (isWechatBlockedPage(String(html))) {
-      throw new Error('微信要求验证（访问太频繁），等一会儿再试')
+    let html = await this._fetchWechatHtml(url.trim())
+    if (isWechatBlockedPage(html)) {
+      // 微信弹验证：开一个小窗口让用户自己点一下验证，过了之后 Cookie 存在专用会话里，
+      // 后面的文章一般就不会再要验证了
+      this._logger.info(`Wechat verification required: ${url}`)
+      html = await this._verifyInWindow(url.trim())
     }
     const article = parseWechatArticle(String(html), url.trim())
     if (!article.title && !article.imageUrls.length) {

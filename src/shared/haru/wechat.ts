@@ -124,7 +124,7 @@ export function parseWechatArticle(html: string, url: string): WechatArticle {
 export function isWechatBlockedPage(html: string) {
   return (
     !/id="js_content"/.test(html) &&
-    /环境异常|captcha|访问过于频繁|未知错误|失效的验证页面|暂无权限/.test(html)
+    /环境异常|captcha|访问过于频繁|未知错误|失效的验证页面|暂无权限|secitptpage\/verify/.test(html)
   )
 }
 
