@@ -15,6 +15,7 @@ import { ExtraAssetsMain } from '@main/shards/extra-assets'
 import { FeatureGatingMain } from '@main/shards/feature-gating'
 import { GameClientMain } from '@main/shards/game-client'
 import { HaruDiagnosticsMain } from '@main/shards/haru-diagnostics'
+import { HaruNewsMain } from '@main/shards/haru-news'
 import { AkariIpcMain } from '@main/shards/ipc'
 import { KeyboardShortcutsMain } from '@main/shards/keyboard-shortcuts'
 import { LeagueClientMain } from '@main/shards/league-client'
@@ -335,6 +336,7 @@ export function bootstrap() {
     manager.use(AutoMiscMain)
     manager.use(TencentDataMain)
     manager.use(HaruDiagnosticsMain)
+    manager.use(HaruNewsMain)
     manager.use(AutoSelectMain)
     manager.use(OngoingGameMain)
     manager.use(RespawnTimerMain)

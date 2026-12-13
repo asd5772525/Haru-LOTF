@@ -48,15 +48,24 @@
     >
       <b class="switch" />自动接受
     </button>
-    <button
-      v-if="currentWorld === 'tft'"
-      class="pill"
-      :class="{ 'is-on': tows.settings.autoShowInTft }"
-      title="进入云顶对局时自动显示置顶小窗（游戏需用无边框模式）"
-      @click="wm.tftOverlayWindow.setAutoShowInTft(!tows.settings.autoShowInTft)"
-    >
-      <b class="switch" />对局小窗
-    </button>
+    <template v-if="currentWorld === 'tft' || liveWorld === 'tft'">
+      <button
+        class="pill"
+        :class="{ 'is-on': tows.settings.autoShowInTft }"
+        title="进入云顶对局时自动打开置顶小窗（游戏需用无边框模式）"
+        @click="wm.tftOverlayWindow.setAutoShowInTft(!tows.settings.autoShowInTft)"
+      >
+        <b class="switch" />自动小窗
+      </button>
+      <button
+        class="pill pill--action"
+        :class="{ 'is-on': tows.show }"
+        title="打开 / 收起云顶置顶小窗（快捷键 Alt+Shift+T）"
+        @click="wm.tftOverlayWindow.toggle()"
+      >
+        {{ tows.show ? '收起小窗' : '打开小窗' }}
+      </button>
+    </template>
     <button
       v-else-if="currentWorld === 'aram'"
       class="pill"
@@ -105,7 +114,7 @@ import { useLeagueClientStore } from '@renderer-shared/shards/league-client/stor
 import { useRespawnTimerStore } from '@renderer-shared/shards/respawn-timer/store'
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import { useTftOverlayWindowStore } from '@renderer-shared/shards/window-manager/store'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { worldOfGameMode } from '@main-window/views/aram/modes'
@@ -114,9 +123,10 @@ import CommonButtons from '../titlebar/CommonButtons.vue'
 import TrafficButtons from '../titlebar/TrafficButtons.vue'
 import { ME_ROUTE_NAMES, type World, gameflowStepIndex, rememberWorld, worldSteps } from './world'
 
-const WORLDS: { key: World; name: string }[] = [
+const WORLDS: { key: World | 'events'; name: string }[] = [
   { key: 'aram', name: '海克斯大乱斗' },
-  { key: 'tft', name: '云顶之弈' }
+  { key: 'tft', name: '云顶之弈' },
+  { key: 'events', name: '活动' }
 ]
 
 const lcs = useLeagueClientStore()
@@ -141,19 +151,38 @@ const liveWorld = computed(() => {
   return worldOfGameMode(lcs.gameflow.session?.gameData?.queue?.gameMode)
 })
 
-const currentWorld = computed<World | null>(() => {
+const currentWorld = computed<World | 'events' | null>(() => {
   if (route.name === 'aram') return 'aram'
   if (route.name === 'tft') return 'tft'
+  if (route.name === 'events') return 'events'
   return null
 })
 
 /** 阶段轨跟着「正在玩的模式」走；没在对局里时跟着当前页 */
-const railWorld = computed<World>(() => liveWorld.value ?? currentWorld.value ?? 'aram')
+const railWorld = computed<World>(() => {
+  if (liveWorld.value) return liveWorld.value
+  return currentWorld.value === 'tft' ? 'tft' : 'aram'
+})
+
+/**
+ * 进入大乱斗 / 云顶房间（客户端里选好模式、开始组队）时，自动切到对应页面。
+ * 只在「正在玩的模式」变化的那一刻切一次，之后用户自己切走不会被反复拉回。
+ */
+watch(
+  liveWorld,
+  (w, prev) => {
+    if (!w || w === prev) return
+    if (currentWorld.value === w) return
+    rememberWorld(w)
+    void router.replace({ name: w })
+  },
+  { immediate: true }
+)
 const steps = computed(() => worldSteps(railWorld.value))
 const stepIndex = computed(() => gameflowStepIndex(lcs.gameflow.phase, railWorld.value))
 
-const goWorld = (w: World) => {
-  rememberWorld(w)
+const goWorld = (w: World | 'events') => {
+  if (w !== 'events') rememberWorld(w)
   void router.replace({ name: w })
 }
 

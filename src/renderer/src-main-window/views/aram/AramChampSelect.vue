@@ -28,6 +28,13 @@
               <span v-else-if="myInfo?.verdict === 'avoid'" class="verdict bad">慎 · 能换就换</span>
               <span v-else-if="myInfo" class="verdict">中游</span>
               <span v-for="w in teamWarnings" :key="w" class="verdict">{{ w }}</span>
+              <span
+                v-if="myChange"
+                class="verdict"
+                :class="{ good: myChange.tag === '增强', bad: myChange.tag === '削弱' }"
+              >
+                {{ myChange.version }} {{ myChange.tag ?? '调整' }}
+              </span>
               <button
                 v-if="canReroll"
                 class="verdict verdict--btn"
@@ -38,6 +45,11 @@
               </button>
             </div>
           </div>
+        </div>
+
+        <div v-if="myChange" class="patch">
+          <span class="patch__title">海克斯大乱斗 {{ myChange.version }} 调整</span>
+          <span v-for="(l, i) in myChange.lines" :key="i">{{ l }}</span>
         </div>
 
         <div class="eyebrow mt-5">我方阵容</div>
@@ -94,6 +106,17 @@
           >
             <span v-if="heroInfo(c.championId)?.label" class="chip__badge">
               {{ heroInfo(c.championId)!.label }}
+            </span>
+            <span
+              v-if="changes.get(c.championId)"
+              class="chip__patch"
+              :class="{
+                up: changes.get(c.championId)!.tag === '增强',
+                down: changes.get(c.championId)!.tag === '削弱'
+              }"
+              :title="`${changes.get(c.championId)!.version} 调整：${changes.get(c.championId)!.lines.join('；')}`"
+            >
+              {{ changes.get(c.championId)!.tag === '增强' ? '↑' : changes.get(c.championId)!.tag === '削弱' ? '↓' : '±' }}
             </span>
             <ChampionIcon class="chip__icon" :champion-id="c.championId" />
             <small>{{ championName(c.championId) }}</small>
@@ -156,12 +179,13 @@
 <script setup lang="ts">
 import StreamerModeMaskedText from '@renderer-shared/components/StreamerModeMaskedText.vue'
 import ChampionIcon from '@renderer-shared/components/widgets/ChampionIcon.vue'
+import { useHaruNews } from '@main-window/composables/useHaruNews'
 import { useAramBench } from '@renderer-shared/composables/useAramBench'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { useOngoingGameStore } from '@renderer-shared/shards/ongoing-game/store'
 import { useIntervalFn } from '@vueuse/core'
 import { useMessage } from 'naive-ui'
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import { useOpgg } from '../opgg/context'
 import OpggChampionCoreItems from '../opgg/widgets/OpggChampionCoreItems.vue'
@@ -190,6 +214,11 @@ const {
 
 const myChampionId = computed(() => lcs.champSelect.currentChampion || null)
 const myInfo = computed(() => heroInfo(myChampionId.value))
+
+// 海克斯大乱斗版本调整（官网版本公告）
+const { latestChampionChanges: changes, loadPatchNotes } = useHaruNews()
+const myChange = computed(() => (myChampionId.value ? changes.value.get(myChampionId.value) : null))
+onMounted(() => loadPatchNotes())
 const championName = (id: number | null | undefined) =>
   id && id > 0 ? (lcs.gameData.champions[id]?.name ?? '') : ''
 
@@ -627,5 +656,41 @@ const handleReroll = async () => {
   display: block;
   color: #fff;
   font-size: 13px;
+}
+
+.patch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px dashed var(--la-line);
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.patch__title {
+  width: 100%;
+  font-weight: 700;
+  color: var(--la-gold-2);
+}
+
+.chip__patch {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  z-index: 1;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--la-gold-2);
+}
+
+.chip__patch.up {
+  color: var(--la-teal);
+}
+
+.chip__patch.down {
+  color: var(--la-red);
 }
 </style>

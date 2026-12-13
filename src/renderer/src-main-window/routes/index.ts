@@ -1,8 +1,8 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 
-import { lastWorld } from '@main-window/components/topbar/world'
 import Aram from '@main-window/views/aram/Aram.vue'
 import Automation from '@main-window/views/automation/Automation.vue'
+import Events from '@main-window/views/events/Events.vue'
 import Me from '@main-window/views/me/Me.vue'
 import OngoingGame from '@main-window/views/ongoing-game/OngoingGame.vue'
 import PlayerTabs from '@main-window/views/player-tabs/PlayerTabs.vue'
@@ -18,7 +18,13 @@ const router = createRouter({
     {
       path: '/',
       name: 'root',
-      redirect: () => ({ name: lastWorld() })
+      // 打开软件默认进「我的」；进入大乱斗 / 云顶房间时顶栏会自动切过去
+      redirect: { name: 'player-tabs' }
+    },
+    {
+      name: 'events',
+      path: '/events',
+      component: Events
     },
     {
       name: 'aram',

@@ -177,6 +177,11 @@ export class AkariTftOverlayWindow extends BaseAkariWindowRenderer<
     return this._context.setting.set(MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW, 'clickThrough', value)
   }
 
+  /** 打开云顶小窗（没有就创建，不抢焦点） */
+  open() {
+    return this._context.ipc.call(MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW, 'open')
+  }
+
   setAutoShowInTft(value: boolean) {
     return this._context.setting.set(
       MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW,

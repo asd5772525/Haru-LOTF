@@ -1,0 +1,314 @@
+<template>
+  <!-- 海克斯大乱斗英雄胜率榜（掌盟国服数据，按官方名次） -->
+  <div class="rank">
+    <div class="rank__head">
+      <NInput
+        v-model:value="keyword"
+        size="small"
+        clearable
+        placeholder="搜英雄"
+        class="w-[180px]"
+      />
+      <div class="sorts">
+        <button
+          v-for="s in SORTS"
+          :key="s.key"
+          class="sorts__item"
+          :class="{ 'is-on': sortKey === s.key }"
+          @click="sortKey = s.key"
+        >
+          {{ s.label }}
+        </button>
+      </div>
+      <span class="dim small">
+        <template v-if="loading">正在读取…</template>
+        <template v-else-if="rank">
+          掌盟国服 · {{ formatDate(rank.statDate) }}{{ rank.stale ? '（上次缓存）' : '' }}
+        </template>
+      </span>
+      <div class="spacer" />
+      <button class="link" :disabled="loading" @click="load(true)">刷新</button>
+    </div>
+
+    <div v-if="!rank && !loading" class="la-card empty">
+      没拿到海克斯大乱斗胜率榜。
+      <button class="link" @click="load(true)">重试</button>
+    </div>
+    <div v-else-if="!rank" class="la-card empty">正在读取海克斯大乱斗胜率榜…</div>
+
+    <div v-else class="la-card table">
+      <div class="row row--head">
+        <span>名次</span>
+        <span>英雄</span>
+        <span>胜率</span>
+        <span>登场率</span>
+        <span>本版本</span>
+      </div>
+      <button
+        v-for="h in rows"
+        :key="h.championId"
+        class="row"
+        :title="`查看 ${championName(h.championId)} 的出装和强化`"
+        @click="emit('pick', h.championId)"
+      >
+        <span class="rank__no" :class="{ top: h.rank <= 10 }">{{ h.rank }}</span>
+        <span class="hero">
+          <ChampionIcon class="hero__icon" round :champion-id="h.championId" />
+          <span class="truncate">{{ championName(h.championId) }}</span>
+        </span>
+        <span class="num" :class="{ good: h.winRate >= 0.53, bad: h.winRate < 0.47 }">
+          {{ (h.winRate * 100).toFixed(1) }}%
+        </span>
+        <span class="num dim">{{ (h.pickRate * 100).toFixed(1) }}%</span>
+        <span>
+          <span
+            v-if="changes.get(h.championId)"
+            class="tag"
+            :class="tagClass(changes.get(h.championId)!.tag)"
+            :title="changes.get(h.championId)!.lines.join('\n')"
+          >
+            {{ changes.get(h.championId)!.tag ?? '调整' }}
+          </span>
+        </span>
+      </button>
+      <div v-if="!rows.length" class="empty dim">没有匹配的英雄</div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import ChampionIcon from '@renderer-shared/components/widgets/ChampionIcon.vue'
+import { useInstance } from '@renderer-shared/shards'
+import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
+import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
+import type { PatchTag } from '@shared/haru/news'
+import type { AramHeroRank } from '@shared/tencent/aram-hero-rank'
+import { TENCENT_DATA_NAMESPACE } from '@shared/tencent/hextech-rank'
+import { NInput } from 'naive-ui'
+import { computed, onMounted, ref, shallowRef } from 'vue'
+
+import { useHaruNews } from '@main-window/composables/useHaruNews'
+
+const emit = defineEmits<{ pick: [championId: number] }>()
+
+const ipc = useInstance(AkariIpcRenderer)
+const lcs = useLeagueClientStore()
+const { latestChampionChanges: changes, loadPatchNotes } = useHaruNews()
+
+const rank = shallowRef<AramHeroRank | null>(null)
+const loading = ref(false)
+const keyword = ref('')
+
+const SORTS = [
+  { key: 'rank', label: '综合' },
+  { key: 'win', label: '胜率' },
+  { key: 'pick', label: '登场率' }
+] as const
+const sortKey = ref<(typeof SORTS)[number]['key']>('rank')
+
+const championName = (id: number) => lcs.gameData.champions[id]?.name ?? `#${id}`
+
+const rows = computed(() => {
+  const list = rank.value?.heroes ?? []
+  const kw = keyword.value.trim().toLowerCase()
+  const filtered = kw
+    ? list.filter((h) => {
+        const c = lcs.gameData.champions[h.championId]
+        return (
+          !!c &&
+          (c.name.toLowerCase().includes(kw) || (c.alias ?? '').toLowerCase().includes(kw))
+        )
+      })
+    : list
+  const sorted = [...filtered]
+  if (sortKey.value === 'win') sorted.sort((a, b) => b.winRate - a.winRate)
+  else if (sortKey.value === 'pick') sorted.sort((a, b) => b.pickRate - a.pickRate)
+  else sorted.sort((a, b) => a.rank - b.rank)
+  return sorted
+})
+
+const formatDate = (d: string) =>
+  /^\d{8}$/.test(d) ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : d
+
+const tagClass = (t: PatchTag | null) =>
+  t ? { 新增: 'tag--new', 增强: 'tag--up', 削弱: 'tag--down', 调整: 'tag--mid' }[t] : 'tag--mid'
+
+const load = async (force = false) => {
+  if (loading.value || (rank.value && !force)) return
+  loading.value = true
+  try {
+    rank.value =
+      (await ipc.call<AramHeroRank | null>(TENCENT_DATA_NAMESPACE, 'getAramHeroRank')) ??
+      rank.value
+  } catch {
+    // 保留旧数据
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  void load()
+  void loadPatchNotes()
+})
+</script>
+
+<style scoped>
+.rank {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 0 24px;
+}
+
+.rank__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.small {
+  font-size: 12px;
+}
+
+.dim {
+  color: var(--la-dim);
+}
+
+.link {
+  border: 0;
+  background: transparent;
+  color: var(--la-gold-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.link:disabled {
+  opacity: 0.5;
+}
+
+.sorts {
+  display: flex;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--la-line);
+}
+
+.sorts__item {
+  padding: 3px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--la-dim);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sorts__item.is-on {
+  background: rgba(214, 178, 94, 0.16);
+  color: var(--la-gold-2);
+}
+
+.empty {
+  padding: 24px;
+  text-align: center;
+  color: var(--la-dim);
+}
+
+.table {
+  padding: 6px 8px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 90px 90px 80px;
+  align-items: center;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.row:not(.row--head):hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.row--head {
+  cursor: default;
+  font-size: 12px;
+  color: var(--la-dim);
+  border-bottom: 1px solid var(--la-line);
+  border-radius: 0;
+}
+
+.rank__no {
+  font-weight: 800;
+  color: var(--la-dim);
+}
+
+.rank__no.top {
+  color: var(--la-gold-2);
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hero__icon {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.good {
+  color: var(--la-teal);
+}
+
+.bad {
+  color: var(--la-red);
+}
+
+.tag {
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.tag--new {
+  background: rgba(106, 140, 255, 0.18);
+  color: #9fb4ff;
+}
+
+.tag--up {
+  background: rgba(60, 200, 160, 0.16);
+  color: var(--la-teal);
+}
+
+.tag--down {
+  background: rgba(230, 90, 90, 0.16);
+  color: var(--la-red);
+}
+
+.tag--mid {
+  background: rgba(214, 178, 94, 0.16);
+  color: var(--la-gold-2);
+}
+</style>

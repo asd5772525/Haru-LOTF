@@ -81,14 +81,42 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
     this._window.setIgnoreMouseEvents(this.settings.clickThrough, { forward: true })
   }
 
-  /** 快捷键：没有窗口就创建并显示，有就切换显示/隐藏 */
-  toggle() {
+  /** 窗口还没准备好时，准备好后要显示 */
+  private _showWhenReady = false
+
+  /** 真正把小窗摆到最前（不抢焦点）；不依赖 state.show，直接看窗口本身是否可见 */
+  private _reveal() {
+    const w = this._window
+    if (!w || w.isDestroyed()) return
+    if (w.isMinimized()) w.restore()
+    if (!w.isVisible()) w.showInactive()
+    this._applyOverlayBehavior()
+    w.moveTop()
+    this.repositionWindowIfInvisible()
+  }
+
+  /** 打开小窗：没有窗口就创建，准备好后显示；已有就直接显示 */
+  open() {
     if (!this._window || this._window.isDestroyed()) {
+      this._showWhenReady = true
       this.createWindow()
       return
     }
-    if (this.state.show) this.hide()
-    else this.show(true)
+    if (!this.state.ready) {
+      this._showWhenReady = true
+      return
+    }
+    this._reveal()
+  }
+
+  /** 快捷键 / 按钮：没打开就打开，打开了就隐藏 */
+  toggle() {
+    const w = this._window
+    if (w && !w.isDestroyed() && this.state.ready && w.isVisible()) {
+      this.hide()
+      return
+    }
+    this.open()
   }
 
   private _unregisterShortcut() {
@@ -148,10 +176,12 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
       () => this.state.ready,
       (ready) => {
         if (!ready) return
-        // 第一次由快捷键创建时，准备好就显示（不抢焦点）
-        this.show(true)
-        this._applyOverlayBehavior()
         this._window?.on('show', () => this._applyOverlayBehavior())
+        // 由按钮 / 快捷键 / 对局开始触发创建时，准备好就显示（不抢焦点）
+        if (this._showWhenReady) {
+          this._showWhenReady = false
+          this._reveal()
+        }
         this._window?.on('system-context-menu', (e) => e.preventDefault())
       },
       { fireImmediately: true }
@@ -175,15 +205,17 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
     this._mobxUtils.reaction(
       () => {
         const lc = this._leagueClient.data.gameflow
-        const mode = lc.session?.gameData?.queue?.gameMode
-        return lc.phase === 'InProgress' && mode === 'TFT'
+        const queue = lc.session?.gameData?.queue
+        const isTft = queue?.gameMode === 'TFT' || /TFT/i.test(String(queue?.type ?? ''))
+        const inGame = lc.phase === 'InProgress' || lc.phase === 'GameStart' || lc.phase === 'Reconnect'
+        return inGame && isTft
       },
       (inTftGame) => {
         if (!this.settings.autoShowInTft) return
         if (inTftGame) {
-          if (!this._window || this._window.isDestroyed()) this.createWindow()
-          else this.show(true)
-        } else if (this.state.show) {
+          this._logger.info('TFT game detected, opening overlay')
+          this.open()
+        } else if (this._window && !this._window.isDestroyed() && this._window.isVisible()) {
           this.hide()
         }
       },
@@ -191,6 +223,7 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
     )
 
     this._ipc.onCall(this._namespace, 'toggle', () => this.toggle())
+    this._ipc.onCall(this._namespace, 'open', () => this.open())
   }
 
   override async onInit() {
@@ -204,17 +237,11 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
   }
 
   override showOrRestore(_inactive = false) {
-    if (!this._window || this._window.isDestroyed()) {
-      this.createWindow()
-      return
-    }
-    super.showOrRestore(true)
-    this._applyOverlayBehavior()
+    this.open()
   }
 
   override show(_inactive = false) {
-    super.show(true)
-    this._applyOverlayBehavior()
+    this.open()
   }
 
   protected override getStatePropKeys() {

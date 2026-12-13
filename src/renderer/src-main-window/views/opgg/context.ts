@@ -584,7 +584,7 @@ export function provideOpgg() {
     { immediate: true, debounce: 500 }
   )
 
-  provide(OpggContextKey, {
+  const context: OpggContext = {
     currentTab,
 
     setTab,
@@ -619,7 +619,11 @@ export function provideOpgg() {
     refresh,
 
     cancel
-  })
+  }
+
+  provide(OpggContextKey, context)
+
+  return context
 }
 
 export function useOpgg() {

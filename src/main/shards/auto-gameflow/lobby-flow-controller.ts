@@ -26,11 +26,17 @@ export class AutoGameflowLobbyFlowController {
   }
 
   /**
-   * 兜底轮询：客户端更新后偶尔不推送 ready-check / gameflow 事件，导致自动接受不触发。
-   * 开启自动接受且已连接、不在选人/对局中时，每秒主动查一次确认框状态并写回状态。
+   * 兜底轮询：客户端（尤其国服云顶）偶尔漏推 ready-check / gameflow 事件，导致自动接受不触发。
+   * 开启自动接受且已连接时，每秒直接查一次确认框：
+   * - 写回状态（让正常的 reaction 也能工作）
+   * - 若确认框正在进行且自己还没响应，直接安排接受（不依赖任何事件或 gameflow 阶段）
+   * 另外每 3 秒对一次 gameflow 阶段与会话，漏推时把状态拉回正确值（顶栏阶段轨、云顶小窗也靠它）。
    */
   private _watchReadyCheckPolling() {
-    const { leagueClient, mobxUtils, settings } = this._context
+    const { leagueClient, logger, mobxUtils, settings, state } = this._context
+
+    let ticks = 0
+    let busy = false
 
     const stop = () => {
       if (this._readyCheckPollTimer) {
@@ -39,29 +45,69 @@ export class AutoGameflowLobbyFlowController {
       }
     }
 
-    const poll = async () => {
+    const syncGameflow = async () => {
       try {
-        const { data } = await leagueClient.api.matchmaking.getReadyCheck()
-        const cur = leagueClient.data.matchmaking.readyCheck
-        if (!cur || cur.state !== data?.state || cur.playerResponse !== data?.playerResponse) {
-          leagueClient.data.matchmaking.setReadyCheck(data ?? null)
+        const { data: phase } = await leagueClient.api.gameflow.getPhase()
+        if (phase && phase !== leagueClient.data.gameflow.phase) {
+          logger.info(`Gameflow phase resynced by polling: ${leagueClient.data.gameflow.phase} -> ${phase}`)
+          leagueClient.data.gameflow.setPhase(phase)
+        }
+        if (phase && phase !== 'None' && !leagueClient.data.gameflow.session) {
+          const { data: session } = await leagueClient.api.gameflow.getSession()
+          if (session) leagueClient.data.gameflow.setSession(session)
         }
       } catch {
-        // 不在匹配中时接口返回 404：清掉残留的确认框状态
-        if (leagueClient.data.matchmaking.readyCheck) {
-          leagueClient.data.matchmaking.setReadyCheck(null)
+        // ignore
+      }
+    }
+
+    const poll = async () => {
+      if (busy) return
+      busy = true
+      try {
+        if (ticks++ % 3 === 0) {
+          await syncGameflow()
         }
+
+        let data: any = null
+        try {
+          data = (await leagueClient.api.matchmaking.getReadyCheck()).data ?? null
+        } catch {
+          data = null // 不在匹配中时接口返回 404
+        }
+
+        const cur = leagueClient.data.matchmaking.readyCheck
+        if (!data) {
+          if (cur) leagueClient.data.matchmaking.setReadyCheck(null)
+          return
+        }
+        if (!cur || cur.state !== data.state || cur.playerResponse !== data.playerResponse) {
+          leagueClient.data.matchmaking.setReadyCheck(data)
+        }
+
+        if (
+          settings.autoAcceptEnabled &&
+          data.state === 'InProgress' &&
+          data.playerResponse === 'None' &&
+          !this._actionController.isAutoAcceptStarted
+        ) {
+          const delay = settings.autoAcceptDelaySeconds * 1e3
+          state.setAcceptAt(Date.now() + delay)
+          this._actionController.startAutoAccept(delay)
+          logger.info(
+            `ReadyCheck found by polling! Will accept in ${settings.autoAcceptDelaySeconds} seconds`
+          )
+        }
+      } finally {
+        busy = false
       }
     }
 
     mobxUtils.reaction(
-      () =>
-        settings.autoAcceptEnabled &&
-        leagueClient.state.connectionState === 'connected' &&
-        leagueClient.data.gameflow.phase !== 'ChampSelect' &&
-        leagueClient.data.gameflow.phase !== 'InProgress',
+      () => settings.autoAcceptEnabled && leagueClient.state.connectionState === 'connected',
       (shouldPoll) => {
         stop()
+        ticks = 0
         if (shouldPoll) {
           this._readyCheckPollTimer = setInterval(poll, 1000)
         }
