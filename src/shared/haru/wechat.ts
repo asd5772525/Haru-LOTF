@@ -1,0 +1,138 @@
+/**
+ * 公众号阵容文章导入：从 mp.weixin.qq.com 文章里取标题、作者、阵容码和正文图片。
+ * 纯解析函数放这里（可单测）；下载在主进程 haru-news。
+ */
+
+import { decodeEntities, htmlToText } from './news'
+
+export interface WechatArticle {
+  url: string
+  title: string
+  author: string
+  /** 云顶阵容码（02…TFTSetXX），没找到为空 */
+  code: string
+  /** 金铲铲阵容码（文章里「铲」后面那串），没找到为空 */
+  mobileCode: string
+  /** 正文图片地址（已转为原图 /0 尺寸），按文章顺序 */
+  imageUrls: string[]
+  /** 正文纯文本（截断），用于展示说明 */
+  text: string
+  /** 正文里链接到的其它公众号文章（汇总文章：每个链接是一套阵容） */
+  links: string[]
+  /** 每个链接的文字（汇总文章里通常是阵容短名，如「爵士天使」），和 links 一一对应 */
+  linkLabels: string[]
+}
+
+export function isWechatArticleUrl(url: string) {
+  try {
+    const u = new URL(url.trim())
+    return u.protocol === 'https:' && u.hostname === 'mp.weixin.qq.com' && u.pathname.startsWith('/s')
+  } catch {
+    return false
+  }
+}
+
+/** 从粘贴的一段文字里找出第一条公众号文章链接 */
+export function findWechatUrl(text: string) {
+  const m = /https:\/\/mp\.weixin\.qq\.com\/s[^\s"'<>，。]*/.exec(text)
+  return m && isWechatArticleUrl(m[0]) ? m[0] : null
+}
+
+function jsString(html: string, name: string) {
+  const m =
+    new RegExp(`var ${name} = '([\\s\\S]*?)'(?:\\.html\\(\\w*\\))?;`).exec(html) ??
+    new RegExp(`var ${name} = htmlDecode\\("([\\s\\S]*?)"\\);`).exec(html) ??
+    new RegExp(`var ${name} = "([\\s\\S]*?)";`).exec(html)
+  return m ? decodeEntities(m[1].replace(/\\x([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))).trim() : ''
+}
+
+function contentSection(html: string) {
+  const i = html.indexOf('id="js_content"')
+  if (i === -1) return ''
+  const end = html.indexOf('var first_sceen__time', i)
+  return html.slice(i, end === -1 ? i + 200000 : end)
+}
+
+/** 图片地址换成原图尺寸（…/640?… → …/0?…），去掉 &amp; */
+export function originalImageUrl(src: string) {
+  const s = decodeEntities(src)
+  return s.replace(/\/(\d+)\?(.*)$/, (_, _size, q) => `/0?${q}`).replace(/\/(\d+)$/, '/0')
+}
+
+export function parseWechatArticle(html: string, url: string): WechatArticle {
+  const section = contentSection(html)
+  const title =
+    jsString(html, 'msg_title') ||
+    decodeEntities(/<meta property="og:title" content="([^"]*)"/.exec(html)?.[1] ?? '').trim()
+  const author = jsString(html, 'nickname')
+
+  const imageUrls: string[] = []
+  for (const m of section.matchAll(/<img\b[^>]*>/gi)) {
+    const tag = m[0]
+    const src = /data-src="([^"]+)"/.exec(tag)?.[1]
+    if (!src || !/^https:\/\/mmbiz\.qpic\.cn\//.test(src)) continue
+    const w = Number(/data-w="(\d+)"/.exec(tag)?.[1] ?? 0)
+    if (w && w < 300) continue // 小图标、分隔线
+    if (/data-type="gif"/.test(tag)) continue
+    const full = originalImageUrl(src)
+    if (!imageUrls.includes(full)) imageUrls.push(full)
+  }
+  if (!imageUrls.length) {
+    const cover = jsString(html, 'msg_cdn_url')
+    if (cover && /^https:\/\/mmbiz\.qpic\.cn\//.test(cover)) imageUrls.push(originalImageUrl(cover))
+  }
+
+  const text = htmlToText(section.replace(/^[^>]*>/, ''))
+  const code = /0[0-9a-f]{20,}TFTSet\d+/i.exec(text)?.[0] ?? ''
+
+  let mobileCode = ''
+  const shovel = text.search(/铲/)
+  const tail = shovel === -1 ? text : text.slice(shovel)
+  for (const m of tail.matchAll(/[A-Za-z0-9+/]{24,}={0,2}/g)) {
+    if (/TFTSet/i.test(m[0]) || code.includes(m[0])) continue
+    mobileCode = m[0]
+    break
+  }
+
+  const links: string[] = []
+  const linkLabels: string[] = []
+  const seenSn = new Set<string>()
+  for (const m of section.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)) {
+    const href = decodeEntities(m[1]).replace(/#.*$/, '').replace(/^http:/, 'https:')
+    if (!/^https:\/\/mp\.weixin\.qq\.com\/s[/?]/.test(href)) continue
+    const key = wechatArticleKey(href)
+    if (seenSn.has(key) || href === url) continue
+    seenSn.add(key)
+    links.push(href)
+    linkLabels.push(htmlToText(m[2]).replace(/\s+/g, ' ').trim().slice(0, 30))
+  }
+
+  return {
+    url,
+    links,
+    linkLabels,
+    title,
+    author,
+    code,
+    mobileCode,
+    imageUrls,
+    text: text.slice(0, 2000)
+  }
+}
+
+/** 微信拦截（访问频繁 / 环境异常验证）返回的页面 */
+export function isWechatBlockedPage(html: string) {
+  return (
+    !/id="js_content"/.test(html) &&
+    /环境异常|captcha|访问过于频繁|未知错误|失效的验证页面|暂无权限/.test(html)
+  )
+}
+
+/** 文章的唯一键：长链接用 sn，短链接用 /s/ 后面那段 */
+export function wechatArticleKey(url: string) {
+  return (
+    /[?&]sn=([0-9a-f]+)/.exec(url)?.[1] ??
+    /mp\.weixin\.qq\.com\/s\/([A-Za-z0-9_-]+)/.exec(url)?.[1] ??
+    url
+  )
+}
