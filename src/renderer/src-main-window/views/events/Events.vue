@@ -1,6 +1,22 @@
 <template>
   <!-- 活动：聚合国服官网公告里的热点活动，按截止时间从近到远排 -->
-  <NScrollbar class="h-full">
+  <div class="ev-page">
+  <nav class="ev-tabs">
+    <button class="ev-tab" :class="{ 'is-on': tab === 'events' }" title="官网 / 掌盟里的限时活动，按截止时间排" @click="tab = 'events'">
+      热点活动<span v-if="freeCount" class="ev-tab__n" title="未领取的白嫖活动">{{ freeCount }}</span>
+    </button>
+    <button class="ev-tab" :class="{ 'is-on': tab === 'claim' }" title="客户端里的任务、事件中心、奖励：一键领取或自动领取" @click="tab = 'claim'">
+      客户端领取
+    </button>
+    <button class="ev-tab" :class="{ 'is-on': tab === 'news' }" title="官网版本公告里的海克斯大乱斗改动" @click="tab = 'news'">
+      大乱斗版本资讯
+    </button>
+  </nav>
+  <ClaimTools v-if="tab === 'claim'" class="ev-body" />
+  <NScrollbar v-else-if="tab === 'news'" class="ev-body">
+    <AramNewsPanel class="mx-auto max-w-[1100px] px-4 pt-3" />
+  </NScrollbar>
+  <NScrollbar v-else class="ev-body">
     <div class="events mx-auto max-w-[1100px] px-4">
       <div class="events__head">
         <h2>热点活动</h2>
@@ -31,9 +47,6 @@
         </template>
       </div>
 
-      <HaruTip id="events" guide-section="events">
-        标「白嫖」的是免费可领奖励的活动（按公告文字识别，以活动页为准）。领完点「标记已领取」，会收进最下面的「已领取」里。
-      </HaruTip>
 
       <template v-for="sec in sections" :key="sec.key">
         <div
@@ -62,12 +75,19 @@
               <span v-if="a.endAt" class="deadline" :class="{ urgent: isUrgent(a) }">
                 {{ remainText(a.endAt) }}
               </span>
-              <span v-if="a.freebie" class="free" :title="`免费可领：${a.freebie.rewards.join('、')}`">
-                白嫖 · {{ a.freebie.rewards.join(' / ') }}
-              </span>
-              <span v-if="claimed.has(a.docId)" class="claimed-badge">已领取</span>
             </div>
             <div class="card__body">
+              <div v-if="a.freebie || claimed.has(a.docId)" class="card__tags">
+                <span
+                  v-if="a.freebie"
+                  class="free"
+                  :title="`免费可领：${a.freebie.rewards.join('、')}（按公告文字识别，以活动页为准）`"
+                >
+                  白嫖
+                </span>
+                <span v-for="r in a.freebie?.rewards ?? []" :key="r" class="reward">{{ r }}</span>
+                <span v-if="claimed.has(a.docId)" class="claimed-badge">已领取</span>
+              </div>
               <b class="card__title">{{ a.title }}</b>
               <p v-if="a.summary && a.summary !== a.title" class="card__summary">{{ a.summary }}</p>
               <div class="card__meta">
@@ -79,17 +99,23 @@
                 </template>
                 <template v-else>公告发布于 {{ a.publishedAt.slice(0, 10) }}，未注明截止时间</template>
               </div>
-              <div class="card__source">
-                <span>来源：{{ activitySource(a) }}</span>
-                <button class="link" @click.stop="toggleClaimed(a.docId)">
-                  {{ claimed.has(a.docId) ? '取消已领取' : '标记已领取' }}
-                </button>
+              <div class="card__foot">
+                <span class="card__src" :title="activitySource(a)">{{ activitySource(a) }}</span>
                 <button
                   v-if="a.newsUrl && a.newsUrl !== a.url"
-                  class="link"
+                  class="act"
+                  title="打开官网公告原文"
                   @click.stop="open(a.newsUrl)"
                 >
-                  看原公告
+                  原公告
+                </button>
+                <button
+                  class="act act--claim"
+                  :class="{ 'is-on': claimed.has(a.docId) }"
+                  :title="claimed.has(a.docId) ? '取消标记，放回进行中' : '领完点这里，收进最下面的「已领取」'"
+                  @click.stop="toggleClaimed(a.docId)"
+                >
+                  {{ claimed.has(a.docId) ? '✓ 已领' : '已领取' }}
                 </button>
               </div>
             </div>
@@ -98,10 +124,10 @@
       </template>
     </div>
   </NScrollbar>
+  </div>
 </template>
 
 <script setup lang="ts">
-import HaruTip from '@main-window/components/help/HaruTip.vue'
 import { useInstance } from '@renderer-shared/shards'
 import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
 import { type ActivityItem, HARU_NEWS_NAMESPACE, activitySource } from '@shared/haru/news'
@@ -112,7 +138,12 @@ import { computed, onMounted, ref, watch } from 'vue'
 
 import { useHaruNews } from '@main-window/composables/useHaruNews'
 
+import AramNewsPanel from '../aram/AramNewsPanel.vue'
+import ClaimTools from './claim/ClaimTools.vue'
+
 defineOptions({ name: 'EventsPage' })
+
+const tab = ref<'events' | 'claim' | 'news'>('events')
 
 const { activities, activitiesLoading, loadActivities } = useHaruNews()
 
@@ -181,6 +212,45 @@ onMounted(() => loadActivities())
 </script>
 
 <style scoped>
+.ev-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.ev-tabs {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+  padding: 8px 12px 0;
+  border-bottom: 1px solid var(--la-line);
+}
+.ev-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--la-dim);
+  font-size: 13px;
+  cursor: pointer;
+}
+.ev-tab.is-on {
+  color: var(--la-gold-1, #e9cf7f);
+  border-bottom-color: var(--la-gold-2, #c8aa6e);
+}
+.ev-tab__n {
+  padding: 0 5px;
+  border-radius: 8px;
+  font-size: 11px;
+  color: #1a1408;
+  background: #7fe0b8;
+}
+.ev-body {
+  flex: 1;
+  min-height: 0;
+}
 .filter {
   display: inline-flex;
   align-items: center;
@@ -198,29 +268,6 @@ onMounted(() => loadActivities())
 }
 .tip-line {
   margin: -4px 0 6px;
-}
-.free {
-  position: absolute;
-  left: 8px;
-  top: 8px;
-  padding: 2px 7px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.4;
-  max-width: calc(100% - 16px);
-  color: #0f2a1f;
-  background: #7fe0b8;
-}
-.claimed-badge {
-  position: absolute;
-  right: 8px;
-  bottom: 30px;
-  padding: 2px 7px;
-  border-radius: 6px;
-  font-size: 11px;
-  color: #ddd;
-  background: rgba(0, 0, 0, 0.6);
 }
 .card.claimed {
   opacity: 0.6;
@@ -378,21 +425,64 @@ onMounted(() => loadActivities())
   cursor: pointer;
 }
 
-.card__source {
+.card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.free,
+.reward,
+.claimed-badge {
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.free {
+  font-weight: 700;
+  color: #0f2a1f;
+  background: #7fe0b8;
+}
+.reward {
+  color: #7fe0b8;
+  background: rgba(127, 224, 184, 0.12);
+}
+.claimed-badge {
+  color: #ddd;
+  background: rgba(255, 255, 255, 0.12);
+}
+.card__foot {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   margin-top: 6px;
   font-size: 11px;
   color: var(--la-dim);
 }
-
-.card__source .link {
-  border: 0;
+.card__src {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.act {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border: 1px solid rgba(214, 178, 94, 0.4);
+  border-radius: 10px;
   background: transparent;
-  padding: 0;
   color: var(--la-gold-2);
   font-size: 11px;
+  white-space: nowrap;
   cursor: pointer;
+}
+.act:hover {
+  background: rgba(214, 178, 94, 0.14);
+}
+.act--claim.is-on {
+  border-color: rgba(127, 224, 184, 0.5);
+  color: #7fe0b8;
 }
 </style>

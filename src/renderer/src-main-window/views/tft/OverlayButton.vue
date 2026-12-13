@@ -2,6 +2,7 @@
   <CopyButton
     :label="isOverlay(name) ? '小窗阵容 ✓' : '设为小窗阵容'"
     done-label="已设为小窗 ✓"
+    hint="在置顶小窗里显示这个阵容（Alt+Shift+T 开关），同时复制阵容码，可到「阵容规划器」粘贴"
     :action="run"
   />
 </template>

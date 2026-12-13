@@ -2,9 +2,6 @@
   <div class="h-full w-full" @paste="onPaste">
     <NScrollbar class="relative h-full max-w-full">
       <div class="mx-auto max-w-[980px] p-6">
-        <HaruTip id="tft-mine" guide-section="tft">
-          粘贴公众号文章或合集地址（也可以直接 Ctrl+V），会自动识别阵容码和阵容图。点「使用」复制阵容码，「设为小窗阵容」在小窗里看图。
-        </HaruTip>
         <div class="la-card mb-4 p-4">
           <div class="mb-2 text-sm font-bold text-[var(--la-gold-1)]">
             {{ editingId ? '编辑阵容' : '添加阵容' }}
@@ -307,7 +304,6 @@
 </template>
 
 <script setup lang="ts">
-import HaruTip from '@main-window/components/help/HaruTip.vue'
 import { decodeTeamCode, normalizeCharacterId } from '@shared/tft/team-code'
 import {
   NButton,

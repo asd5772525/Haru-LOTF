@@ -1,39 +1,5 @@
-import { ModeType } from '@shared/types/opgg'
 import { useTranslation } from 'i18next-vue'
-import { MaybeRefOrGetter, computed, toValue } from 'vue'
-
-export function useModeOptions() {
-  const { t } = useTranslation()
-
-  const modeOptions = computed(() => [
-    { label: t('opgg.filters.modes.ranked'), value: 'ranked' },
-    { label: t('opgg.filters.modes.aram'), value: 'aram' },
-    { label: t('opgg.filters.modes.arena'), value: 'arena' },
-    { label: t('opgg.filters.modes.nexus_blitz'), value: 'nexus_blitz' },
-    { label: t('opgg.filters.modes.urf'), value: 'urf' }
-  ])
-
-  return { modeOptions }
-}
-
-export function usePositionOptions(mode: MaybeRefOrGetter<ModeType>) {
-  const { t } = useTranslation()
-
-  const positionOptions = computed(() => [
-    { label: t('opgg.filters.positions.top'), value: 'top' },
-    { label: t('opgg.filters.positions.jungle'), value: 'jungle' },
-    { label: t('opgg.filters.positions.mid'), value: 'mid' },
-    { label: t('opgg.filters.positions.adc'), value: 'adc' },
-    { label: t('opgg.filters.positions.support'), value: 'support' },
-    {
-      label: t('opgg.filters.positions.none'),
-      value: 'none',
-      disabled: toValue(mode) === 'ranked'
-    }
-  ])
-
-  return { positionOptions }
-}
+import { computed } from 'vue'
 
 export function useTierOptions() {
   const { t } = useTranslation()

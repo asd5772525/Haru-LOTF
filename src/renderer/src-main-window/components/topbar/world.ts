@@ -22,7 +22,12 @@ export function rememberWorld(w: World) {
 }
 
 /** 「我的」下的页面 */
-export const ME_ROUTE_NAMES = new Set(['player-tabs', 'ongoing-game', 'automation', 'toolkit'])
+export const ME_ROUTE_NAMES = new Set([
+  'player-tabs',
+  'tft-history',
+  'ongoing-game',
+  'toolkit'
+])
 
 const ARAM_STEPS = ['大厅', '匹配', '选人', '对局中', '结算']
 const TFT_STEPS = ['大厅 · 选阵容', '匹配', '对局中', '结算']

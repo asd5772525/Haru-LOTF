@@ -94,20 +94,19 @@
 
         <!-- 堆叠的艺术 -->
         <OpggChampionBalance />
-        <OpggChampionCounters />
-        <AramBuildSynergy v-if="mode === 'aram'" />
+        <AramBuildSynergy />
         <OpggChampionKiwiAugments />
         <OpggChampionSpells />
         <OpggChampionRunes />
-        <OpggChampionSynergies />
-        <OpggChampionAugments />
         <OpggChampionSkills />
         <OpggChampionImportItemSet />
-        <OpggChampionStarterItems />
-        <OpggChampionBoots />
-        <OpggChampionPrismItems />
-        <OpggChampionCoreItems />
-        <OpggChampionLastItems />
+        <!-- 掌盟有国服出装时只看国服，没有才用 OP.GG 补上 -->
+        <template v-if="!hasTencentBuild">
+          <OpggChampionStarterItems />
+          <OpggChampionBoots />
+          <OpggChampionCoreItems />
+          <OpggChampionLastItems />
+        </template>
 
         <div v-if="isEmpty">
           <div
@@ -131,22 +130,18 @@ import { computed } from 'vue'
 import { useOpgg } from './context'
 import AramBuildSynergy from './widgets/AramBuildSynergy.vue'
 import { getTierRingColorClass, getTierTextColorClass } from './utils/theme'
-import OpggChampionAugments from './widgets/OpggChampionAugments.vue'
 import OpggChampionBalance from './widgets/OpggChampionBalance.vue'
 import OpggChampionBoots from './widgets/OpggChampionBoots.vue'
 import OpggChampionCoreItems from './widgets/OpggChampionCoreItems.vue'
-import OpggChampionCounters from './widgets/OpggChampionCounters.vue'
 import OpggChampionImportItemSet from './widgets/OpggChampionImportItemSet.vue'
 import OpggChampionKiwiAugments from './widgets/OpggChampionKiwiAugments.vue'
 import OpggChampionLastItems from './widgets/OpggChampionLastItems.vue'
-import OpggChampionPrismItems from './widgets/OpggChampionPrismItems.vue'
 import OpggChampionRunes from './widgets/OpggChampionRunes.vue'
 import OpggChampionSkills from './widgets/OpggChampionSkills.vue'
 import OpggChampionSpells from './widgets/OpggChampionSpells.vue'
 import OpggChampionStarterItems from './widgets/OpggChampionStarterItems.vue'
-import OpggChampionSynergies from './widgets/OpggChampionSynergies.vue'
 
-const { champion, position, kiwiAugments, cancel, isLoading, mode } = useOpgg()
+const { champion, position, kiwiAugments, cancel, isLoading, hasTencentBuild } = useOpgg()
 
 const { t } = useTranslation()
 

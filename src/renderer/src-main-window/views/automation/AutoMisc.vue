@@ -2,7 +2,6 @@
   <div class="h-full w-full">
     <NScrollbar class="relative h-full max-w-full">
       <div class="mx-auto flex max-w-200 flex-col gap-6 p-6">
-        <AutoClaimPanel />
         <SettingsSection :title="t('automation.misc.autoReply.title')">
           <SettingsRow :label="t('automation.misc.autoReply.enabled.label')" :label-width="260">
             <div class="flex flex-col items-end gap-1">
@@ -154,7 +153,6 @@
 </template>
 
 <script setup lang="ts">
-import AutoClaimPanel from '@main-window/views/toolkit/claim-tools/AutoClaimPanel.vue'
 import LcuImage from '@renderer-shared/components/LcuImage.vue'
 import SettingsRow from '@renderer-shared/components/SettingsRow.vue'
 import SettingsSection from '@renderer-shared/components/SettingsSection.vue'

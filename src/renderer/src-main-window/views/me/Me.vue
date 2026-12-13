@@ -84,9 +84,10 @@ import PlayerTabsTitle from '@main-window/components/titlebar/PlayerTabsTitle.vu
 defineOptions({ name: 'MePage' })
 
 const NAV = [
-  { name: 'player-tabs', label: '战绩', hint: '查自己 · 查别人', needClient: false },
+  { name: 'player-tabs', label: '战绩', hint: '大乱斗等 · 查别人', needClient: false },
+  { name: 'tft-history', label: '云顶战绩', hint: '最近对局 · 阵容码', needClient: false },
   { name: 'ongoing-game', label: '当前对局', hint: '双方战绩', needClient: true },
-  { name: 'toolkit', label: '工具', hint: '大厅 · 领取 · 战利品', needClient: false }
+  { name: 'toolkit', label: '工具', hint: '大厅 · 好友 · 客户端', needClient: false }
 ]
 
 const lcs = useLeagueClientStore()

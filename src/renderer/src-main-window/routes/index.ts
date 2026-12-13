@@ -1,12 +1,12 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 
 import Aram from '@main-window/views/aram/Aram.vue'
-import Automation from '@main-window/views/automation/Automation.vue'
 import Events from '@main-window/views/events/Events.vue'
 import Me from '@main-window/views/me/Me.vue'
 import OngoingGame from '@main-window/views/ongoing-game/OngoingGame.vue'
 import PlayerTabs from '@main-window/views/player-tabs/PlayerTabs.vue'
 import Tft from '@main-window/views/tft/Tft.vue'
+import TftMatchHistory from '@main-window/views/tft/MatchHistory.vue'
 import Toolkit from '@main-window/views/toolkit/Toolkit.vue'
 
 // console.log(import.meta.env.BASE_URL)
@@ -53,14 +53,14 @@ const router = createRouter({
           component: PlayerTabs
         },
         {
+          name: 'tft-history',
+          path: 'tft-history',
+          component: TftMatchHistory
+        },
+        {
           name: 'ongoing-game',
           path: 'ongoing',
           component: OngoingGame
-        },
-        {
-          name: 'automation',
-          path: 'automation/:section?',
-          component: Automation
         },
         {
           name: 'toolkit',
@@ -72,19 +72,23 @@ const router = createRouter({
   ]
 })
 
-// 云顶「按棋子选 / 按装备选」已并入「综合推荐」的模式，旧地址自动跳转
-export const TFT_LEGACY_SECTIONS: Record<string, string> = { owned: 'owned', items: 'items' }
+// 云顶旧页面地址（1.6.25 合并前）自动跳转到新位置
+const TFT_LEGACY: Record<string, { section: string; query?: Record<string, string> } | 'me-history'> = {
+  home: { section: 'lineups' },
+  combined: { section: 'lineups', query: { view: 'hand' } },
+  owned: { section: 'lineups', query: { view: 'hand', mode: 'owned' } },
+  items: { section: 'lineups', query: { view: 'hand', mode: 'items' } },
+  reference: { section: 'tools', query: { tool: 'reference' } },
+  history: 'me-history'
+}
 
 router.beforeEach((to) => {
   const section = to.params.section
-  if (to.name === 'tft' && typeof section === 'string' && TFT_LEGACY_SECTIONS[section]) {
-    return {
-      name: 'tft',
-      params: { section: 'combined' },
-      query: { ...to.query, mode: TFT_LEGACY_SECTIONS[section] }
-    }
-  }
-  return true
+  if (to.name !== 'tft' || typeof section !== 'string') return true
+  const target = TFT_LEGACY[section]
+  if (!target) return true
+  if (target === 'me-history') return { name: 'tft-history' }
+  return { name: 'tft', params: { section: target.section }, query: { ...to.query, ...target.query } }
 })
 
 export { router }

@@ -21,7 +21,18 @@ import { QueueKeeper, isAbortError } from '@shared/utils/queue-keeper'
 import { watchDebounced } from '@vueuse/core'
 import { useTranslation } from 'i18next-vue'
 import { useMessage } from 'naive-ui'
-import { InjectionKey, Ref, inject, onMounted, provide, ref, shallowRef, watch } from 'vue'
+import {
+  ComputedRef,
+  InjectionKey,
+  Ref,
+  computed,
+  inject,
+  onMounted,
+  provide,
+  ref,
+  shallowRef,
+  watch
+} from 'vue'
 
 import { OpggRenderer } from '@main-window/shards/opgg'
 import { useOpggStore } from '@main-window/shards/opgg/store'
@@ -48,6 +59,8 @@ export type OpggContext = {
 
   championId: Ref<number | null>
   mode: Ref<ModeType>
+  /** 掌盟（国服）有这个英雄的海克斯大乱斗出装：有就不再显示 OP.GG 的装备 */
+  hasTencentBuild: ComputedRef<boolean>
   position: Ref<PositionType>
   region: Ref<RegionType>
   tier: Ref<TierType>
@@ -160,8 +173,9 @@ export function provideOpgg() {
     flashPosition.value = flashPosition0
   }
 
-  const mode = ref<ModeType>(ogs.savedPreferences.mode)
-  const position = ref<PositionType>(ogs.savedPreferences.position)
+  // 只做海克斯大乱斗 / 极地大乱斗：OP.GG 固定 aram 模式
+  const mode = ref<ModeType>('aram')
+  const position = ref<PositionType>('none')
   const region = ref<RegionType>(ogs.savedPreferences.region)
   const tier = ref<TierType>(ogs.savedPreferences.tier)
   const version = ref<string | null>(null)
@@ -486,9 +500,6 @@ export function provideOpgg() {
       let isFakeKiwi = false
 
       switch (active.gameMode) {
-        case 'CLASSIC':
-          mode0 = 'ranked'
-          break
         case 'ARAM':
           mode0 = 'aram'
           position.value = 'none'
@@ -497,16 +508,6 @@ export function provideOpgg() {
           isFakeKiwi = true
           mode0 = 'aram'
           position.value = 'none'
-          break
-        case 'CHERRY':
-          mode0 = 'arena'
-          break
-        case 'NEXUSBLITZ':
-          mode0 = 'nexus_blitz'
-          break
-        case 'URF':
-        case 'ARURF':
-          mode0 = 'urf'
           break
         default:
           isUnsupportedMode = true
@@ -590,6 +591,11 @@ export function provideOpgg() {
     { immediate: true, debounce: 500 }
   )
 
+  const hasTencentBuild = computed(() => {
+    const b = tencentAram.value?.build
+    return !!b && (b.cores.length > 0 || b.items.length > 0 || b.shoes.length > 0)
+  })
+
   const context: OpggContext = {
     currentTab,
 
@@ -614,6 +620,7 @@ export function provideOpgg() {
     kiwiAugmentsSource,
     kiwiAugmentsStatDate,
     tencentAram,
+    hasTencentBuild,
 
     isLoading,
 

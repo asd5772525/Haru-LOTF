@@ -143,6 +143,7 @@
             </div>
           </SettingsRow>
         </SettingsSection>
+        <GameView />
       </div>
     </NScrollbar>
   </div>
@@ -164,6 +165,8 @@ import { NButton, NInputNumber, NScrollbar, NSwitch, useDialog, useMessage } fro
 import { computed, reactive, ref, toRaw, useTemplateRef, watch } from 'vue'
 
 import ShortcutSelector from '@main-window/components/ShortcutSelector.vue'
+
+import GameView from './GameView.vue'
 
 const { t } = useTranslation()
 

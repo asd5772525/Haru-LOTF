@@ -5,7 +5,7 @@
     secondary
     :disabled="disabled"
     :loading="busy"
-    :title="tip"
+    :title="tip || hint"
     @click.stop="run"
   >
     <Transition name="la-fade" mode="out-in">
@@ -28,8 +28,14 @@ const props = withDefaults(
     label?: string
     doneLabel?: string
     disabled?: boolean
+    /** 悬浮说明：这个按钮做什么 */
+    hint?: string
   }>(),
-  { label: '复制阵容码', doneLabel: '已复制 ✓' }
+  {
+    label: '复制阵容码',
+    doneLabel: '已复制 ✓',
+    hint: '复制后到云顶客户端「阵容规划器」→ 导入（Ctrl+V），商店会高亮该拿的牌'
+  }
 )
 
 const done = ref(false)

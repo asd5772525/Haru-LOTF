@@ -141,129 +141,12 @@ toolkit:
     queueOptions:
       available: Available Queues
       unavailable: Currently Disabled Queues
-  strawberry:
-    title: Swarm
-    unavailable: Currently not in Swarm mode
-    champion:
-      label: Set as Current Champion
-      description: You can try selecting other champions.
-      button: Set
-      failedMessage: 'Failed to set the current champion: {{reason}}'
-    championOptions:
-      modeSpecific: Mode-Specific Champions
-      other: Other Champions
-    map:
-      label: Select Map
-      description: Maps currently available.
-      button: Set
-      failedMessage: 'Failed to set map: {{reason}}'
-    difficulty:
-      label: Set Difficulty
-      description: The preset difficulty levels include [Story], [Hard], and [Extreme]. Currently, you cannot set an unlocked difficulty level.
-      button: Set
-      failedMessage: 'Failed to set difficulty: {{reason}}'
-    requestSent: Request sent
-  chatAvailability:
-    title: Chat Status
-    availability:
-      label: Chat Status
-      description: Display or set the current chat status. Some statuses are only available under specific conditions.
-      radio:
-        chat: Chat
-        mobile: Online (Mobile)
-        away: Away
-        dnd: DND
-        offline: Offline
-        spectating: Spectating
-        online: Online
-      failedNotification:
-        title: Set Chat Status
-        description: 'Failed to set chat status: {{reason}}'
-    lockOfflineStatus:
-      label: Try Locking Offline Status
-      description: Set the offline status and try to correct the client's automatic away status.
-      button: Set
-  chatStatusMessage:
-    title: Chat Signature
-    message:
-      saved: Saved
-      success: Saved and applied
-      failedNotification:
-        title: Set Chat Signature
-        description: 'Failed to set chat signature: {{reason}}'
-    resetOnLogin:
-      label: Reset On Login
-      description: Reapply the last saved signature every time the client signs in.
-    text:
-      label: Signature
-      description: Save and apply the chat signature. Set an empty value to delete it.
-      placeholder: Enter signature
-      save: Save
-  summonerProfile:
-    title: Summoner
-    commonSuccess: Action Successful
-    commonFailed: Unable to Apply
-    skinSelectModal:
-      title: Skin Selection
-      button: Set as Current Skin
-      augment: Augment
-      unset: Unset
-      failedNotification:
-        title: Profile Background
-        description: 'Failed to apply the current skin: {{reason}}'
-    profileBackground:
-      label: Select Summoner Background
-      description: Search for the target champion or skin.
-      button: Select
-    bannerAccent:
-      label: Switch to Last Season's Banner
-      description: Switch to last season's banner; this may cause the banner to disappear.
-      button: Execute
-      failedNotification:
-        title: Switch to Last Season's Banner
-        description: 'Failed to switch banner: {{reason}}'
-    prestigeCrest:
-      label: Remove Prestige Frame
-      description: Remove the prestige frame.
-      descriptionInsufficientLevel: 'Remove the prestige frame (Summoner level must be 525 or higher; current level: {{level}})'
-      button: Execute
-      failedNotification:
-        title: Remove Prestige Frame
-        description: 'Failed to remove prestige frame: {{reason}}'
-    token:
-      label: Remove All Tokens
-      description: Remove all tokens.
-      button: Execute
-      failedNotification:
-        title: Remove All Tokens
-        description: 'Failed to remove all tokens: {{reason}}'
-    emotes:
-      label: Remove All Emotes
-      description: Remove all emotes, including emote wheel and event responses.
-      button: Execute
   gameView:
     title: View Game
     game:
       label: Game ID
       description: Fetch and view the game using its ID.
       button: View
-  fakeRanked:
-    title: Fake Ranked Status
-    commonSuccess: Saved and applied
-    saved: Saved
-    resetOnLogin:
-      label: Reset On Login
-      description: Reapply the last saved ranked status every time the client signs in.
-    set:
-      label: Save Ranked Status
-      description: Save the chat card ranked status
-      button: Save
-      failedNotification:
-        title: Fake Ranked
-        description: 'Failed to fake ranked status: {{reason}}'
-    queue: Queue
-    tier: Tier
-    division: Division
   spectate:
     title: Spectate
     leaveButton: Leave Lobby

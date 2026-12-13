@@ -1,5 +1,5 @@
 <template>
-  <!-- 大乱斗：选人时是一屏决策面板；其余时候是 胜率榜（默认）/ 版本资讯 / 英雄数据 -->
+  <!-- 大乱斗：选人时是一屏决策面板；其余时候是 胜率榜（默认）/ 英雄出装；版本资讯在「资讯活动」 -->
   <div class="h-full w-full">
     <Transition name="tab-fade" mode="out-in">
       <div v-if="inAramChampSelect" key="cs" class="aram">
@@ -35,9 +35,6 @@
           <NScrollbar v-if="tab === 'rank'" class="h-full">
             <AramMayhemRanking class="mx-auto max-w-[1100px] px-4" @pick="openChampion" />
           </NScrollbar>
-          <NScrollbar v-else-if="tab === 'news'" class="h-full">
-            <AramNewsPanel class="mx-auto max-w-[1100px] px-4" />
-          </NScrollbar>
           <OpggView v-else class="mx-auto h-full max-w-[1100px]" />
         </div>
       </div>
@@ -54,14 +51,12 @@ import OpggView from '../opgg/OpggView.vue'
 import { provideOpgg } from '../opgg/context'
 import AramChampSelect from './AramChampSelect.vue'
 import AramMayhemRanking from './AramMayhemRanking.vue'
-import AramNewsPanel from './AramNewsPanel.vue'
 import { ARAM_MODES } from './modes'
 
 defineOptions({ name: 'AramPage' })
 
 const TABS = [
   { key: 'rank', label: '海克斯大乱斗胜率榜' },
-  { key: 'news', label: '版本资讯' },
   { key: 'opgg', label: '英雄出装' }
 ] as const
 

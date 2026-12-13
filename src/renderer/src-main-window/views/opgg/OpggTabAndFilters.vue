@@ -45,17 +45,7 @@
 
     <!-- filters -->
     <div class="flex gap-1">
-      <NSelect
-        size="small"
-        :placeholder="t('opgg.filters.mode')"
-        :options="modeOptions"
-        :value="mode"
-        @update:value="changeMode"
-        :render-label="renderLabel"
-        class="w-0! flex-1"
-        :consistent-menu-width="false"
-        :disabled="isLoading"
-      />
+      <span class="self-center px-1 text-xs opacity-70" title="只看海克斯大乱斗 / 极地大乱斗">大乱斗</span>
       <NSelect
         size="small"
         :placeholder="t('opgg.filters.region')"
@@ -76,18 +66,7 @@
         :render-label="renderLabel"
         class="w-0! flex-1"
         :consistent-menu-width="false"
-        :disabled="isLoading || mode === 'arena'"
-      />
-      <NSelect
-        size="small"
-        :placeholder="t('opgg.filters.position')"
-        :options="positionOptions"
-        :value="position"
-        @update:value="changePosition"
-        class="w-18!"
-        :render-label="renderLabel"
-        :consistent-menu-width="false"
-        :disabled="isLoading || mode !== 'ranked'"
+        :disabled="isLoading"
       />
       <NSelect
         size="small"
@@ -113,8 +92,6 @@
 
 <script setup lang="tsx">
 import {
-  useModeOptions,
-  usePositionOptions,
   useRegionOptions,
   useTierOptions
 } from '@main-window/views/opgg/utils/options'
@@ -134,16 +111,12 @@ const lcs = useLeagueClientStore()
 
 const {
   currentTab,
-  mode,
   versions,
   version,
   tier,
-  position,
   region,
   isLoading,
   championId,
-  changeMode,
-  changePosition,
   changeRegion,
   changeTier,
   changeVersion,
@@ -153,10 +126,8 @@ const {
 
 const isSettingsShow = ref(false)
 
-const { modeOptions } = useModeOptions()
 const { regionOptions } = useRegionOptions()
 const { tierOptions } = useTierOptions()
-const { positionOptions } = usePositionOptions(mode)
 
 const versionOptions = computed(() =>
   versions.value.map((version) => ({ label: version, value: version }))

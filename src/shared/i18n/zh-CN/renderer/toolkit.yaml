@@ -141,129 +141,12 @@ toolkit:
     queueOptions:
       available: 可用队列
       unavailable: 当前已禁用队列
-  strawberry:
-    title: 无尽狂潮
-    unavailable: 当前不在无尽狂潮模式中
-    champion:
-      label: 设置为当前英雄
-      description: 你可以尝试尝试其他英雄
-      button: 设置
-      failedMessage: 设置当前英雄失败 {{reason}}
-    championOptions:
-      modeSpecific: 模式英雄
-      other: 其他英雄
-    map:
-      label: 选择地图"
-      description: 目前可用的地图
-      button: 设置
-      failedMessage: 设置地图失败 {{reason}}
-    difficulty:
-      label: 设置难度
-      description: 目前预设的难度包括 [故事]、[困难] 和 [极难], 目前无法设置未解锁的难度等级"
-      button: 设置
-      failedMessage: 设置难度失败 {{reason}}
-    requestSent: 请求已发送
-  chatAvailability:
-    title: 聊天状态
-    availability:
-      label: 聊天状态
-      description: 展示或设置当前聊天状态。部分状态仅在特定情况下可用
-      radio:
-        chat: 聊天
-        mobile: 在线分组
-        away: 离开
-        dnd: 游戏中
-        offline: 离线
-        spectating: 观战中
-        online: 在线
-      failedNotification:
-        title: 设置聊天状态
-        description: 设置聊天状态失败 {{reason}}
-    lockOfflineStatus:
-      label: 尝试锁定离线状态
-      description: 设置离线状态后，尝试纠正客户端自动设置的离开状态
-      button: 设置
-  chatStatusMessage:
-    title: 聊天签名
-    message:
-      saved: 已保存
-      success: 已保存并应用
-      failedNotification:
-        title: 设置聊天签名
-        description: 设置聊天签名失败 {{reason}}
-    resetOnLogin:
-      label: 登录时重设
-      description: 开启后，每次客户端登录时重新应用上一次保存的签名
-    text:
-      label: 个性签名
-      description: 保存时会立即设置聊天签名；设置空值则为删除
-      placeholder: 输入签名
-      save: 保存
-  summonerProfile:
-    title: 召唤师
-    commonSuccess: 操作成功
-    commonFailed: 无法设置
-    skinSelectModal:
-      title: 皮肤选择
-      button: 设置为当前皮肤
-      augment: 装饰
-      unset: 不设置
-      failedNotification:
-        title: 生涯背景
-        description: 无法应用当前皮肤 {{reason}}
-    profileBackground:
-      label: 选择召唤师背景
-      description: 查找目标英雄或皮肤
-      button: 选择
-    bannerAccent:
-      label: 切换为上赛季旗帜
-      description: 切换为上赛季旗帜，可能会导致旗帜消失
-      button: 执行
-      failedNotification:
-        title: 切换为上赛季旗帜
-        description: 切换旗帜失败 {{reason}}
-    prestigeCrest:
-      label: 卸下头像框
-      description: 卸下头像框
-      descriptionInsufficientLevel: 卸下头像框 (召唤师等级需大于等于 525, 当前等级为 {{level}})
-      button: 执行
-      failedNotification:
-        title: 卸下头像框
-        description: 卸下头像框失败 {{reason}}
-    token:
-      label: 卸下所有勋章
-      description: 卸下所有勋章
-      button: 执行
-      failedNotification:
-        title: 卸下所有勋章
-        description: 卸下所有勋章失败 {{reason}}
-    emotes:
-      label: 卸下所有表情
-      description: 卸下所有表情，包括表情轮盘以及事件回应
-      button: 执行
   gameView:
     title: 查看游戏
     game:
       label: 游戏 ID
       description: 按照游戏的 ID 拉取并查看对局
       button: 查看
-  fakeRanked:
-    title: 段位伪造
-    commonSuccess: 已保存并应用
-    saved: 已保存
-    resetOnLogin:
-      label: 登录时重设
-      description: 开启后，每次客户端登录时重新应用上一次保存的段位
-    set:
-      label: 保存段位
-      description: 保存当前聊天卡片段位
-      button: 保存
-      failedNotification:
-        title: 伪造段位
-        description: 伪造段位失败 {{reason}}
-    queue: 队列
-    tier: 段位
-    division: 分段
   spectate:
     title: 观战
     leaveButton: 离开房间

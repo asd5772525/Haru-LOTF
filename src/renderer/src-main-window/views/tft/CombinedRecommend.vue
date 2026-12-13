@@ -236,7 +236,7 @@ watch(
 )
 const setMode = (m: Mode) => {
   mode.value = m
-  void router.replace({ name: 'tft', params: { section: 'combined' }, query: { mode: m } })
+  void router.replace({ name: 'tft', params: { section: 'lineups' }, query: { view: 'hand', mode: m } })
 }
 
 const STAGE_LABEL = { early: '前期', mid: '过渡', final: '成型' } as const

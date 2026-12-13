@@ -1,9 +1,6 @@
 <template>
   <div class="cs">
     <div class="cs__main">
-      <HaruTip id="aram-cs" guide-section="aram">
-        替补席上的百分比是海克斯大乱斗胜率，「荐 / 慎」按国服排名，点英雄就换。队友胜率在右侧，方便商量交换。
-      </HaruTip>
       <!-- 手里的英雄 -->
       <section class="la-card mine">
         <div class="mine__head">
@@ -27,8 +24,8 @@
               <template v-else>{{ modeName }}</template>
             </div>
             <div class="verdicts">
-              <span v-if="myInfo?.verdict === 'recommended'" class="verdict good">荐 · 保留</span>
-              <span v-else-if="myInfo?.verdict === 'avoid'" class="verdict bad">慎 · 能换就换</span>
+              <span v-if="myInfo?.verdict === 'recommended'" class="verdict good" title="国服海克斯大乱斗排名靠前，建议保留">荐 · 保留</span>
+              <span v-else-if="myInfo?.verdict === 'avoid'" class="verdict bad" title="国服海克斯大乱斗排名靠后，替补席有更好的就换">慎 · 能换就换</span>
               <span v-else-if="myInfo" class="verdict">中游</span>
               <span v-for="w in teamWarnings" :key="w" class="verdict">{{ w }}</span>
               <span
@@ -91,6 +88,7 @@
       <section class="la-card bench">
         <div class="eyebrow">
           替补席 · 点一下就换
+          <span class="dim" title="百分比 = 海克斯大乱斗国服胜率；荐 = 国服排名前 25%，慎 = 后 25%">（百分比为胜率 ⓘ）</span>
           <span v-if="!canUseBench" class="dim">（现在不能换）</span>
         </div>
         <div v-if="!benchChampions.length" class="dim mt-3">替补席是空的</div>
@@ -135,7 +133,7 @@
         <div class="eyebrow mb-2">{{ championName(myChampionId) }} · 出装与符文</div>
         <AramBuildSynergy />
         <OpggChampionRunes />
-        <OpggChampionCoreItems />
+        <OpggChampionCoreItems v-if="!hasTencentBuild" />
       </section>
     </div>
 
@@ -154,7 +152,13 @@
       </section>
 
       <section class="la-card side">
-        <div class="eyebrow mb-1">队友</div>
+        <div class="eyebrow mb-1 flex items-center">
+          队友
+          <div class="flex-1" />
+          <button class="mate__more" title="在「我的 → 当前对局」看双方近期战绩" @click="goOngoing">
+            近期战绩 →
+          </button>
+        </div>
         <div v-for="m in teammates" :key="m.cellId" class="mate">
           <ChampionIcon class="mate__icon" round :champion-id="m.championId || -1" />
           <div class="mate__name">
@@ -163,22 +167,11 @@
               <span>{{ m.name }}</span>
             </StreamerModeMaskedText>
             <span v-if="m.tag" class="flag" :title="m.tag">你标记过：{{ m.tag }}</span>
-            <small>
-              {{ m.sub }}<template v-if="heroInfo(m.championId)">
-                · 胜率 {{ (heroInfo(m.championId)!.winRate * 100).toFixed(1) }}%{{
-                  heroInfo(m.championId)!.label ? `（${heroInfo(m.championId)!.label}）` : ''
-                }}</template
-              >
+            <small v-if="heroInfo(m.championId)" title="这个英雄的海克斯大乱斗国服胜率">
+              英雄胜率 {{ (heroInfo(m.championId)!.winRate * 100).toFixed(1) }}%{{
+                heroInfo(m.championId)!.label ? `（${heroInfo(m.championId)!.label}）` : ''
+              }}
             </small>
-          </div>
-          <div class="mate__kda">
-            <template v-if="m.stats">
-              <b>{{ m.stats.wins }} 胜 {{ m.stats.losses }} 负</b>
-              KDA {{ m.stats.kda }}
-            </template>
-            <template v-else>
-              <span class="dim">{{ m.loading ? '读取中…' : '—' }}</span>
-            </template>
           </div>
         </div>
       </section>
@@ -187,7 +180,6 @@
 </template>
 
 <script setup lang="ts">
-import HaruTip from '@main-window/components/help/HaruTip.vue'
 import StreamerModeMaskedText from '@renderer-shared/components/StreamerModeMaskedText.vue'
 import ChampionIcon from '@renderer-shared/components/widgets/ChampionIcon.vue'
 import { useHaruNews } from '@main-window/composables/useHaruNews'
@@ -196,6 +188,7 @@ import { useLeagueClientStore } from '@renderer-shared/shards/league-client/stor
 import { useOngoingGameStore } from '@renderer-shared/shards/ongoing-game/store'
 import { useIntervalFn } from '@vueuse/core'
 import { useMessage } from 'naive-ui'
+import { useRouter } from 'vue-router'
 import { computed, onMounted, ref } from 'vue'
 
 import { useOpgg } from '../opgg/context'
@@ -209,7 +202,7 @@ defineOptions({ name: 'AramChampSelect' })
 const lcs = useLeagueClientStore()
 const ogs = useOngoingGameStore()
 const message = useMessage()
-const { kiwiAugments, isLoading } = useOpgg()
+const { kiwiAugments, isLoading, hasTencentBuild } = useOpgg()
 
 const {
   gameMode,
@@ -289,29 +282,25 @@ const teamWarnings = computed(() => {
   return list
 })
 
-// 队友：名字 + 近期战绩 + 你给他的标记
+// 队友：名字 + 英雄胜率 + 你给他的标记；近期战绩在「当前对局」
+const router = useRouter()
+const goOngoing = () => void router.replace({ name: 'ongoing-game' })
 const teammates = computed(() => {
   const s = lcs.champSelect.session
   if (!s) return []
   return s.myTeam.map((m) => {
-    const a = ogs.analysis?.players[m.puuid]
     const summoner = ogs.summoner[m.puuid]
     const name =
       summoner?.gameName ||
       m.gameName ||
       (m.cellId === s.localPlayerCellId ? lcs.summoner.me?.gameName : '') ||
       '队友'
-    const count = a?.count ?? 0
-    const wins = a ? Math.round(a.summary.winRate * count) : 0
     return {
       cellId: m.cellId,
       championId: m.championId,
       isSelf: m.cellId === s.localPlayerCellId,
       name,
       tag: ogs.savedInfo[m.puuid]?.tag ?? null,
-      sub: count ? `近 ${count} 局` : m.cellId === s.localPlayerCellId ? '你' : '',
-      loading: !!ogs.matchHistoryLoadingState[m.puuid],
-      stats: a && count ? { wins, losses: count - wins, kda: a.summary.avgKda.toFixed(1) } : null
     }
   })
 })
@@ -658,16 +647,13 @@ const handleReroll = async () => {
   color: var(--la-red);
 }
 
-.mate__kda {
-  font-size: 12px;
-  color: var(--la-dim);
-  text-align: right;
-}
-
-.mate__kda b {
-  display: block;
-  color: #fff;
-  font-size: 13px;
+.mate__more {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 11px;
+  color: var(--la-gold-2, #c8aa6e);
+  cursor: pointer;
 }
 
 .patch {

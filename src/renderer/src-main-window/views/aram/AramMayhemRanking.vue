@@ -9,30 +9,17 @@
         placeholder="搜英雄"
         class="rank__search"
       />
-      <div class="sorts">
-        <button
-          v-for="s in SORTS"
-          :key="s.key"
-          class="sorts__item"
-          :class="{ 'is-on': sortKey === s.key }"
-          @click="sortKey = s.key"
-        >
-          {{ s.label }}
-        </button>
-      </div>
       <span class="dim small nowrap">
         <template v-if="loading">正在读取…</template>
         <template v-else-if="rank">
           掌盟国服 · {{ formatDate(rank.statDate) }}{{ rank.stale ? '（上次缓存）' : '' }}
         </template>
       </span>
+      <span class="dim small nowrap">点表头排序 · 点英雄看出装</span>
       <div class="spacer" />
-      <button class="link" :disabled="loading" @click="load(true)">刷新</button>
+      <button class="link" :disabled="loading" title="重新获取掌盟数据" @click="load(true)">刷新</button>
     </div>
 
-    <HaruTip id="aram-rank" guide-section="aram">
-      点英雄看出装和海克斯搭配。进入大乱斗选人后会自动打开「选人」，英雄定下来后自动跳到「英雄出装」。
-    </HaruTip>
 
     <div v-if="!rank && !loading" class="la-card empty">
       没拿到海克斯大乱斗胜率榜。
@@ -42,11 +29,17 @@
 
     <div v-else class="la-card table">
       <div class="row row--head">
-        <span>名次</span>
-        <span>英雄</span>
-        <span>胜率</span>
-        <span>登场率</span>
-        <span>本版本</span>
+        <button
+          v-for="c in HEAD_COLS"
+          :key="c.key"
+          class="th"
+          :class="{ 'is-on': sortKey === c.key }"
+          :title="`点击按${c.label}排序，再点一次反向`"
+          @click="clickSort(c.key)"
+        >
+          {{ c.label }}<span class="th__arrow">{{ sortKey === c.key ? (sortAsc ? '▲' : '▼') : '⇅' }}</span>
+        </button>
+        <span title="官网最新版本公告里的海克斯大乱斗改动">本版本</span>
       </div>
       <div
         v-for="h in rows"
@@ -99,7 +92,6 @@
 </template>
 
 <script setup lang="ts">
-import HaruTip from '@main-window/components/help/HaruTip.vue'
 import ChampionIcon from '@renderer-shared/components/widgets/ChampionIcon.vue'
 import { useInstance } from '@renderer-shared/shards'
 import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
@@ -124,18 +116,28 @@ const rank = shallowRef<AramHeroRank | null>(null)
 const loading = ref(false)
 const keyword = ref('')
 
-const SORTS = [
-  { key: 'hero', label: '英雄' },
-  { key: 'rank', label: '综合' },
-  { key: 'win', label: '胜率' },
-  { key: 'pick', label: '登场率' }
+// 点表头排序：名次 / 英雄默认升序，胜率 / 登场率默认降序；再点同一列反向
+const HEAD_COLS = [
+  { key: 'rank', label: '名次', asc: true },
+  { key: 'hero', label: '英雄', asc: true },
+  { key: 'win', label: '胜率', asc: false },
+  { key: 'pick', label: '登场率', asc: false }
 ] as const
-type SortKey = (typeof SORTS)[number]['key']
-const SORT_STORE = 'haru-aram-rank-sort-v1'
+type SortKey = (typeof HEAD_COLS)[number]['key']
+const SORT_STORE = 'haru-aram-rank-sort-v2'
+const saved = (localStorage.getItem(SORT_STORE) ?? '').split(':')
 const sortKey = ref<SortKey>(
-  (SORTS.find((s) => s.key === localStorage.getItem(SORT_STORE))?.key ?? 'hero') as SortKey
+  (HEAD_COLS.find((c) => c.key === saved[0])?.key ?? 'hero') as SortKey
 )
-watch(sortKey, (k) => localStorage.setItem(SORT_STORE, k))
+const sortAsc = ref(saved[1] ? saved[1] === 'asc' : true)
+const clickSort = (k: SortKey) => {
+  if (sortKey.value === k) sortAsc.value = !sortAsc.value
+  else {
+    sortKey.value = k
+    sortAsc.value = HEAD_COLS.find((c) => c.key === k)!.asc
+  }
+}
+watch([sortKey, sortAsc], ([k, asc]) => localStorage.setItem(SORT_STORE, `${k}:${asc ? 'asc' : 'desc'}`))
 
 // 英雄名：没连客户端时用腾讯英雄列表兜底（之前显示成 #编号，列也会错位）
 const eas = useExtraAssetsStore()
@@ -163,11 +165,12 @@ const rows = computed(() => {
       })
     : list
   const sorted = [...filtered]
-  if (sortKey.value === 'win') sorted.sort((a, b) => b.winRate - a.winRate)
-  else if (sortKey.value === 'pick') sorted.sort((a, b) => b.pickRate - a.pickRate)
+  const dir = sortAsc.value ? 1 : -1
+  if (sortKey.value === 'win') sorted.sort((a, b) => dir * (a.winRate - b.winRate))
+  else if (sortKey.value === 'pick') sorted.sort((a, b) => dir * (a.pickRate - b.pickRate))
   else if (sortKey.value === 'hero')
-    sorted.sort((a, b) => collator.compare(championName(a.championId), championName(b.championId)))
-  else sorted.sort((a, b) => a.rank - b.rank)
+    sorted.sort((a, b) => dir * collator.compare(championName(a.championId), championName(b.championId)))
+  else sorted.sort((a, b) => dir * (a.rank - b.rank))
   return sorted
 })
 
@@ -198,6 +201,25 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.th {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.th:hover,
+.th.is-on {
+  color: var(--la-gold-1, #e9cf7f);
+}
+.th__arrow {
+  font-size: 10px;
+  opacity: 0.7;
+}
 .rank {
   display: flex;
   flex-direction: column;
@@ -246,30 +268,8 @@ onMounted(() => {
   white-space: nowrap;
 }
 
-.sorts {
-  flex-shrink: 0;
-  display: flex;
-  padding: 3px;
-  border-radius: 10px;
-  border: 1px solid var(--la-line);
-}
 
-.sorts__item {
-  flex-shrink: 0;
-  white-space: nowrap;
-  padding: 3px 12px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--la-dim);
-  font-size: 12px;
-  cursor: pointer;
-}
 
-.sorts__item.is-on {
-  background: rgba(214, 178, 94, 0.16);
-  color: var(--la-gold-2);
-}
 
 .empty {
   padding: 24px;
@@ -358,7 +358,8 @@ onMounted(() => {
   text-align: right;
 }
 
-.row--head > span:nth-child(n + 3) {
+.row--head > :nth-child(n + 3) {
+  justify-self: end;
   text-align: right;
 }
 

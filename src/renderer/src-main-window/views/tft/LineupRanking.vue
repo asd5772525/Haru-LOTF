@@ -474,6 +474,18 @@ const cacheAge = computed(() => {
 })
 
 onMounted(() => load())
+
+// 窄屏没有右侧详情栏：第一次拿到数据时展开第一套，打开就能看到主推阵容的节奏和站位
+let autoExpanded = false
+watch(
+  filtered,
+  (list) => {
+    if (autoExpanded || wide.value || !list.length) return
+    autoExpanded = true
+    expanded.add(list[0].id)
+  },
+  { immediate: true }
+)
 </script>
 
 <style scoped>
