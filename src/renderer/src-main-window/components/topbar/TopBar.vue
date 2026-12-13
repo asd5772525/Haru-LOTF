@@ -1,9 +1,9 @@
 <template>
   <header class="topbar" :class="{ 'is-mac': as.isMacOS }">
-    <div class="brand">
+    <button class="brand" title="设置" @click="openSettingsModal()">
       <img :src="logo" alt="" />
       <span>HARU</span>
-    </div>
+    </button>
 
     <!-- 两个世界 -->
     <nav class="worlds">
@@ -83,7 +83,7 @@
         class="me__avatar"
         :src="profileIconUri(lcs.summoner.me.profileIconId)"
       />
-      <span v-else class="me__avatar me__avatar--empty" />
+      <img v-else class="me__avatar me__avatar--empty" :src="logo" alt="" />
       <span class="me__text">
         <StreamerModeMaskedText>
           <template #masked>我的</template>
@@ -120,6 +120,7 @@ import { useIntervalFn } from '@vueuse/core'
 import { computed, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { useMainWindowAppContext } from '@main-window/context'
 import { worldOfGameMode } from '@main-window/views/aram/modes'
 
 import CommonButtons from '../titlebar/CommonButtons.vue'
@@ -133,6 +134,7 @@ const WORLDS: { key: World | 'events'; name: string }[] = [
 ]
 
 const lcs = useLeagueClientStore()
+const { openSettingsModal } = useMainWindowAppContext()
 const as = useAppCommonStore()
 const ags = useAutoGameflowStore()
 const gameflow = useInstance(AutoGameflowRenderer)
@@ -250,6 +252,13 @@ const goMe = () => {
 }
 
 .brand {
+  border: 0;
+  background: transparent;
+  padding: 2px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: background 0.15s;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -257,6 +266,10 @@ const goMe = () => {
   font-size: 16px;
   letter-spacing: 1px;
   color: #fff;
+}
+
+.brand:hover {
+  background: rgba(214, 178, 94, 0.14);
 }
 
 .brand img {
@@ -445,7 +458,8 @@ const goMe = () => {
 }
 
 .me__avatar--empty {
-  background: linear-gradient(135deg, #6b5524, #2a5c57);
+  object-fit: contain;
+  background: rgba(16, 16, 19, 0.9);
 }
 
 .me__text {

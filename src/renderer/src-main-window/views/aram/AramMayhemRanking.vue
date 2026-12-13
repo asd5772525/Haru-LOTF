@@ -44,17 +44,35 @@
         <span>登场率</span>
         <span>本版本</span>
       </div>
-      <button
+      <div
         v-for="h in rows"
         :key="h.championId"
         class="row"
+        role="button"
+        tabindex="0"
         :title="`查看 ${championName(h.championId)} 的出装和强化`"
         @click="emit('pick', h.championId)"
+        @keydown.enter="emit('pick', h.championId)"
       >
         <span class="rank__no" :class="{ top: h.rank <= 10 }">{{ h.rank }}</span>
         <span class="hero">
-          <ChampionIcon class="hero__icon" round :champion-id="h.championId" />
-          <span class="truncate">{{ championName(h.championId) }}</span>
+          <ChampionIcon
+            v-if="lcs.gameData.champions[h.championId]"
+            class="hero__icon"
+            round
+            :champion-id="h.championId"
+          />
+          <img
+            v-else-if="heroOf(h.championId)"
+            class="hero__icon hero__icon--img"
+            :src="`https://game.gtimg.cn/images/lol/act/img/champion/${heroOf(h.championId)!.alias}.png`"
+            loading="lazy"
+          />
+          <span v-else class="hero__icon" />
+          <span class="hero__name">{{ championName(h.championId) }}</span>
+          <span v-if="championTitle(h.championId)" class="hero__title">{{
+            championTitle(h.championId)
+          }}</span>
         </span>
         <span class="num" :class="{ good: h.winRate >= 0.53, bad: h.winRate < 0.47 }">
           {{ (h.winRate * 100).toFixed(1) }}%
@@ -70,7 +88,7 @@
             {{ changes.get(h.championId)!.tag ?? '调整' }}
           </span>
         </span>
-      </button>
+      </div>
       <div v-if="!rows.length" class="empty dim">没有匹配的英雄</div>
     </div>
   </div>
@@ -80,12 +98,14 @@
 import ChampionIcon from '@renderer-shared/components/widgets/ChampionIcon.vue'
 import { useInstance } from '@renderer-shared/shards'
 import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
+import { useExtraAssetsStore } from '@renderer-shared/shards/extra-assets/store'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
+import type { Hero } from '@shared/data-sources/gtimg'
 import type { PatchTag } from '@shared/haru/news'
 import type { AramHeroRank } from '@shared/tencent/aram-hero-rank'
 import { TENCENT_DATA_NAMESPACE } from '@shared/tencent/hextech-rank'
 import { NInput } from 'naive-ui'
-import { computed, onMounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 
 import { useHaruNews } from '@main-window/composables/useHaruNews'
 
@@ -100,13 +120,30 @@ const loading = ref(false)
 const keyword = ref('')
 
 const SORTS = [
+  { key: 'hero', label: '英雄' },
   { key: 'rank', label: '综合' },
   { key: 'win', label: '胜率' },
   { key: 'pick', label: '登场率' }
 ] as const
-const sortKey = ref<(typeof SORTS)[number]['key']>('rank')
+type SortKey = (typeof SORTS)[number]['key']
+const SORT_STORE = 'haru-aram-rank-sort-v1'
+const sortKey = ref<SortKey>(
+  (SORTS.find((s) => s.key === localStorage.getItem(SORT_STORE))?.key ?? 'hero') as SortKey
+)
+watch(sortKey, (k) => localStorage.setItem(SORT_STORE, k))
 
-const championName = (id: number) => lcs.gameData.champions[id]?.name ?? `#${id}`
+// 英雄名：没连客户端时用腾讯英雄列表兜底（之前显示成 #编号，列也会错位）
+const eas = useExtraAssetsStore()
+const heroOf = (id: number) => eas.heroListMap[id] as Hero | undefined
+/** 常用叫法（安妮、亚索） */
+const championName = (id: number) =>
+  heroOf(id)?.title || lcs.gameData.champions[id]?.name || `#${id}`
+/** 称号（黑暗之女），和名字不同时才显示 */
+const championTitle = (id: number) => {
+  const t = heroOf(id)?.name || lcs.gameData.champions[id]?.name || ''
+  return t && t !== championName(id) ? t : ''
+}
+const collator = new Intl.Collator('zh-CN')
 
 const rows = computed(() => {
   const list = rank.value?.heroes ?? []
@@ -114,15 +151,17 @@ const rows = computed(() => {
   const filtered = kw
     ? list.filter((h) => {
         const c = lcs.gameData.champions[h.championId]
-        return (
-          !!c &&
-          (c.name.toLowerCase().includes(kw) || (c.alias ?? '').toLowerCase().includes(kw))
-        )
+        const g = heroOf(h.championId)
+        return [c?.name, c?.alias, g?.name, g?.title, g?.alias, ...(g?.keywords?.split(',') ?? [])]
+          .filter(Boolean)
+          .some((x) => String(x).toLowerCase().includes(kw))
       })
     : list
   const sorted = [...filtered]
   if (sortKey.value === 'win') sorted.sort((a, b) => b.winRate - a.winRate)
   else if (sortKey.value === 'pick') sorted.sort((a, b) => b.pickRate - a.pickRate)
+  else if (sortKey.value === 'hero')
+    sorted.sort((a, b) => collator.compare(championName(a.championId), championName(b.championId)))
   else sorted.sort((a, b) => a.rank - b.rank)
   return sorted
 })
@@ -226,6 +265,11 @@ onMounted(() => {
 .row {
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr) 90px 90px 80px;
+  column-gap: 8px;
+  box-sizing: border-box;
+  min-height: 40px;
+  line-height: 1.3;
+  white-space: nowrap;
   align-items: center;
   width: 100%;
   padding: 6px 8px;
@@ -271,6 +315,32 @@ onMounted(() => {
   width: 28px;
   height: 28px;
   flex-shrink: 0;
+}
+
+.hero__icon--img {
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.hero__name {
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.hero__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--la-dim);
+  font-size: 12px;
+}
+
+.row > span:nth-child(n + 3) {
+  text-align: right;
+}
+
+.row--head > span:nth-child(n + 3) {
+  text-align: right;
 }
 
 .num {

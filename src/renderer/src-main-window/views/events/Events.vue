@@ -32,13 +32,16 @@
           {{ sec.title }} <span class="dim small">{{ sec.items.length }}</span>
         </div>
         <div class="grid">
-          <a
+          <div
             v-for="a in sec.items"
             :key="a.docId"
             class="la-card card"
             :class="{ urgent: isUrgent(a) }"
-            :href="a.url"
-            target="_blank"
+            role="link"
+            tabindex="0"
+            :title="`打开：${a.url}`"
+            @click="open(a.url)"
+            @keydown.enter="open(a.url)"
           >
             <div class="card__cover">
               <img v-if="a.cover" :src="a.cover" alt="" draggable="false" referrerpolicy="no-referrer" />
@@ -58,8 +61,18 @@
                 </template>
                 <template v-else>公告发布于 {{ a.publishedAt.slice(0, 10) }}，未注明截止时间</template>
               </div>
+              <div class="card__source">
+                <span>来源：{{ activitySource(a) }}</span>
+                <button
+                  v-if="a.newsUrl && a.newsUrl !== a.url"
+                  class="link"
+                  @click.stop="open(a.newsUrl)"
+                >
+                  看原公告
+                </button>
+              </div>
             </div>
-          </a>
+          </div>
         </div>
       </template>
     </div>
@@ -67,7 +80,9 @@
 </template>
 
 <script setup lang="ts">
-import type { ActivityItem } from '@shared/haru/news'
+import { useInstance } from '@renderer-shared/shards'
+import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
+import { type ActivityItem, HARU_NEWS_NAMESPACE, activitySource } from '@shared/haru/news'
 import { useIntervalFn } from '@vueuse/core'
 import dayjs from 'dayjs'
 import { NScrollbar } from 'naive-ui'
@@ -78,6 +93,10 @@ import { useHaruNews } from '@main-window/composables/useHaruNews'
 defineOptions({ name: 'EventsPage' })
 
 const { activities, activitiesLoading, loadActivities } = useHaruNews()
+
+// 直接用系统浏览器打开，不再弹确认框
+const ipc = useInstance(AkariIpcRenderer)
+const open = (url: string) => void ipc.call(HARU_NEWS_NAMESPACE, 'openExternal', url)
 
 const now = ref(Date.now())
 useIntervalFn(() => (now.value = Date.now()), 60 * 1000)
@@ -260,5 +279,27 @@ onMounted(() => loadActivities())
 
 .soon {
   color: var(--la-teal);
+}
+
+.card {
+  cursor: pointer;
+}
+
+.card__source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--la-dim);
+}
+
+.card__source .link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--la-gold-2);
+  font-size: 11px;
+  cursor: pointer;
 }
 </style>

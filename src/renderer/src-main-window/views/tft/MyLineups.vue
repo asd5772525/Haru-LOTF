@@ -13,7 +13,7 @@
               clearable
               :placeholder="
                 importMode === 'collection'
-                  ? '粘贴合集文章链接（一篇里链着很多阵容的那种），导入里面全部阵容并加进来源'
+                  ? '粘贴合集文章链接（一篇里链着很多阵容的那种），加进下面的合集列表'
                   : '粘贴单篇阵容文章链接，导入它的阵容码和一图'
               "
               class="min-w-[280px] flex-1"
@@ -35,31 +35,119 @@
           </div>
           <div v-if="!editingId" class="sources mb-3">
             <div class="sources__head">
-              <span class="text-xs font-bold">合集来源</span>
-              <span class="la-meta text-xs">点「更新」把汇总里新出的阵容码和一图导进来，已导入的自动跳过</span>
-              <span class="flex-1" />
-              <NButton size="tiny" secondary :loading="importing" @click="updateAllSources">
-                全部更新
-              </NButton>
+              <span class="text-xs font-bold">合集</span>
+              <span class="la-meta text-xs">打开合集按档位列出阵容，点「获取」才加入我的阵容；默认只看 S 级</span>
             </div>
-            <div v-for="(src, i) in sources" :key="src.url" class="sources__row">
-              <span class="sources__name" :title="src.url">{{ src.name || src.url }}</span>
-              <span v-if="src.lastAt" class="la-meta text-xs">
-                {{ new Date(src.lastAt).toLocaleDateString() }} 更新过
+
+            <!-- 获取进度：可中断；要验证时点「去验证」 -->
+            <div v-if="job" class="job">
+              <span class="job__text">
+                <template v-if="job.needVerify">微信要求验证，已暂停在 {{ job.done + 1 }} / {{ job.total }}</template>
+                <template v-else>正在获取 {{ job.done + 1 }} / {{ job.total }}：{{ job.current }}</template>
               </span>
-              <span class="flex-1" />
-              <NButton size="tiny" quaternary :disabled="importing" @click="updateSource(src)">
-                更新
+              <div class="job__bar"><i :style="{ width: `${(job.done / job.total) * 100}%` }" /></div>
+              <NButton v-if="job.needVerify" size="tiny" type="primary" :loading="verifying" @click="verifyAndResume">
+                去验证
               </NButton>
-              <NButton size="tiny" quaternary :disabled="importing" @click="removeSource(i)">
-                移除
-              </NButton>
+              <NButton size="tiny" secondary @click="stopJob">中断</NButton>
             </div>
+
+            <div v-for="src in sources" :key="src.url" class="src">
+              <div class="sources__row">
+                <button class="src__toggle" @click="toggleSource(src)">
+                  {{ openedKey === srcKey(src) ? '▾' : '▸' }}
+                </button>
+                <template v-if="editingSource === srcKey(src)">
+                  <NInput
+                    v-model:value="editUrl"
+                    size="tiny"
+                    class="flex-1"
+                    placeholder="新的合集链接"
+                    @keyup.enter="saveSourceUrl(src)"
+                  />
+                  <NButton size="tiny" secondary @click="saveSourceUrl(src)">保存</NButton>
+                  <NButton size="tiny" quaternary @click="editingSource = null">取消</NButton>
+                </template>
+                <template v-else>
+                  <span class="sources__name" :title="src.url" @click="toggleSource(src)">
+                    {{ src.name || src.url }}
+                  </span>
+                  <span class="la-meta text-xs">已加入 {{ countFrom(src) }} 套</span>
+                  <span class="flex-1" />
+                  <NButton size="tiny" quaternary @click="openExternal(src.url)">原文</NButton>
+                  <NButton size="tiny" quaternary @click="startEditSource(src)">换地址</NButton>
+                  <NPopconfirm @positive-click="removeSource(src)">
+                    <template #trigger><NButton size="tiny" quaternary>移除</NButton></template>
+                    移除这个合集，并删除从它加入的 {{ countFrom(src) }} 套阵容？
+                  </NPopconfirm>
+                </template>
+              </div>
+
+              <div v-if="openedKey === srcKey(src)" class="src__body">
+                <div v-if="loadingSource" class="la-meta text-xs">正在读取合集…</div>
+                <div v-else-if="sourceError" class="text-xs text-red-400">
+                  {{ sourceError }}
+                  <NButton v-if="sourceNeedVerify" size="tiny" type="primary" :loading="verifying" @click="verifySource(src)">
+                    去验证
+                  </NButton>
+                </div>
+                <template v-else-if="src.groups">
+                  <template v-for="g in src.groups" :key="g.label">
+                    <div v-if="g.top || showAllTiers" class="tier">
+                      <div class="tier__head">
+                        <span class="tier__label" :class="{ 'is-top': g.top }">{{ g.label }}</span>
+                        <span class="la-meta text-xs">{{ g.items.length }} 篇</span>
+                        <span class="flex-1" />
+                        <NButton
+                          size="tiny"
+                          :type="g.top ? 'primary' : 'default'"
+                          secondary
+                          :disabled="!!job || g.items.every((it) => hasArticle(it.url))"
+                          @click="fetchGroup(src, g)"
+                        >
+                          获取本档（{{ g.items.filter((it) => !hasArticle(it.url)).length }}）
+                        </NButton>
+                      </div>
+                      <div v-for="(it, k) in g.items" :key="it.url" class="tier__item">
+                        <span class="tier__name" :title="it.url">{{ it.label || `第 ${k + 1} 篇` }}</span>
+                        <span v-if="hasArticle(it.url)" class="state state--ok">已加入</span>
+                        <span v-else-if="noCode.has(articleKey(it.url))" class="state">没有阵容码</span>
+                        <span v-else-if="failed.has(articleKey(it.url))" class="state state--bad">失败</span>
+                        <span class="flex-1" />
+                        <NButton size="tiny" quaternary @click="openExternal(it.url)">打开</NButton>
+                        <NButton
+                          size="tiny"
+                          secondary
+                          :disabled="!!job || hasArticle(it.url)"
+                          @click="fetchItems(src, g.label, [it])"
+                        >
+                          获取
+                        </NButton>
+                      </div>
+                    </div>
+                  </template>
+                  <div class="flex items-center gap-2">
+                    <NButton
+                      v-if="src.groups.some((g) => !g.top)"
+                      size="tiny"
+                      quaternary
+                      @click="showAllTiers = !showAllTiers"
+                    >
+                      {{ showAllTiers ? '只看 S 级' : '显示其它档位' }}
+                    </NButton>
+                    <NButton size="tiny" quaternary :loading="loadingSource" @click="loadSource(src, true)">
+                      刷新合集
+                    </NButton>
+                  </div>
+                </template>
+              </div>
+            </div>
+
             <div class="sources__row">
               <NInput
                 v-model:value="newSource"
                 size="tiny"
-                placeholder="添加汇总文章链接"
+                placeholder="添加合集链接"
                 class="flex-1"
                 @keyup.enter="addSource"
               />
@@ -143,6 +231,8 @@
             </div>
             <div class="p-3">
               <div class="mb-2 flex items-center gap-2">
+                <span v-if="item.pinned" class="pin-mark" title="已置顶">置顶</span>
+                <span v-if="item.tier" class="tier-mark">{{ item.tier }}</span>
                 <span class="flex-1 truncate font-bold" :title="item.name">{{ item.name }}</span>
                 <CopyButton label="使用" :action="() => use(item)" />
                 <OverlayButton :title="item.name" :hero-ids="item.heroIds" :images="item.images" />
@@ -161,6 +251,11 @@
               </div>
               <div class="la-meta flex items-center gap-1 text-xs">
                 <span class="flex-1 truncate font-mono" :title="item.code">{{ item.code }}</span>
+                <NButton size="tiny" quaternary :title="item.pinned ? '取消置顶' : '置顶'" @click="togglePin(item)">
+                  {{ item.pinned ? '取消置顶' : '置顶' }}
+                </NButton>
+                <NButton size="tiny" quaternary title="上移" @click="move(item, -1)">↑</NButton>
+                <NButton size="tiny" quaternary title="下移" @click="move(item, 1)">↓</NButton>
                 <NButton size="tiny" quaternary @click="edit(item)">编辑</NButton>
                 <NPopconfirm @positive-click="remove(item.id)">
                   <template #trigger><NButton size="tiny" quaternary>删除</NButton></template>
@@ -222,7 +317,13 @@ import OverlayButton from './OverlayButton.vue'
 import { useInstance } from '@renderer-shared/shards'
 import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
 import { HARU_NEWS_NAMESPACE } from '@shared/haru/news'
-import { type WechatArticle, findWechatUrl, wechatArticleKey } from '@shared/haru/wechat'
+import {
+  type WechatArticle,
+  type WechatTierGroup,
+  findWechatUrl,
+  wechatArticleKey,
+  wechatTierGroups
+} from '@shared/haru/wechat'
 
 import TftChampionAvatar from './TftChampionAvatar.vue'
 import { type MyLineup, compressImage, useMyLineups } from './use-my-lineups'
@@ -232,7 +333,17 @@ import { useTftData } from './use-tft-data'
 const message = useMessage()
 const { chess, load, teamPlanner } = useTftData()
 const { ensureTeamPlanner } = useTeamCode()
-const { list, ensureLoaded, save, remove: removeItem, markUsed, backfillHeroes } = useMyLineups()
+const {
+  list,
+  ensureLoaded,
+  save,
+  remove: removeItem,
+  markUsed,
+  backfillHeroes,
+  togglePin,
+  move,
+  removeWhere
+} = useMyLineups()
 
 const looseChess = computed(
   () => new Map(chess.value.map((c) => [normalizeCharacterId(c.heroId), c]))
@@ -337,82 +448,29 @@ const toImages = async (a: ImportedArticle) => {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const articleKey = wechatArticleKey
+const isNeedVerify = (e: any) => /NEED_VERIFY|验证/.test(e?.message ?? String(e))
+const openExternal = (url: string) => void ipc.call(HARU_NEWS_NAMESPACE, 'openExternal', url)
+const openVerify = (url: string) =>
+  ipc.call<boolean>(HARU_NEWS_NAMESPACE, 'openWechatVerify', url)
 
-// 已经处理过的文章（导入过或确认没有阵容码），下次更新直接跳过，不再请求微信
-const IMPORTED_KEY = 'haru-wechat-imported-v1'
-const importedKeys = new Set<string>(
-  (() => {
-    try {
-      return JSON.parse(localStorage.getItem(IMPORTED_KEY) ?? '[]') as string[]
-    } catch {
-      return []
-    }
-  })()
+// 合集里已经加过的文章（按文章 key 看我的阵容里有没有）
+const articleKeysInList = computed(
+  () => new Set(list.value.map((x) => x.articleKey).filter(Boolean) as string[])
 )
-const markImported = (key: string) => {
-  importedKeys.add(key)
-  localStorage.setItem(IMPORTED_KEY, JSON.stringify([...importedKeys].slice(-3000)))
-}
+const hasArticle = (url: string) => articleKeysInList.value.has(articleKey(url))
+const noCode = reactive(new Set<string>())
+const failed = reactive(new Set<string>())
 
-/** 汇总文章：逐篇打开里面链接的阵容文章，有阵容码的直接存进我的阵容 */
-const importIndex = async (index: ImportedArticle) => {
-  await ensureTeamPlanner()
-  const known = new Set(list.value.map((x) => x.code.trim()))
-  let added = 0
-  let skipped = 0
-  let noCode = 0
-  let failed = 0
-  for (let i = 0; i < index.links.length; i++) {
-    const link = index.links[i]
-    const key = wechatArticleKey(link)
-    if (importedKeys.has(key)) {
-      skipped++
-      continue
-    }
-    importedNote.value = `「${index.title}」：正在导入 ${i + 1} / ${index.links.length}…`
-    try {
-      const a = await readArticle(link)
-      if (!a.code) {
-        noCode++
-      } else if (known.has(a.code)) {
-        skipped++
-      } else {
-        const label = index.linkLabels[i]
-        const name = label && label.length >= 2 ? `${label}｜${a.title}` : a.title
-        await save({ name: name.slice(0, 40), code: a.code, images: await toImages(a) })
-        known.add(a.code)
-        added++
-      }
-      markImported(key)
-    } catch (e: any) {
-      failed++
-      // 微信拦截时后面也会失败，直接停；下次更新从没导入的继续
-      if (/验证|频繁/.test(e?.message ?? '')) {
-        importedNote.value = `微信要求验证，已停在第 ${i + 1} 篇（已新增 ${added} 套）。再点更新会从这里继续`
-        message.warning(importedNote.value)
-        return added
-      }
-    }
-    await sleep(1200 + Math.random() * 800) // 别太快，免得被微信拦
-  }
-  importedNote.value = [
-    `「${index.title}」：新增 ${added} 套`,
-    skipped ? `${skipped} 篇之前导入过` : '',
-    noCode ? `${noCode} 篇没有阵容码` : '',
-    failed ? `${failed} 篇打不开` : ''
-  ]
-    .filter(Boolean)
-    .join(' · ')
-  return added
-}
-
-// ---- 阵容来源（用户自己维护的汇总文章列表）----
+// ---- 合集（用户自己维护的汇总文章列表）----
 interface WechatSource {
   url: string
   name: string
   lastAt?: number
+  /** 上次读到的档位分组（打开时先显示它，再后台刷新） */
+  groups?: WechatTierGroup[]
 }
-const SOURCES_KEY = 'haru-wechat-sources-v1'
+const SOURCES_KEY = 'haru-wechat-sources-v2'
 const DEFAULT_SOURCES: WechatSource[] = [
   { url: 'https://mp.weixin.qq.com/s/p_1kHS7P7cdWWNrMK6_0dA', name: '云顶S19最强阵容一图汇总' },
   { url: 'https://mp.weixin.qq.com/s/ZiUdfj2b5Q5DDC3FZbKaiA', name: '小鱼一图流 · S19铲榜' }
@@ -420,7 +478,8 @@ const DEFAULT_SOURCES: WechatSource[] = [
 const sources = ref<WechatSource[]>(
   (() => {
     try {
-      const raw = localStorage.getItem(SOURCES_KEY)
+      const raw =
+        localStorage.getItem(SOURCES_KEY) ?? localStorage.getItem('haru-wechat-sources-v1')
       return raw ? (JSON.parse(raw) as WechatSource[]) : DEFAULT_SOURCES.map((x) => ({ ...x }))
     } catch {
       return DEFAULT_SOURCES.map((x) => ({ ...x }))
@@ -428,53 +487,234 @@ const sources = ref<WechatSource[]>(
   })()
 )
 const saveSources = () => localStorage.setItem(SOURCES_KEY, JSON.stringify(sources.value))
-const newSource = ref('')
+const srcKey = (src: WechatSource) => articleKey(src.url)
+const countFrom = (src: WechatSource) => list.value.filter((x) => x.source === srcKey(src)).length
 
+const newSource = ref('')
 const addSource = () => {
   const url = findWechatUrl(newSource.value)
   if (!url) {
     message.warning('不是公众号文章链接')
     return
   }
-  if (sources.value.some((x) => wechatArticleKey(x.url) === wechatArticleKey(url))) {
-    message.info('已经在列表里了')
-  } else {
-    sources.value.push({ url, name: '' })
-    saveSources()
-  }
+  addSourceUrl(url)
   newSource.value = ''
 }
+const addSourceUrl = (url: string, name = '') => {
+  let src = sources.value.find((x) => srcKey(x) === articleKey(url))
+  if (!src) {
+    sources.value.push({ url, name })
+    saveSources()
+    src = sources.value[sources.value.length - 1]
+  }
+  return src
+}
 
-const removeSource = (i: number) => {
-  sources.value.splice(i, 1)
+/** 删掉某个合集加进来的所有阵容 */
+const clearBatch = async (key: string) => {
+  const n = await removeWhere((x) => x.source === key)
+  if (n) message.info(`已移除旧合集的 ${n} 套阵容`)
+}
+
+const removeSource = async (src: WechatSource) => {
+  await clearBatch(srcKey(src))
+  sources.value = sources.value.filter((x) => x !== src)
+  if (openedKey.value === srcKey(src)) openedKey.value = null
   saveSources()
 }
 
-const updateSource = async (src: WechatSource) => {
-  if (importing.value) return 0
-  importing.value = true
+// 换地址：新合集替换旧的，旧合集加进来的阵容自动批量移除
+const editingSource = ref<string | null>(null)
+const editUrl = ref('')
+const startEditSource = (src: WechatSource) => {
+  editingSource.value = srcKey(src)
+  editUrl.value = src.url
+}
+const saveSourceUrl = async (src: WechatSource) => {
+  const url = findWechatUrl(editUrl.value)
+  if (!url) {
+    message.warning('不是公众号文章链接')
+    return
+  }
+  editingSource.value = null
+  if (articleKey(url) === srcKey(src)) return
+  if (job.value) stopJob()
+  const oldKey = srcKey(src)
+  await clearBatch(oldKey)
+  src.url = url
+  src.name = ''
+  src.groups = undefined
+  src.lastAt = undefined
+  saveSources()
+  if (openedKey.value === oldKey) openedKey.value = null
+  await toggleSource(src)
+}
+
+// 打开合集：读汇总文章，按档位分组
+const openedKey = ref<string | null>(null)
+const loadingSource = ref(false)
+const sourceError = ref('')
+const sourceNeedVerify = ref(false)
+const showAllTiers = ref(false)
+
+const loadSource = async (src: WechatSource, force = false) => {
+  if (src.groups && !force) return
+  loadingSource.value = true
+  sourceError.value = ''
+  sourceNeedVerify.value = false
   try {
     const a = await readArticle(src.url)
+    if (a.code || !a.links.length) {
+      sourceError.value = '这篇是单篇阵容，不是合集，用上面「单篇阵容」导入'
+      return
+    }
     src.name = a.title || src.name
-    let added = 0
-    if (!a.code && a.links.length) added = await importIndex(a)
-    else message.info('这篇是单篇阵容，不是合集，用上面「单篇阵容」导入')
+    src.groups = wechatTierGroups(a)
     src.lastAt = Date.now()
     saveSources()
-    return added
   } catch (e: any) {
-    message.warning(`更新失败：${e?.message ?? e}`)
-    return 0
+    sourceNeedVerify.value = isNeedVerify(e)
+    sourceError.value = sourceNeedVerify.value
+      ? '微信要求验证'
+      : `读取失败：${e?.message ?? e}`
   } finally {
-    importing.value = false
+    loadingSource.value = false
   }
 }
 
-const updateAllSources = async () => {
-  let total = 0
-  for (const src of sources.value) total += await updateSource(src)
-  message.success(`全部更新完成，新增 ${total} 套阵容`)
+const toggleSource = async (src: WechatSource) => {
+  if (openedKey.value === srcKey(src)) {
+    openedKey.value = null
+    return
+  }
+  openedKey.value = srcKey(src)
+  showAllTiers.value = false
+  await loadSource(src)
 }
+
+const verifying = ref(false)
+const verifySource = async (src: WechatSource) => {
+  verifying.value = true
+  try {
+    if (await openVerify(src.url)) await loadSource(src, true)
+  } finally {
+    verifying.value = false
+  }
+}
+
+// ---- 获取任务：逐篇读取，可中断；遇到验证暂停，点「去验证」后接着来 ----
+interface FetchTask {
+  url: string
+  label: string
+  tier: string
+  source: string
+}
+const job = ref<{
+  tasks: FetchTask[]
+  done: number
+  total: number
+  current: string
+  needVerify: boolean
+  added: number
+  stopped: boolean
+} | null>(null)
+
+const runJob = async () => {
+  const j = job.value
+  if (!j) return
+  await ensureTeamPlanner()
+  const known = new Set(list.value.map((x) => x.code.trim()))
+  while (j.done < j.total) {
+    if (j.stopped || job.value !== j) return
+    const t = j.tasks[j.done]
+    const key = articleKey(t.url)
+    j.current = t.label || `第 ${j.done + 1} 篇`
+    if (!hasArticle(t.url)) {
+      try {
+        const a = await readArticle(t.url)
+        if (j.stopped) return
+        failed.delete(key)
+        if (!a.code) {
+          noCode.add(key)
+        } else if (known.has(a.code)) {
+          // 同一套阵容已经手动加过：补上来源，算作已加入
+          const same = list.value.find((x) => x.code.trim() === a.code)
+          if (same && !same.articleKey)
+            await save({ ...same, source: t.source, articleKey: key, tier: t.tier })
+        } else {
+          const name = t.label && t.label.length >= 2 ? `${t.label}｜${a.title}` : a.title
+          await save({
+            name: name.slice(0, 40),
+            code: a.code,
+            images: await toImages(a),
+            source: t.source,
+            articleKey: key,
+            tier: t.tier
+          })
+          known.add(a.code)
+          j.added++
+        }
+      } catch (e: any) {
+        if (isNeedVerify(e)) {
+          j.needVerify = true
+          return // 等用户点「去验证」
+        }
+        failed.add(key)
+      }
+      if (j.done + 1 < j.total) await sleep(1200 + Math.random() * 800) // 别太快，免得被微信拦
+    }
+    j.done++
+  }
+  if (job.value === j) {
+    message.success(`获取完成，新增 ${j.added} 套阵容`)
+    job.value = null
+  }
+}
+
+const fetchItems = (src: WechatSource, tier: string, items: { url: string; label: string }[]) => {
+  if (job.value) return
+  const tasks = items
+    .filter((it) => !hasArticle(it.url))
+    .map((it) => ({ url: it.url, label: it.label, tier, source: srcKey(src) }))
+  if (!tasks.length) return
+  tasks.forEach((t) => noCode.delete(articleKey(t.url)))
+  job.value = {
+    tasks,
+    done: 0,
+    total: tasks.length,
+    current: '',
+    needVerify: false,
+    added: 0,
+    stopped: false
+  }
+  void runJob()
+}
+const fetchGroup = (src: WechatSource, g: WechatTierGroup) => fetchItems(src, g.label, g.items)
+
+const stopJob = () => {
+  if (!job.value) return
+  job.value.stopped = true
+  message.info(`已中断，新增 ${job.value.added} 套`)
+  job.value = null
+}
+
+const verifyAndResume = async () => {
+  const j = job.value
+  if (!j) return
+  verifying.value = true
+  try {
+    const ok = await openVerify(j.tasks[j.done].url)
+    if (!ok) {
+      message.warning('验证没有完成，可以再点「去验证」')
+      return
+    }
+    j.needVerify = false
+    void runJob()
+  } finally {
+    verifying.value = false
+  }
+}
+onBeforeUnmount(() => job.value && (job.value.stopped = true))
 
 // 单篇 = 一篇文章一套阵容；合集 = 汇总文章，里面链着很多篇单篇
 // 选错了也没关系：读到文章后按实际内容处理，并把开关拨到对的那边
@@ -490,16 +730,17 @@ const importWechat = async () => {
     const isCollection = !a.code && a.links.length > 1
     if (isCollection !== (importMode.value === 'collection')) {
       importMode.value = isCollection ? 'collection' : 'single'
-      message.info(isCollection ? '这是合集文章，按合集导入' : '这是单篇阵容文章，按单篇导入')
+      message.info(isCollection ? '这是合集文章，已加进合集列表' : '这是单篇阵容文章，按单篇导入')
     }
     if (isCollection) {
-      const added = await importIndex(a)
-      message.success(`新增 ${added} 套阵容`)
-      // 汇总文章顺手加进来源列表，下次点「更新」就行
-      if (!sources.value.some((x) => wechatArticleKey(x.url) === wechatArticleKey(url))) {
-        sources.value.push({ url, name: a.title, lastAt: Date.now() })
-        saveSources()
-      }
+      // 合集：加进列表并展开，由用户点「获取」
+      const src = addSourceUrl(url, a.title)
+      src.name = a.title || src.name
+      src.groups = wechatTierGroups(a)
+      src.lastAt = Date.now()
+      saveSources()
+      openedKey.value = srcKey(src)
+      showAllTiers.value = false
       wechatUrl.value = ''
       return
     }
@@ -520,7 +761,14 @@ const importWechat = async () => {
       importedNote.value = `文章里没找到电脑端阵容码，${images.length} 张图已放进表单，补上阵容码后保存`
     }
   } catch (e: any) {
-    message.warning(`导入失败：${e?.message ?? e}`)
+    if (isNeedVerify(e)) {
+      importedNote.value = '微信要求验证，验证窗口已打开，完成后会自动导入'
+      if (await openVerify(url)) {
+        importing.value = false
+        return importWechat()
+      }
+      importedNote.value = '验证没有完成'
+    } else message.warning(`导入失败：${e?.message ?? e}`)
   } finally {
     importing.value = false
   }
@@ -608,6 +856,109 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.job {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(214, 178, 94, 0.08);
+  font-size: 12px;
+}
+.job__text {
+  flex-shrink: 0;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.job__bar {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.job__bar i {
+  display: block;
+  height: 100%;
+  background: var(--la-gold-2);
+  transition: width 0.3s;
+}
+.src__toggle {
+  width: 18px;
+  border: 0;
+  background: transparent;
+  color: var(--la-dim);
+  cursor: pointer;
+}
+.sources__name {
+  cursor: pointer;
+}
+.src__body {
+  margin: 4px 0 8px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tier {
+  border: 1px solid var(--la-line);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+.tier__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.tier__label {
+  font-weight: 800;
+  font-size: 12px;
+  color: var(--la-dim);
+}
+.tier__label.is-top {
+  color: var(--la-gold-2);
+}
+.tier__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 12px;
+}
+.tier__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.state {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--la-dim);
+}
+.state--ok {
+  color: var(--la-teal);
+}
+.state--bad {
+  color: var(--la-red);
+}
+.pin-mark,
+.tier-mark {
+  flex-shrink: 0;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(214, 178, 94, 0.16);
+  color: var(--la-gold-2);
+}
+.tier-mark {
+  background: rgba(60, 200, 160, 0.14);
+  color: var(--la-teal);
+}
 .thumb {
   position: relative;
   width: 72px;

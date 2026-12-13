@@ -27,6 +27,15 @@
         </template>
         <AppSettings />
       </NTabPane>
+      <NTabPane name="automation">
+        <template #tab>
+          <div class="tab-icon-title">
+            <NIcon class="icon"><FlashIcon /></NIcon>
+            <span>自动化</span>
+          </div>
+        </template>
+        <AutomationSettings />
+      </NTabPane>
       <NTabPane name="player-tabs">
         <template #tab>
           <div class="tab-icon-title">
@@ -109,7 +118,10 @@ import { useTranslation } from 'i18next-vue'
 import { NIcon, NModal, NTabPane, NTabs } from 'naive-ui'
 import { useCssModule, useTemplateRef, watch } from 'vue'
 
+import { Flash as FlashIcon } from '@vicons/carbon'
+
 import AboutPane from './AboutPane.vue'
+import AutomationSettings from './AutomationSettings.vue'
 import AppSettings from './AppSettings.vue'
 import DebugSettings from './DebugSettings.vue'
 import MatchHistorySettings from './MatchHistorySettings.vue'

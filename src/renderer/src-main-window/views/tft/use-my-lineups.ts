@@ -18,6 +18,25 @@ export interface MyLineup {
   heroIds: string[]
   createdAt: number
   usedAt?: number
+  /** 置顶 */
+  pinned?: boolean
+  /** 手动排序的位置，越小越靠前；没调过就是添加时间（默认按添加顺序） */
+  order?: number
+  /** 从哪个合集导入的（合集文章的 key），换合集地址时按它批量清掉 */
+  source?: string
+  /** 来源文章的 key，用来判断合集里哪篇已经加过 */
+  articleKey?: string
+  /** 来源档位，如「S级」 */
+  tier?: string
+}
+
+const orderOf = (x: MyLineup) => x.order ?? x.createdAt
+
+/** 置顶的在前，然后按手动顺序 / 添加顺序 */
+export function sortMyLineups(all: MyLineup[]) {
+  return [...all].sort(
+    (a, b) => Number(!!b.pinned) - Number(!!a.pinned) || orderOf(a) - orderOf(b)
+  )
 }
 
 const DB_NAME = 'haru-lotf'
@@ -54,7 +73,7 @@ let loaded = false
 
 async function reload() {
   const all = (await tx<MyLineup[]>('readonly', (s) => s.getAll())) ?? []
-  list.value = all.sort((a, b) => (b.usedAt ?? b.createdAt) - (a.usedAt ?? a.createdAt))
+  list.value = sortMyLineups(all)
   loaded = true
 }
 
@@ -86,7 +105,10 @@ export function useMyLineups() {
     }
   }
 
-  const save = async (item: Omit<MyLineup, 'id' | 'createdAt' | 'heroIds'> & { id?: string }) => {
+  const save = async (
+    item: Pick<MyLineup, 'name' | 'code' | 'images'> &
+      Partial<Pick<MyLineup, 'id' | 'source' | 'articleKey' | 'tier'>>
+  ) => {
     decodeTeamCode(item.code) // 格式不对直接抛错
     const old = item.id ? list.value.find((x) => x.id === item.id) : undefined
     const heroIds = decodeHeroes(item.code)
@@ -97,7 +119,12 @@ export function useMyLineups() {
       images: [...item.images],
       heroIds: heroIds.length ? heroIds : (old?.heroIds ?? []),
       createdAt: old?.createdAt ?? Date.now(),
-      usedAt: old?.usedAt
+      usedAt: old?.usedAt,
+      pinned: old?.pinned,
+      order: old?.order,
+      source: item.source ?? old?.source,
+      articleKey: item.articleKey ?? old?.articleKey,
+      tier: item.tier ?? old?.tier
     }
     await tx('readwrite', (s) => s.put(record))
     await reload()
@@ -114,6 +141,37 @@ export function useMyLineups() {
     await reload()
   }
 
+  const put = (item: MyLineup) =>
+    tx('readwrite', (s) => s.put({ ...item, images: [...item.images], heroIds: [...item.heroIds] }))
+
+  const togglePin = async (item: MyLineup) => {
+    await put({ ...item, pinned: !item.pinned })
+    await reload()
+  }
+
+  /** 上移 / 下移一位（只在同为置顶或同为非置顶的阵容之间换） */
+  const move = async (item: MyLineup, dir: -1 | 1) => {
+    const group = list.value.filter((x) => !!x.pinned === !!item.pinned)
+    const i = group.findIndex((x) => x.id === item.id)
+    const other = group[i + dir]
+    if (i === -1 || !other) return
+    // 先把整组顺序写实，再交换，避免 createdAt 相同或 order 缺失时换不动
+    const orders = group.map((_, k) => k)
+    ;[orders[i], orders[i + dir]] = [orders[i + dir], orders[i]]
+    for (let k = 0; k < group.length; k++) {
+      if (orderOf(group[k]) !== orders[k]) await put({ ...group[k], order: orders[k] })
+    }
+    await reload()
+  }
+
+  /** 批量删除（换合集地址时清掉旧合集导入的阵容） */
+  const removeWhere = async (pred: (x: MyLineup) => boolean) => {
+    const ids = list.value.filter(pred).map((x) => x.id)
+    for (const id of ids) await tx('readwrite', (s) => s.delete(id))
+    await reload()
+    return ids.length
+  }
+
   /** 连接客户端后补全之前没解析出的英雄 */
   const backfillHeroes = async () => {
     if (!teamPlanner.value) return
@@ -127,5 +185,16 @@ export function useMyLineups() {
     await reload()
   }
 
-  return { list, ensureLoaded, save, remove, markUsed, backfillHeroes, decodeHeroes }
+  return {
+    list,
+    ensureLoaded,
+    save,
+    remove,
+    markUsed,
+    backfillHeroes,
+    decodeHeroes,
+    togglePin,
+    move,
+    removeWhere
+  }
 }

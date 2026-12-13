@@ -8,7 +8,7 @@
           class="profile__avatar"
           :src="profileIconUri(lcs.summoner.me.profileIconId)"
         />
-        <span v-else class="profile__avatar profile__avatar--empty" />
+        <img v-else class="profile__avatar profile__avatar--empty" :src="logo" alt="" />
         <div class="min-w-0">
           <StreamerModeMaskedText>
             <template #masked><div class="profile__name">召唤师</div></template>
@@ -68,6 +68,7 @@
 </template>
 
 <script setup lang="ts">
+import logo from '@renderer-shared/assets/icon/haru-lotf.png'
 import LcuImage from '@renderer-shared/components/LcuImage.vue'
 import StreamerModeMaskedText from '@renderer-shared/components/StreamerModeMaskedText.vue'
 import { profileIconUri } from '@renderer-shared/shards/league-client/game-data-assets'
@@ -85,7 +86,6 @@ defineOptions({ name: 'MePage' })
 const NAV = [
   { name: 'player-tabs', label: '战绩', hint: '查自己 · 查别人', needClient: false },
   { name: 'ongoing-game', label: '当前对局', hint: '双方战绩', needClient: true },
-  { name: 'automation', label: '自动化', hint: '接受 · 选人 · 符文', needClient: false },
   { name: 'toolkit', label: '工具', hint: '大厅 · 领取 · 战利品', needClient: false }
 ]
 
@@ -156,7 +156,8 @@ watch(
 }
 
 .profile__avatar--empty {
-  background: linear-gradient(135deg, #6b5524, #2a5c57);
+  object-fit: contain;
+  background: rgba(16, 16, 19, 0.9);
 }
 
 .profile__name {

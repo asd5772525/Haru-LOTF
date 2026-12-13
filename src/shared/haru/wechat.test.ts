@@ -6,7 +6,8 @@ import {
   isWechatBlockedPage,
   originalImageUrl,
   parseWechatArticle,
-  wechatArticleKey
+  wechatArticleKey,
+  wechatTierGroups
 } from './wechat'
 
 // 摘自真实文章页面结构（兔顶之弈「合奏十七」），正文已删减
@@ -67,5 +68,40 @@ describe('wechat article', () => {
     expect(originalImageUrl('https://mmbiz.qpic.cn/a/b/640?wx_fmt=png&amp;x=1')).toBe(
       'https://mmbiz.qpic.cn/a/b/0?wx_fmt=png&x=1'
     )
+  })
+})
+
+const link = (sn: string, text = '') =>
+  `<a href="https://mp.weixin.qq.com/s?__biz=X==&amp;mid=1&amp;idx=1&amp;sn=${sn}&amp;scene=21#wechat_redirect">${text}</a>`
+const page = (body: string) =>
+  `<script>var msg_title = '合集'.html(false);</script><div id="js_content">${body}</div><script>var first_sceen__time = 1;</script>`
+
+describe('wechat collection tiers', () => {
+  it('uses text headings (云顶S级 / A+级 / 专属强化)', () => {
+    const a = parseWechatArticle(
+      page(
+        `<p>云顶S级：（点击图片跳转一图和阵容码）</p>${link('a1')}${link('a2')}<p>云顶A+级：</p>${link('b1')}<p>专属强化：</p>${link('c1')}`
+      ),
+      'https://mp.weixin.qq.com/s/idx'
+    )
+    const g = wechatTierGroups(a)
+    expect(g.map((x) => [x.label, x.top, x.items.length])).toEqual([
+      ['S级', true, 2],
+      ['A+级', false, 1],
+      ['专属强化', false, 1]
+    ])
+  })
+
+  it('falls back to banner images, first group is S', () => {
+    const banner = '<img data-ratio="0.0648" data-w="2004" data-src="https://mmbiz.qpic.cn/b/640?wx_fmt=png" />'
+    const a = parseWechatArticle(
+      page(`${banner}${link('a1', '爵士天使')}${link('a2', '编舞铁男')}${banner}${link('b1', '永恩阿狸')}`),
+      'https://mp.weixin.qq.com/s/idx'
+    )
+    const g = wechatTierGroups(a)
+    expect(g.map((x) => [x.label, x.top, x.items.map((i) => i.label)])).toEqual([
+      ['第1档', true, ['爵士天使', '编舞铁男']],
+      ['第2档', false, ['永恩阿狸']]
+    ])
   })
 })

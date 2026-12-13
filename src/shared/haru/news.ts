@@ -84,6 +84,30 @@ export interface ActivityItem {
   endAt: string | null
   /** 正文里截出的一句简介 */
   summary: string
+  /** 官网公告原文地址（url 是活动页时，另给公告出处） */
+  newsUrl?: string
+}
+
+/** 活动来源说明：活动页 / 官网公告，带域名 */
+export function activitySource(a: Pick<ActivityItem, 'url'>) {
+  let host = ''
+  try {
+    host = new URL(a.url).hostname
+  } catch {
+    // 地址异常
+  }
+  const kind = /\/act\//.test(a.url) ? '官方活动页' : '官网公告'
+  return host ? `${kind} · ${host}` : kind
+}
+
+/** 只放行腾讯 / 微信自家的页面在系统浏览器打开 */
+export function isTrustedExternalUrl(url: string) {
+  try {
+    const u = new URL(url)
+    return u.protocol === 'https:' && /(^|\.)qq\.com$/.test(u.hostname)
+  } catch {
+    return false
+  }
 }
 
 export interface ActivitiesResult {

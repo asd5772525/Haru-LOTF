@@ -21,6 +21,16 @@ export interface WechatArticle {
   links: string[]
   /** 每个链接的文字（汇总文章里通常是阵容短名，如「爵士天使」），和 links 一一对应 */
   linkLabels: string[]
+  /** 每个链接所在的档位（汇总文章里「云顶S级」「A+级」或分隔图隔开的第 N 档），和 links 一一对应 */
+  linkTiers: string[]
+}
+
+/** 汇总文章里一档阵容 */
+export interface WechatTierGroup {
+  label: string
+  /** 是不是 S 级（文字写明 S 级；全靠分隔图分档时，第一档算 S 级） */
+  top: boolean
+  items: { url: string; label: string }[]
 }
 
 export function isWechatArticleUrl(url: string) {
@@ -96,8 +106,28 @@ export function parseWechatArticle(html: string, url: string): WechatArticle {
 
   const links: string[] = []
   const linkLabels: string[] = []
+  const linkTiers: string[] = []
   const seenSn = new Set<string>()
-  for (const m of section.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)) {
+  // 按顺序走一遍正文：文字标题（云顶S级：/ A+级）和细长分隔图（图里写着 S级、A级）都会开始新的一档
+  let tier = ''
+  let banners = 0
+  const re =
+    /<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>|(<img\b[^>]*>)|<[^>]+>|([^<]+)/gi
+  for (const m of section.matchAll(re)) {
+    if (m[3]) {
+      const ratio = Number(/data-ratio="([\d.]+)"/.exec(m[3])?.[1] ?? 1)
+      const w = Number(/data-w="(\d+)"/.exec(m[3])?.[1] ?? 0)
+      if (ratio > 0 && ratio < 0.15 && w >= 600) tier = `第${++banners}档`
+      continue
+    }
+    if (m[4] !== undefined) {
+      const t = decodeEntities(m[4]).trim()
+      const h = TIER_HEADING.exec(t)
+      if (h && t.length <= 24) tier = `${h[1].toUpperCase()}级`
+      else if (/^[\u4e00-\u9fa5]{2,8}[：:]$/.test(t)) tier = t.slice(0, -1) // 「专属强化：」这类小标题
+      continue
+    }
+    if (!m[1]) continue
     const href = decodeEntities(m[1]).replace(/#.*$/, '').replace(/^http:/, 'https:')
     if (!/^https:\/\/mp\.weixin\.qq\.com\/s[/?]/.test(href)) continue
     const key = wechatArticleKey(href)
@@ -105,12 +135,14 @@ export function parseWechatArticle(html: string, url: string): WechatArticle {
     seenSn.add(key)
     links.push(href)
     linkLabels.push(htmlToText(m[2]).replace(/\s+/g, ' ').trim().slice(0, 30))
+    linkTiers.push(tier)
   }
 
   return {
     url,
     links,
     linkLabels,
+    linkTiers,
     title,
     author,
     code,
@@ -118,6 +150,24 @@ export function parseWechatArticle(html: string, url: string): WechatArticle {
     imageUrls,
     text: text.slice(0, 2000)
   }
+}
+
+/** 「云顶S级：」「A+级」「T0」这类分档标题 */
+const TIER_HEADING = /^(?:云顶|金铲铲)?\s*([SAB][+\-]?|T[0-3])\s*级?\s*[:：（(]?/i
+
+/** 汇总文章按档位分组；只有分隔图没有文字时第一档当 S 级 */
+export function wechatTierGroups(a: Pick<WechatArticle, 'links' | 'linkLabels' | 'linkTiers'>) {
+  const groups: WechatTierGroup[] = []
+  a.links.forEach((url, i) => {
+    const label = a.linkTiers?.[i] || '未分档'
+    let g = groups[groups.length - 1]
+    if (!g || g.label !== label) groups.push((g = { label, top: false, items: [] }))
+    g.items.push({ url, label: a.linkLabels[i] ?? '' })
+  })
+  const named = groups.filter((g) => /^S级$/.test(g.label))
+  if (named.length) named.forEach((g) => (g.top = true))
+  else if (groups.length > 1 && !groups.some((g) => /级$/.test(g.label))) groups[0].top = true
+  return groups
 }
 
 /** 微信拦截（访问频繁 / 环境异常验证）返回的页面 */

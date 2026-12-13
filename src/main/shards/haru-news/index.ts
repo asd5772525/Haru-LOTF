@@ -17,6 +17,7 @@ import {
   findPatchNotes,
   htmlToText,
   isActivityTitle,
+  isTrustedExternalUrl,
   normalizeUrl,
   parseHeroList,
   parseNewsList,
@@ -32,7 +33,7 @@ import {
   parseWechatArticle
 } from '@shared/haru/wechat'
 import axios from 'axios'
-import { BrowserWindow, app, session } from 'electron'
+import { BrowserWindow, app, session, shell } from 'electron'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -91,6 +92,18 @@ export class HaruNewsMain implements IAkariShardInitDispose {
     this._ipc.onCall(HaruNewsMain.id, 'getActivities', (_, force?: boolean) =>
       this.getActivities(!!force)
     )
+    this._ipc.onCall(HaruNewsMain.id, 'openWechatVerify', async (_, url: string) => {
+      if (!isWechatArticleUrl(url)) return false
+      try {
+        await this._loadInWindow(url.trim(), true, 3 * 60 * 1000)
+        return true
+      } catch {
+        return false
+      }
+    })
+    this._ipc.onCall(HaruNewsMain.id, 'openExternal', (_, url: string) => {
+      if (isTrustedExternalUrl(String(url).trim())) void shell.openExternal(String(url).trim())
+    })
     this._ipc.onCall(HaruNewsMain.id, 'importWechatArticle', (_, url: string) =>
       this.importWechatArticle(url)
     )
@@ -290,7 +303,8 @@ export class HaruNewsMain implements IAkariShardInitDispose {
       cover: item.cover,
       startAt: period?.startAt ?? null,
       endAt: period?.endAt ?? null,
-      summary: summarize(text)
+      summary: summarize(text),
+      newsUrl: TENCENT_NEWS_DETAIL_URL(item.docId)
     }
   }
 
@@ -375,18 +389,19 @@ export class HaruNewsMain implements IAkariShardInitDispose {
   private _verifying: Promise<string> | null = null
 
   /**
-   * 打开微信验证窗口，用户完成验证、文章显示出来后读取页面并关闭窗口。
-   * 同一时间只开一个；用户关掉窗口或 3 分钟没过，就报「验证未完成」。
+   * 用浏览器窗口打开文章，等正文出来后读取页面并关闭窗口。
+   * visible=false：后台隐藏窗口，超时就放弃；visible=true：验证窗口，用户完成验证后自动关闭。
    */
-  private _verifyInWindow(url: string) {
-    if (this._verifying) return this._verifying.then(() => this._fetchWechatHtml(url))
-    this._verifying = new Promise<string>((resolve, reject) => {
+  private _loadInWindow(url: string, visible: boolean, timeoutMs: number) {
+    if (visible && this._verifying) return this._verifying.then(() => this._fetchWechatHtml(url))
+    const job = new Promise<string>((resolve, reject) => {
       const win = new BrowserWindow({
+        show: visible,
         width: 460,
         height: 760,
-        title: '微信要求验证：完成后会自动继续导入',
+        title: '微信要求验证：完成后会自动关闭并继续',
         autoHideMenuBar: true,
-        alwaysOnTop: true,
+        alwaysOnTop: visible,
         webPreferences: {
           partition: 'persist:haru-wechat',
           sandbox: true,
@@ -395,7 +410,7 @@ export class HaruNewsMain implements IAkariShardInitDispose {
         }
       })
       win.webContents.setUserAgent(UA)
-      // 页面里的链接一律不新开窗口
+      win.webContents.setAudioMuted(true)
       win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
       let done = false
       const finish = (err: Error | null, html?: string) => {
@@ -416,25 +431,24 @@ export class HaruNewsMain implements IAkariShardInitDispose {
             const html = await win.webContents.executeJavaScript(
               'document.documentElement.outerHTML'
             )
-            this._logger.info('Wechat verification passed')
+            if (visible) this._logger.info('Wechat verification passed')
             finish(null, String(html))
           }
         } catch {
           // 页面跳转中，下次再看
         }
-      }, 800)
-      const timeout = setTimeout(
-        () => finish(new Error('微信验证未完成（3 分钟超时），稍后再点更新会接着导入')),
-        3 * 60 * 1000
-      )
-      win.on('closed', () =>
-        finish(new Error('微信验证窗口被关掉了，验证未完成；再点更新会接着导入'))
-      )
+      }, 700)
+      const timeout = setTimeout(() => finish(new Error('微信验证未完成')), timeoutMs)
+      win.on('closed', () => finish(new Error('微信验证未完成')))
       win.loadURL(url).catch(() => {})
-    }).finally(() => {
-      this._verifying = null
     })
-    return this._verifying
+    if (visible) {
+      this._verifying = job.finally(() => {
+        this._verifying = null
+      })
+      return this._verifying
+    }
+    return job
   }
 
   async importWechatArticle(
@@ -443,10 +457,13 @@ export class HaruNewsMain implements IAkariShardInitDispose {
     if (!isWechatArticleUrl(url)) throw new Error('不是公众号文章链接（mp.weixin.qq.com/s/…）')
     let html = await this._fetchWechatHtml(url.trim())
     if (isWechatBlockedPage(html)) {
-      // 微信弹验证：开一个小窗口让用户自己点一下验证，过了之后 Cookie 存在专用会话里，
-      // 后面的文章一般就不会再要验证了
-      this._logger.info(`Wechat verification required: ${url}`)
-      html = await this._verifyInWindow(url.trim())
+      // 先在后台隐藏窗口里用完整浏览器打开一次（会跑页面脚本），很多时候这样就过了，用户无感
+      this._logger.info(`Wechat blocked, retry in hidden window: ${url}`)
+      html = await this._loadInWindow(url.trim(), false, 15000).catch(() => '')
+      if (!html || isWechatBlockedPage(html)) {
+        // 还是要验证：不弹窗，交给界面显示「去验证」，用户点了才打开验证窗口
+        throw new Error('NEED_VERIFY:微信要求验证')
+      }
     }
     const article = parseWechatArticle(String(html), url.trim())
     if (!article.title && !article.imageUrls.length) {
