@@ -11,12 +11,15 @@ import {
   isPendingReadyCheck,
   parseCommandLineCredentials,
   parseLockfile,
+  parseTftLogLine,
   phaseFromEvent,
+  phaseOfTftLobbyState,
+  TFT_AFK_READY_BODY,
   pickReadyCheckPaths
 } from '@shared/haru/tft-client'
 import axios, { type AxiosInstance } from 'axios'
 import cp from 'node:child_process'
-import { readFile } from 'node:fs/promises'
+import { open, readFile, readdir, stat } from 'node:fs/promises'
 import https from 'node:https'
 import path from 'node:path'
 import util from 'node:util'
@@ -24,6 +27,7 @@ import WebSocket from 'ws'
 
 import { AutoGameflowMain } from '../auto-gameflow'
 import { AkariIpcMain } from '../ipc'
+import { LeagueClientMain } from '../league-client'
 import { AkariLogger, LoggerFactoryMain } from '../logger-factory'
 import { WindowManagerMain } from '../window-manager'
 
@@ -32,6 +36,9 @@ const execFileAsync = util.promisify(cp.execFile)
 const SCAN_INTERVAL = 10_000
 const POLL_INTERVAL = 1_000
 const ACCEPT_COOLDOWN = 8_000
+const LOG_POLL_INTERVAL = 300
+/** 日志多久没写就当客户端没开（云顶客户端在大厅时也会不停写日志） */
+const LOG_IDLE_MS = 10 * 60_000
 
 interface ApiConn {
   cred: LocalApiCredential
@@ -74,7 +81,8 @@ export class TftClientMain implements IAkariShardInitDispose {
     private readonly _ipc: AkariIpcMain,
     loggerFactory: LoggerFactoryMain,
     private readonly _autoGameflow: AutoGameflowMain,
-    private readonly _windowManager: WindowManagerMain
+    private readonly _windowManager: WindowManagerMain,
+    private readonly _leagueClient: LeagueClientMain
   ) {
     this._logger = loggerFactory.create(TftClientMain.id)
   }
@@ -87,12 +95,14 @@ export class TftClientMain implements IAkariShardInitDispose {
     void this._scan()
     this._scanTimer = setInterval(() => void this._scan(), SCAN_INTERVAL)
     this._pollTimer = setInterval(() => void this._poll(), POLL_INTERVAL)
+    this._logTimer = setInterval(() => void this._pollLog(), LOG_POLL_INTERVAL)
   }
 
   async onDispose() {
     if (this._scanTimer) clearInterval(this._scanTimer)
     if (this._pollTimer) clearInterval(this._pollTimer)
     if (this._acceptTimer) clearTimeout(this._acceptTimer)
+    if (this._logTimer) clearInterval(this._logTimer)
     for (const c of this._conns.values()) c.ws?.close()
     this._conns.clear()
   }
@@ -107,8 +117,209 @@ export class TftClientMain implements IAkariShardInitDispose {
         paths: c.paths.length
       })),
       readyCheckPaths: [...new Set([...this._conns.values()].flatMap((c) => c.readyState))],
-      recentEventUris: [...this._seenUris].slice(-40)
+      recentEventUris: [...this._seenUris].slice(-40),
+      logFile: this._log.file,
+      clientActive: this._log.active && Date.now() - this._log.lastWriteAt < LOG_IDLE_MS,
+      lobbyState: this._log.lobbyState
     }
+  }
+
+  // -------------------------------------------------------------------------
+  // 云顶独立客户端日志：认出「对局已找到」(AFK_CHECK) 和大厅状态
+
+  private _logTimer: NodeJS.Timeout | null = null
+  private _logBusy = false
+  private _logSearchAt = 0
+  private readonly _log = {
+    file: null as string | null,
+    ino: null as number | bigint | null,
+    offset: 0,
+    carry: Buffer.alloc(0),
+    lobbyState: null as string | null,
+    active: false,
+    lastWriteAt: 0
+  }
+
+  /** 找日志文件：%LOCALAPPDATA%/TFT/Saved/Logs/TFT.log，找不到再看名字带 TFT 的目录 */
+  private async _findLogFile(): Promise<string | null> {
+    const local = process.env.LOCALAPPDATA
+    if (!local) return null
+    const candidates = [path.join(local, 'TFT', 'Saved', 'Logs', 'TFT.log')]
+    try {
+      for (const d of await readdir(local)) {
+        if (/tft|teamfight/i.test(d) && d !== 'TFT') {
+          const logs = path.join(local, d, 'Saved', 'Logs')
+          try {
+            for (const f of await readdir(logs)) {
+              if (/\.log$/i.test(f) && !/backup/i.test(f)) candidates.push(path.join(logs, f))
+            }
+          } catch {
+            // 没有这个目录
+          }
+        }
+      }
+    } catch {
+      // 读不了 LOCALAPPDATA
+    }
+    let best: { file: string; mtime: number } | null = null
+    for (const f of candidates) {
+      try {
+        const st = await stat(f)
+        if (!best || st.mtimeMs > best.mtime) best = { file: f, mtime: st.mtimeMs }
+      } catch {
+        // 不存在
+      }
+    }
+    return best?.file ?? null
+  }
+
+  private async _pollLog() {
+    if (this._logBusy) return
+    this._logBusy = true
+    try {
+      const log = this._log
+      if (!log.file) {
+        if (Date.now() - this._logSearchAt < 15_000) return
+        this._logSearchAt = Date.now()
+        log.file = await this._findLogFile()
+        if (!log.file) return
+        this._logger.info(`TFT log file: ${log.file}`)
+        log.ino = null
+      }
+
+      let st
+      try {
+        st = await stat(log.file, { bigint: false })
+      } catch {
+        log.file = null
+        return
+      }
+      // 客户端每次启动会把旧日志改名再新建：文件 ID 变了或变小了就从头读
+      const rotated = log.ino !== null && (st.ino !== log.ino || st.size < log.offset)
+      const initial = log.ino === null
+      if (rotated) {
+        this._logger.info('TFT log rotated (client restarted)')
+        log.offset = 0
+        log.carry = Buffer.alloc(0)
+      }
+      log.ino = st.ino
+      if (st.size === log.offset) return
+      log.lastWriteAt = st.mtimeMs
+
+      // 第一次打开只看最后 2 MB 用来建立当前状态，不触发接受
+      if (initial) log.offset = Math.max(0, st.size - 2 * 1024 * 1024)
+      const fh = await open(log.file, 'r')
+      let chunk: Buffer
+      try {
+        const len = Math.min(st.size - log.offset, 4 * 1024 * 1024)
+        chunk = Buffer.alloc(len)
+        await fh.read(chunk, 0, len, log.offset)
+        log.offset += len
+      } finally {
+        await fh.close()
+      }
+      const data = Buffer.concat([log.carry, chunk])
+      const lastNl = data.lastIndexOf(0x0a)
+      if (lastNl === -1) {
+        log.carry = data
+        return
+      }
+      log.carry = data.subarray(lastNl + 1)
+      const lines = data.subarray(0, lastNl).toString('utf-8').split('\n')
+      for (const line of lines) this._onLogLine(line, initial)
+    } catch (e: any) {
+      this._logger.debug?.('TFT log read failed', e?.message)
+    } finally {
+      this._logBusy = false
+    }
+  }
+
+  private _onLogLine(line: string, initial: boolean) {
+    const ev = parseTftLogLine(line)
+    if (!ev) return
+    const log = this._log
+    if (ev.kind === 'exit') {
+      log.active = false
+      log.lobbyState = null
+      if (!initial) this._logger.info('TFT client exited')
+      if (!initial) this._onPhase('None', 'TFT.log')
+      return
+    }
+    log.active = true
+    if (ev.kind === 'lobby') {
+      if (ev.state === log.lobbyState) return
+      log.lobbyState = ev.state
+      if (!initial) {
+        this._logger.info(`TFT lobby state: ${ev.state}`)
+        this._onPhase(phaseOfTftLobbyState(ev.state), 'TFT.log')
+      } else {
+        this._status.phase = phaseOfTftLobbyState(ev.state)
+      }
+      return
+    }
+    if (ev.kind === 'party' && !initial) {
+      this._logger.info(`TFT party event: ${ev.name}`)
+      if (ev.name === 'AFK_CHECK') this._onAfkCheck()
+    }
+  }
+
+  /** 对局已找到：按 LCU 给的大区服务地址和会话令牌接受（云顶客户端自己点「接受」也是这个请求） */
+  private _onAfkCheck() {
+    this._status.lastReadyCheckAt = Date.now()
+    if (!this._autoGameflow.settings.autoAcceptEnabled) return
+    if (this._acceptTimer) return
+    // 云顶确认只有约 10 秒，延迟最多 6 秒
+    const delay = Math.min(6000, Math.max(0, this._autoGameflow.settings.autoAcceptDelaySeconds * 1000))
+    this._logger.info(`TFT match found (AFK_CHECK), accepting in ${delay} ms`)
+    this._acceptTimer = setTimeout(async () => {
+      this._acceptTimer = null
+      this._lastAcceptAt = Date.now()
+      this._status.lastAcceptAt = Date.now()
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const status = await this._sgpAccept()
+          this._status.lastAcceptResult = `ok ${status} indicateAfkReadiness`
+          this._logger.info(`TFT match accepted: indicateAfkReadiness -> ${status}`)
+          return
+        } catch (e: any) {
+          this._status.lastAcceptResult = `fail ${e?.message ?? e}`
+          this._logger.warn(`TFT accept failed (attempt ${attempt + 1}): ${this._status.lastAcceptResult}`)
+          await new Promise((r) => setTimeout(r, 500))
+        }
+      }
+    }, delay)
+  }
+
+  private async _sgpAccept(): Promise<number> {
+    let http
+    try {
+      http = this._leagueClient.http
+    } catch {
+      throw new Error('英雄联盟客户端未连接（接受云顶对局要用它的会话）')
+    }
+    const [edge, token] = await Promise.all([
+      http
+        .get('/lol-client-config/v3/client-config/lol.client_settings.league_edge.url')
+        .then((r) => r.data),
+      http.get('/lol-league-session/v1/league-session-token').then((r) => r.data)
+    ])
+    if (typeof edge !== 'string' || !/^https:\/\//.test(edge)) throw new Error('读不到大区服务地址')
+    if (typeof token !== 'string' || !token) throw new Error('读不到会话令牌')
+    const res = await axios.post(
+      `${edge.replace(/\/+$/, '')}/team-builder-ledge/v3/indicateAfkReadiness`,
+      TFT_AFK_READY_BODY,
+      {
+        timeout: 5000,
+        proxy: false,
+        validateStatus: () => true,
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }
+      }
+    )
+    if (res.status < 200 || res.status >= 300) {
+      const d = res.data as any
+      throw new Error(`HTTP ${res.status} ${[d?.errorCode, d?.message].filter(Boolean).join(' ')}`)
+    }
+    return res.status
   }
 
   // -------------------------------------------------------------------------

@@ -116,6 +116,19 @@
           </div>
         </div>
       </div>
+      <!-- 只有阵容图、没解析出棋子（比如导入时没连客户端）：收起时也直接显示图 -->
+      <div v-else-if="lineup && (lineup.images ?? []).length" class="ov-detail">
+        <img
+          v-for="(img, i) in lineup.images"
+          :key="`cimg${i}`"
+          class="ov-image"
+          :src="img"
+          draggable="false"
+        />
+      </div>
+      <div v-else-if="lineup" class="ov-empty">
+        这套阵容没有棋子信息和阵容图。连上客户端后在「我的阵容」里重新设为小窗即可。
+      </div>
       <div v-else class="ov-empty">
         还没有选定阵容。<br />在 Haru-LOTF「云顶之弈」里点阵容的「设为小窗阵容」。
       </div>

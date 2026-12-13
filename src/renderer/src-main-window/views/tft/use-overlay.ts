@@ -4,7 +4,13 @@ import { useTftOverlayWindowStore } from '@renderer-shared/shards/window-manager
 import { buildOverlayLineup } from '@shared/tft/lineup-insights'
 import type { TftLineup } from '@shared/tft/tencent-data'
 
+import { compressImage, dataUrlToBlob } from './use-my-lineups'
 import { useTftData } from './use-tft-data'
+
+async function shrinkDataUrl(src: string, maxSide: number, quality: number) {
+  if (!src.startsWith('data:')) return src
+  return compressImage(dataUrlToBlob(src), maxSide, quality)
+}
 
 /** 「设为小窗阵容」：把阵容快照写给置顶小窗（小窗只显示，不读游戏） */
 export function useOverlay() {
@@ -31,8 +37,16 @@ export function useOverlay() {
       needLevel: null,
       dTimeInfo: ''
     } as unknown as TftLineup, chessById.value, equipByKey.value)
-    // 小窗只放前两张，避免设置文件过大
-    await wm.tftOverlayWindow.setLineup({ ...snapshot, images: images.slice(0, 2) })
+    // 小窗只放前两张，并缩到 1000 像素宽，避免设置文件过大、小窗加载慢
+    const small: string[] = []
+    for (const src of images.slice(0, 2)) {
+      try {
+        small.push(await shrinkDataUrl(src, 1000, 0.82))
+      } catch {
+        small.push(src)
+      }
+    }
+    await wm.tftOverlayWindow.setLineup({ ...snapshot, images: small })
     return true
   }
 

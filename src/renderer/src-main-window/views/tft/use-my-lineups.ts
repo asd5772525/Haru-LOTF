@@ -1,5 +1,5 @@
 import { decodeTeamCode, resolveTeamCode } from '@shared/tft/team-code'
-import { shallowRef } from 'vue'
+import { shallowRef, toRaw } from 'vue'
 
 import { useTftData } from './use-tft-data'
 
@@ -29,6 +29,9 @@ export interface MyLineup {
   /** 来源档位，如「S级」 */
   tier?: string
 }
+
+/** IndexedDB 不能存 Vue 的响应式代理（报 could not be cloned），存之前转成普通对象 */
+const plain = (x: MyLineup): MyLineup => JSON.parse(JSON.stringify(toRaw(x)))
 
 const orderOf = (x: MyLineup) => x.order ?? x.createdAt
 
@@ -78,6 +81,16 @@ async function reload() {
 }
 
 /** 图片压缩：最长边 1600px，JPEG 0.85 */
+/** data: URL 转 Blob（不用 fetch，CSP 的 connect-src 不放行 data:） */
+export function dataUrlToBlob(dataUrl: string) {
+  const [head, b64] = dataUrl.split(',')
+  const type = /data:([^;]+)/.exec(head)?.[1] ?? 'image/jpeg'
+  const bin = atob(b64)
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  return new Blob([bytes], { type })
+}
+
 export async function compressImage(file: Blob, maxSide = 1600, quality = 0.85) {
   const bitmap = await createImageBitmap(file)
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
@@ -126,7 +139,7 @@ export function useMyLineups() {
       articleKey: item.articleKey ?? old?.articleKey,
       tier: item.tier ?? old?.tier
     }
-    await tx('readwrite', (s) => s.put(record))
+    await tx('readwrite', (s) => s.put(plain(record)))
     await reload()
     return record
   }
@@ -137,12 +150,12 @@ export function useMyLineups() {
   }
 
   const markUsed = async (item: MyLineup) => {
-    await tx('readwrite', (s) => s.put({ ...item, images: [...item.images], usedAt: Date.now() }))
+    await tx('readwrite', (s) => s.put(plain({ ...item, usedAt: Date.now() })))
     await reload()
   }
 
   const put = (item: MyLineup) =>
-    tx('readwrite', (s) => s.put({ ...item, images: [...item.images], heroIds: [...item.heroIds] }))
+    tx('readwrite', (s) => s.put(plain(item)))
 
   const togglePin = async (item: MyLineup) => {
     await put({ ...item, pinned: !item.pinned })
@@ -179,7 +192,7 @@ export function useMyLineups() {
       if (item.heroIds.length) continue
       const heroIds = decodeHeroes(item.code)
       if (heroIds.length) {
-        await tx('readwrite', (s) => s.put({ ...item, images: [...item.images], heroIds }))
+        await tx('readwrite', (s) => s.put(plain({ ...item, heroIds })))
       }
     }
     await reload()

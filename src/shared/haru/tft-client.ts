@@ -147,4 +147,59 @@ export interface TftClientStatus {
   lastReadyCheckAt: number | null
   lastAcceptAt: number | null
   lastAcceptResult: string | null
+  /** 正在读的云顶客户端日志；null = 没找到 */
+  logFile?: string | null
+  /** 云顶客户端是否开着（日志里最后不是退出） */
+  clientActive?: boolean
+  /** 日志里最后的大厅状态（ETFTLobbyState） */
+  lobbyState?: string | null
+}
+
+// ---------------------------------------------------------------------------
+// 云顶独立客户端（虚幻引擎）日志
+// 客户端不开本机接口给第三方，但会把大厅状态和服务端推送写进
+// %LOCALAPPDATA%/TFT/Saved/Logs/TFT.log，例如：
+//   Entering LobbyState[ETFTLobbyState::Matchmaking]
+//   TFTPartiesService_0: Event[AFK_CHECK] received      ← 对局已找到（确认框）
+
+export type TftLogEvent =
+  | { kind: 'lobby'; state: string }
+  | { kind: 'party'; name: string }
+  | { kind: 'joining' }
+  | { kind: 'exit' }
+
+export function parseTftLogLine(line: string): TftLogEvent | null {
+  let m = /Entering LobbyState\[ETFTLobbyState::(\w+)\]/.exec(line)
+  if (m) return { kind: 'lobby', state: m[1] }
+  m = /PartiesService\w*: Event\[(\w+)\] received/.exec(line)
+  if (m) return { kind: 'party', name: m[1] }
+  if (/Joining game server at Host\[/.test(line)) return { kind: 'joining' }
+  if (/LogExit: Exiting\./.test(line)) return { kind: 'exit' }
+  return null
+}
+
+/** 云顶客户端大厅状态 → 和 LCU 一样的阶段名（小窗、顶栏都按这个判断） */
+export function phaseOfTftLobbyState(state: string): string {
+  switch (state) {
+    case 'Matchmaking':
+      return 'Matchmaking'
+    case 'InGame':
+      return 'InProgress'
+    case 'Reconnect':
+      return 'Reconnect'
+    case 'EndOfGameInterstitial':
+    case 'EndOfGameSummary':
+      return 'EndOfGame'
+    default:
+      return 'Lobby' // Frontend / SoloMode / SocialMode 等
+  }
+}
+
+/** 接受对局的请求体（云顶不选英雄、技能，其余留空） */
+export const TFT_AFK_READY_BODY = {
+  additionalInventoryJWT: '',
+  afkReady: true,
+  initialSpellIds: [] as number[],
+  lastSelectedSkinIdByChampionId: {},
+  simplifiedInventoryJWT: ''
 }

@@ -29,6 +29,7 @@ import {
 import {
   type WechatArticle,
   isWechatArticleUrl,
+  unwrapWechatUrl,
   isWechatBlockedPage,
   parseWechatArticle
 } from '@shared/haru/wechat'
@@ -92,7 +93,8 @@ export class HaruNewsMain implements IAkariShardInitDispose {
     this._ipc.onCall(HaruNewsMain.id, 'getActivities', (_, force?: boolean) =>
       this.getActivities(!!force)
     )
-    this._ipc.onCall(HaruNewsMain.id, 'openWechatVerify', async (_, url: string) => {
+    this._ipc.onCall(HaruNewsMain.id, 'openWechatVerify', async (_, rawUrl: string) => {
+      const url = unwrapWechatUrl(rawUrl) ?? rawUrl
       if (!isWechatArticleUrl(url)) return false
       try {
         await this._loadInWindow(url.trim(), true, 3 * 60 * 1000)
@@ -452,8 +454,10 @@ export class HaruNewsMain implements IAkariShardInitDispose {
   }
 
   async importWechatArticle(
-    url: string
+    rawUrl: string
   ): Promise<WechatArticle & { images: string[]; failedImages: number }> {
+    // 验证页链接（wappoc_appmsgcaptcha?target_url=…）先还原成文章地址
+    const url = unwrapWechatUrl(rawUrl) ?? rawUrl
     if (!isWechatArticleUrl(url)) throw new Error('不是公众号文章链接（mp.weixin.qq.com/s/…）')
     let html = await this._fetchWechatHtml(url.trim())
     if (isWechatBlockedPage(html)) {

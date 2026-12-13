@@ -50,7 +50,7 @@ auto-select-main:
 self-update-main:
   title: 自动更新
   start-update: $t(common:appName) 更新已开始
-  updateOnQuit: 更新已下载完成，关闭应用后执行更新流程
+  updateOnQuit: 更新已下载完成，3 秒后自动关闭并安装，装完会重新打开
   lastUpdateSuccess: 已成功更新到 {{version}}
 
 auto-champ-config-main:

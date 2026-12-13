@@ -235,7 +235,11 @@
                 <span v-if="item.tier" class="tier-mark">{{ item.tier }}</span>
                 <span class="flex-1 truncate font-bold" :title="item.name">{{ item.name }}</span>
                 <CopyButton label="使用" :action="() => use(item)" />
-                <OverlayButton :title="item.name" :hero-ids="item.heroIds" :images="item.images" />
+                <OverlayButton
+                  :title="item.name"
+                  :hero-ids="item.heroIds.length ? item.heroIds : decodeHeroes(item.code)"
+                  :images="item.images"
+                />
               </div>
               <div
                 v-if="item.images.length && item.heroIds.length"
@@ -326,7 +330,7 @@ import {
 } from '@shared/haru/wechat'
 
 import TftChampionAvatar from './TftChampionAvatar.vue'
-import { type MyLineup, compressImage, useMyLineups } from './use-my-lineups'
+import { type MyLineup, compressImage, dataUrlToBlob, useMyLineups } from './use-my-lineups'
 import { useTeamCode } from './use-team-code'
 import { useTftData } from './use-tft-data'
 
@@ -342,7 +346,8 @@ const {
   backfillHeroes,
   togglePin,
   move,
-  removeWhere
+  removeWhere,
+  decodeHeroes
 } = useMyLineups()
 
 const looseChess = computed(
@@ -421,14 +426,6 @@ const wechatUrl = ref('')
 const importing = ref(false)
 const importedNote = ref('')
 
-const dataUrlToBlob = (dataUrl: string) => {
-  const [head, b64] = dataUrl.split(',')
-  const type = /data:([^;]+)/.exec(head)?.[1] ?? 'image/jpeg'
-  const bin = atob(b64)
-  const bytes = new Uint8Array(bin.length)
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-  return new Blob([bytes], { type })
-}
 
 type ImportedArticle = WechatArticle & { images: string[]; failedImages: number }
 

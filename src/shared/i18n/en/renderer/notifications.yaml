@@ -87,6 +87,6 @@ selfUpdate:
   tasks:
     title: Self Update
     start-update: Starting update $t(common:appName)
-    updateOnQuit: Updated Applied. Restart the application to apply the update
+    updateOnQuit: Update downloaded. Closing in 3 seconds to install, then reopening
     lastUpdateFailed: The last update failed, please check the logs and try to download the latest version from the official repository
     lastUpdateSuccess: Updated to {{version}}

@@ -6,6 +6,7 @@ import {
   isWechatBlockedPage,
   originalImageUrl,
   parseWechatArticle,
+  unwrapWechatUrl,
   wechatArticleKey,
   wechatTierGroups
 } from './wechat'
@@ -103,5 +104,21 @@ describe('wechat collection tiers', () => {
       ['第1档', true, ['爵士天使', '编舞铁男']],
       ['第2档', false, ['永恩阿狸']]
     ])
+  })
+})
+
+describe('wechat captcha link', () => {
+  const cap =
+    'https://mp.weixin.qq.com/mp/wappoc_appmsgcaptcha?poc_token=HHclHmujKKQAPfMy1GN06bdL6WRQAbuyYjBw6JHx&target_url=https%3A%2F%2Fmp.weixin.qq.com%2Fs%3F__biz%3DMjM5ODUzNDk4NA%3D%3D%26mid%3D2247626420%26idx%3D2%26sn%3Ddf8b591713c147efee36b6468a418a2c%26token%3D2037506528%26lang%3Dzh_CN%26scene%3D21#wechat_redirect'
+  it('unwraps target_url to the article', () => {
+    const url = unwrapWechatUrl(cap)!
+    expect(url).toMatch(/^https:\/\/mp\.weixin\.qq\.com\/s\?/)
+    expect(url).toContain('sn=df8b591713c147efee36b6468a418a2c')
+    expect(url).not.toContain('token=')
+    expect(wechatArticleKey(url)).toBe('df8b591713c147efee36b6468a418a2c')
+    expect(findWechatUrl(`看这个 ${cap} 谢谢`)).toBe(url)
+  })
+  it('rejects other mp pages', () => {
+    expect(unwrapWechatUrl('https://mp.weixin.qq.com/mp/profile_ext?action=home')).toBeNull()
   })
 })

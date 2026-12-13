@@ -150,10 +150,38 @@ const router = useRouter()
 const isMeRoute = computed(() => ME_ROUTE_NAMES.has(route.name as string))
 
 /** 当前对局所在的世界（有对局时） */
+// 云顶独立客户端连接状态（云顶 18.6 起不在英雄联盟客户端里，自动接受要连它自己的接口）
+const ipc = useInstance(AkariIpcRenderer)
+const tftStatus = shallowRef<TftClientStatus | null>(null)
+useIntervalFn(
+  async () => {
+    try {
+      tftStatus.value = await ipc.call<TftClientStatus>(TFT_CLIENT_NAMESPACE, 'getStatus')
+    } catch {
+      tftStatus.value = null
+    }
+  },
+  3000,
+  { immediateCallback: true }
+)
+// 云顶独立客户端状态（主进程读云顶客户端日志得到；英雄联盟客户端里看不到云顶）
+const tftLive = computed(() => {
+  const st = tftStatus.value
+  return !!st?.clientActive && !!st.lobbyState
+})
+
 const liveWorld = computed(() => {
   const phase = lcs.gameflow.phase
-  if (!phase || phase === 'None') return null
-  return worldOfGameMode(lcs.gameflow.session?.gameData?.queue?.gameMode)
+  const lcuWorld =
+    phase && phase !== 'None'
+      ? worldOfGameMode(
+          lcs.gameflow.session?.gameData?.queue?.gameMode ?? lcs.lobby.lobby?.gameConfig?.gameMode
+        )
+      : null
+  // 英雄联盟客户端里正在大乱斗房间 / 对局 → 大乱斗；否则云顶客户端开着 → 云顶
+  if (lcuWorld) return lcuWorld
+  if (tftLive.value) return 'tft' as const
+  return null
 })
 
 const currentWorld = computed<World | 'events' | null>(() => {
@@ -186,30 +214,15 @@ watch(
 const steps = computed(() => worldSteps(railWorld.value))
 const stepIndex = computed(() => gameflowStepIndex(lcs.gameflow.phase, railWorld.value))
 
-// 云顶独立客户端连接状态（云顶 18.6 起不在英雄联盟客户端里，自动接受要连它自己的接口）
-const ipc = useInstance(AkariIpcRenderer)
-const tftStatus = shallowRef<TftClientStatus | null>(null)
-useIntervalFn(
-  async () => {
-    if (currentWorld.value !== 'tft') return
-    try {
-      tftStatus.value = await ipc.call<TftClientStatus>(TFT_CLIENT_NAMESPACE, 'getStatus')
-    } catch {
-      tftStatus.value = null
-    }
-  },
-  5000,
-  { immediateCallback: true }
-)
 const autoAcceptTitle = computed(() => {
   if (currentWorld.value !== 'tft') return '匹配成功时自动接受'
   const st = tftStatus.value
   if (!st) return '匹配成功时自动接受（云顶客户端：检测中）'
-  const live = st.apis.filter((a) => a.connected)
   const lines = [
     '匹配成功时自动接受',
-    live.length ? `云顶/Riot 客户端接口：已连 ${live.length} 个` : '云顶客户端：还没找到（开着云顶客户端时会自动连）',
-    st.readyCheckPaths.length ? `确认框接口：${st.readyCheckPaths.join('、')}` : '确认框接口：等第一次匹配时认出',
+    st.logFile
+      ? `云顶客户端：${st.clientActive ? `已识别（${st.lobbyState ?? '大厅'}）` : '未运行'}`
+      : '云顶客户端：还没找到日志（打开云顶客户端后自动识别）',
     st.lastAcceptResult ? `上次接受：${st.lastAcceptResult}` : ''
   ]
   return lines.filter(Boolean).join('\n')

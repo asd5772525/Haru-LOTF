@@ -42,10 +42,36 @@ export function isWechatArticleUrl(url: string) {
   }
 }
 
-/** 从粘贴的一段文字里找出第一条公众号文章链接 */
+/**
+ * 微信验证页 / 跳转页（如 /mp/wappoc_appmsgcaptcha?...&target_url=文章地址）还原成文章地址；
+ * 本来就是文章地址的原样返回，认不出的返回 null
+ */
+export function unwrapWechatUrl(url: string): string | null {
+  const raw = url.trim()
+  if (isWechatArticleUrl(raw)) return raw
+  try {
+    const u = new URL(raw)
+    if (u.hostname !== 'mp.weixin.qq.com') return null
+    const target = u.searchParams.get('target_url') ?? u.searchParams.get('url')
+    if (!target) return null
+    const t = new URL(target, 'https://mp.weixin.qq.com')
+    t.protocol = 'https:'
+    // 去掉跳转页带的一次性参数，只留文章本身的
+    for (const k of ['token', 'lang', 'poc_token']) t.searchParams.delete(k)
+    const out = t.toString()
+    return isWechatArticleUrl(out) ? out : null
+  } catch {
+    return null
+  }
+}
+
+/** 从粘贴的一段文字里找出第一条公众号文章链接（也认验证页链接，自动还原成文章地址） */
 export function findWechatUrl(text: string) {
-  const m = /https:\/\/mp\.weixin\.qq\.com\/s[^\s"'<>，。]*/.exec(text)
-  return m && isWechatArticleUrl(m[0]) ? m[0] : null
+  for (const m of text.matchAll(/https?:\/\/mp\.weixin\.qq\.com\/[^\s"'<>，。]*/g)) {
+    const url = unwrapWechatUrl(m[0])
+    if (url) return url
+  }
+  return null
 }
 
 function jsString(html: string, name: string) {
@@ -93,7 +119,10 @@ export function parseWechatArticle(html: string, url: string): WechatArticle {
   }
 
   const text = htmlToText(section.replace(/^[^>]*>/, ''))
-  const code = /0[0-9a-f]{20,}TFTSet\d+/i.exec(text)?.[0] ?? ''
+  // v2 阵容码固定 02 + 30 位十六进制；前面紧挨着的数字/字母不算进去
+  const code =
+    (/02[0-9a-f]{30}TFTSet\d+(?:_Act\d+)?/i.exec(text) ??
+      /01[0-9a-f]{20}TFTSet\d+(?:_Act\d+)?/i.exec(text))?.[0] ?? ''
 
   let mobileCode = ''
   const shovel = text.search(/铲/)

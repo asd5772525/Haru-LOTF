@@ -28,6 +28,9 @@ import {
 } from './platform'
 import { createApplyUpdaterArguments } from './updater-command'
 
+/** 下载完成到自动关闭的间隔，留时间看到提示 */
+const AUTO_QUIT_DELAY_MS = 3000
+
 interface UpdateJob {
   abortController: AbortController
   canceled: boolean
@@ -428,6 +431,9 @@ export class SelfUpdateExecutor {
       fileSize: 0
     })
 
+    // 下载完直接关闭应用执行更新（更新程序带 --launch，装完会自动重新打开）
+    this._scheduleAutoQuit(job)
+
     this._updateCancelFn = () => {
       job.canceled = true
       job.abortController.abort()
@@ -442,6 +448,10 @@ export class SelfUpdateExecutor {
 
       this._updateCancelFn = null
       this._updateOnQuitFn = null
+      if (this._autoQuitTimer) {
+        clearTimeout(this._autoQuitTimer)
+        this._autoQuitTimer = null
+      }
       if (this._currentJob === job) {
         this._currentJob = null
       }
@@ -453,6 +463,21 @@ export class SelfUpdateExecutor {
         `Deleting update archive ${archivePath}`
       )
     }
+  }
+
+  private _autoQuitTimer: NodeJS.Timeout | null = null
+
+  private _scheduleAutoQuit(job: UpdateJob) {
+    if (!shouldLaunchUpdaterOnQuit(app.isPackaged)) return
+    if (this._autoQuitTimer) clearTimeout(this._autoQuitTimer)
+    this._context.logger.info(`Update downloaded, quitting in ${AUTO_QUIT_DELAY_MS} ms to apply`)
+    this._autoQuitTimer = setTimeout(() => {
+      this._autoQuitTimer = null
+      // 用户在倒计时里取消了更新就不关
+      if (job.canceled || this._updateOnQuitFn === null) return
+      if (this._context.state.updateProgressInfo?.phase !== 'waiting-for-restart') return
+      app.quit()
+    }, AUTO_QUIT_DELAY_MS)
   }
 
   private _createNotification(title = 'Haru-LOTF', text: string) {

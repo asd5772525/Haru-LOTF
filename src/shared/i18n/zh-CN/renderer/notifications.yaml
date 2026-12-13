@@ -87,6 +87,6 @@ selfUpdate:
   tasks:
     title: 自动更新
     start-update: $t(common:appName) 更新已开始
-    updateOnQuit: 更新已下载完成，关闭应用后执行更新流程
+    updateOnQuit: 更新已下载完成，3 秒后自动关闭并安装，装完会重新打开
     lastUpdateFailed: 上一次自动更新没有成功，请检查相关日志，并尝试在仓库重新下载最新版本
     lastUpdateSuccess: 已成功更新到 {{version}}

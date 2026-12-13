@@ -82,3 +82,25 @@ describe('tft client local api', () => {
     expect(isInGamePhase('Lobby')).toBe(false)
   })
 })
+
+import { parseTftLogLine, phaseOfTftLobbyState } from './tft-client'
+
+describe('TFT standalone client log', () => {
+  it('parses lobby states and party events', () => {
+    expect(
+      parseTftLogLine('[2026.12.13-04.55.01:123][ 12]LogTFT: Entering LobbyState[ETFTLobbyState::Matchmaking]')
+    ).toEqual({ kind: 'lobby', state: 'Matchmaking' })
+    expect(parseTftLogLine('LogTFTParties: TFTPartiesService_0: Event[AFK_CHECK] received')).toEqual({
+      kind: 'party',
+      name: 'AFK_CHECK'
+    })
+    expect(parseTftLogLine('LogNet: Joining game server at Host[1.2.3.4]')).toEqual({ kind: 'joining' })
+    expect(parseTftLogLine('LogExit: Exiting.')).toEqual({ kind: 'exit' })
+    expect(parseTftLogLine('LogTemp: something else')).toBeNull()
+  })
+  it('maps lobby states to phases', () => {
+    expect(phaseOfTftLobbyState('InGame')).toBe('InProgress')
+    expect(phaseOfTftLobbyState('SoloMode')).toBe('Lobby')
+    expect(phaseOfTftLobbyState('EndOfGameSummary')).toBe('EndOfGame')
+  })
+})
