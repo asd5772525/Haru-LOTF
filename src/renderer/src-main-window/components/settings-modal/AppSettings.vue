@@ -30,17 +30,6 @@
           </NRadioGroup>
         </SettingsRow>
         <SettingsRow
-          label="侧栏显示文字"
-          label-description="展开左侧栏，图标旁显示页面名称；关闭时鼠标悬停图标显示名称"
-          :label-width="400"
-        >
-          <NSwitch
-            size="small"
-            :value="!muis.frontendSettings.sidebarCollapsed"
-            @update:value="(v) => (muis.frontendSettings.sidebarCollapsed = !v)"
-          />
-        </SettingsRow>
-        <SettingsRow
           label="语言 / Language"
           label-description="设置应用的主语言 / Set primary language"
           :label-width="400"

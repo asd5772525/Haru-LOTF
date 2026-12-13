@@ -12,12 +12,8 @@
 
     <SetupInAppScope />
 
-    <div class="app-frame__left">
-      <Sidebar />
-    </div>
-
     <div class="app-frame__right">
-      <MainWindowTitlebar />
+      <TopBar />
 
       <div class="app-frame__right-content" ref="contentEl">
         <RouterView v-slot="{ Component }">
@@ -69,11 +65,10 @@ import { useElementSize } from '@vueuse/core'
 import { useTranslation } from 'i18next-vue'
 import { computed, onBeforeUnmount, ref, useTemplateRef, watchEffect } from 'vue'
 
-import Sidebar from '@main-window/components/sidebar/Sidebar.vue'
+import TopBar from '@main-window/components/topbar/TopBar.vue'
 
 import MainWindowCloseConfirmModal from './components/MainWindowCloseConfirmModal.vue'
 import SettingsModal from './components/settings-modal/SettingsModal.vue'
-import MainWindowTitlebar from './components/titlebar/MainWindowTitlebar.vue'
 import { useMicaAvailability } from './composables/useMicaAvailability'
 import { provideMainWindowAppContext } from './context'
 import { MainWindowUiRenderer } from './shards/main-window-ui'
@@ -156,16 +151,6 @@ app.onApplicationMenuSettingsClick(() => {
       radial-gradient(900px 500px at 85% -10%, rgba(212, 175, 55, 0.07), transparent 60%),
       radial-gradient(700px 400px at -10% 110%, rgba(212, 175, 55, 0.04), transparent 60%),
       var(--la-background-color-primary);
-  }
-
-  .app-frame__left {
-    background-color: rgba(0, 0, 0, 0.45);
-    border-right: 1px solid rgba(212, 175, 55, 0.12);
-    z-index: 10;
-
-    [data-theme='dark'] & {
-      background-color: rgba(0, 0, 0, 0.45);
-    }
   }
 
   .app-frame__right {

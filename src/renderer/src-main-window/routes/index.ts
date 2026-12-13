@@ -1,8 +1,10 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 
+import { lastWorld } from '@main-window/components/topbar/world'
+import Aram from '@main-window/views/aram/Aram.vue'
 import Automation from '@main-window/views/automation/Automation.vue'
+import Me from '@main-window/views/me/Me.vue'
 import OngoingGame from '@main-window/views/ongoing-game/OngoingGame.vue'
-import OpggPage from '@main-window/views/opgg/OpggPage.vue'
 import PlayerTabs from '@main-window/views/player-tabs/PlayerTabs.vue'
 import Tft from '@main-window/views/tft/Tft.vue'
 import Toolkit from '@main-window/views/toolkit/Toolkit.vue'
@@ -10,31 +12,24 @@ import Toolkit from '@main-window/views/toolkit/Toolkit.vue'
 // console.log(import.meta.env.BASE_URL)
 const router = createRouter({
   history: createWebHashHistory(),
+  // 顶层只有三处：两个世界（大乱斗 / 云顶）和「我的」。
+  // 原来的战绩、当前对局、自动化、工具都收进「我的」，路由名不变，旧的跳转照样能用
   routes: [
     {
       path: '/',
       name: 'root',
-      redirect: { name: 'player-tabs' }
+      redirect: () => ({ name: lastWorld() })
     },
     {
-      name: 'player-tabs',
-      path: '/player-tabs/:sgpServerId?/:puuid?',
-      component: PlayerTabs
+      name: 'aram',
+      path: '/aram',
+      component: Aram
     },
     {
-      name: 'ongoing-game',
-      path: '/ongoing-game',
-      component: OngoingGame
-    },
-    {
-      name: 'toolkit',
-      path: '/toolkit/:section?',
-      component: Toolkit
-    },
-    {
+      // 原「英雄数据」页并入大乱斗
       name: 'opgg',
       path: '/opgg',
-      component: OpggPage
+      redirect: { name: 'aram' }
     },
     {
       name: 'tft',
@@ -42,9 +37,31 @@ const router = createRouter({
       component: Tft
     },
     {
-      name: 'automation',
-      path: '/automation/:section?',
-      component: Automation
+      path: '/me',
+      component: Me,
+      children: [
+        { path: '', name: 'me', redirect: { name: 'player-tabs' } },
+        {
+          name: 'player-tabs',
+          path: 'history/:sgpServerId?/:puuid?',
+          component: PlayerTabs
+        },
+        {
+          name: 'ongoing-game',
+          path: 'ongoing',
+          component: OngoingGame
+        },
+        {
+          name: 'automation',
+          path: 'automation/:section?',
+          component: Automation
+        },
+        {
+          name: 'toolkit',
+          path: 'toolkit/:section?',
+          component: Toolkit
+        }
+      ]
     }
   ]
 })

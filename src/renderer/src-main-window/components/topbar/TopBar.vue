@@ -1,0 +1,436 @@
+<template>
+  <header class="topbar" :class="{ 'is-mac': as.isMacOS }">
+    <div class="brand">
+      <img :src="logo" alt="" />
+      <span>HARU</span>
+    </div>
+
+    <!-- 两个世界 -->
+    <nav class="worlds">
+      <button
+        v-for="w in WORLDS"
+        :key="w.key"
+        class="worlds__item"
+        :class="{ 'is-on': currentWorld === w.key }"
+        @click="goWorld(w.key)"
+      >
+        {{ w.name }}
+        <i v-if="liveWorld === w.key && currentWorld !== w.key" class="worlds__live" />
+      </button>
+    </nav>
+
+    <!-- 对局阶段 -->
+    <div v-if="lcs.isConnected" class="rail">
+      <template v-for="(step, i) in steps" :key="step">
+        <span v-if="i" class="rail__bar" />
+        <span class="rail__step" :class="{ 'is-done': i < stepIndex, 'is-now': i === stepIndex }"
+          ><i />{{ step }}</span
+        >
+      </template>
+    </div>
+    <div v-else class="rail rail--off">
+      {{ lcs.isInConnectionLoop ? '正在连接客户端…' : '未连接游戏客户端' }}
+    </div>
+
+    <div class="spacer" />
+
+    <!-- 复活倒计时 -->
+    <div v-if="rts.settings.enabled && rts.info.isDead" class="pill pill--warn">
+      复活 {{ Math.ceil(rts.info.timeLeft) }} 秒
+    </div>
+
+    <!-- 常用开关 -->
+    <button
+      class="pill"
+      :class="{ 'is-on': ags.settings.autoAcceptEnabled }"
+      title="匹配成功时自动接受"
+      @click="gameflow.setAutoAcceptEnabled(!ags.settings.autoAcceptEnabled)"
+    >
+      <b class="switch" />自动接受
+    </button>
+    <button
+      v-if="currentWorld === 'tft'"
+      class="pill"
+      :class="{ 'is-on': tows.settings.autoShowInTft }"
+      title="进入云顶对局时自动显示置顶小窗（游戏需用无边框模式）"
+      @click="wm.tftOverlayWindow.setAutoShowInTft(!tows.settings.autoShowInTft)"
+    >
+      <b class="switch" />对局小窗
+    </button>
+    <button
+      v-else-if="currentWorld === 'aram'"
+      class="pill"
+      :class="{ 'is-on': !ass.temporarilyDisabled }"
+      title="按「自动化 → 自动选择」里的配置自动选英雄 / 换替补席"
+      @click="autoSelect.setTemporarilyDisabled(!ass.temporarilyDisabled)"
+    >
+      <b class="switch" />自动选人
+    </button>
+
+    <!-- 我的 -->
+    <button class="me" :class="{ 'is-on': isMeRoute }" @click="goMe">
+      <LcuImage
+        v-if="lcs.summoner.me"
+        class="me__avatar"
+        :src="profileIconUri(lcs.summoner.me.profileIconId)"
+      />
+      <span v-else class="me__avatar me__avatar--empty" />
+      <span class="me__text">
+        <StreamerModeMaskedText>
+          <template #masked>我的</template>
+          <span>{{ lcs.summoner.me?.gameName ?? '我的' }}</span>
+        </StreamerModeMaskedText>
+        <small>{{ lcs.isConnected ? '已连接 · 我的' : '战绩 · 工具 · 设置' }}</small>
+      </span>
+      <i class="me__dot" :class="{ 'is-off': !lcs.isConnected }" />
+    </button>
+
+    <CommonButtons />
+    <TrafficButtons v-if="!as.isMacOS" class="traffic" />
+  </header>
+</template>
+
+<script setup lang="ts">
+import logo from '@renderer-shared/assets/icon/haru-lotf.png'
+import LcuImage from '@renderer-shared/components/LcuImage.vue'
+import StreamerModeMaskedText from '@renderer-shared/components/StreamerModeMaskedText.vue'
+import { useInstance } from '@renderer-shared/shards'
+import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
+import { AutoGameflowRenderer } from '@renderer-shared/shards/auto-gameflow'
+import { useAutoGameflowStore } from '@renderer-shared/shards/auto-gameflow/store'
+import { AutoSelectRenderer } from '@renderer-shared/shards/auto-select'
+import { useAutoSelectStore } from '@renderer-shared/shards/auto-select/store'
+import { profileIconUri } from '@renderer-shared/shards/league-client/game-data-assets'
+import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
+import { useRespawnTimerStore } from '@renderer-shared/shards/respawn-timer/store'
+import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
+import { useTftOverlayWindowStore } from '@renderer-shared/shards/window-manager/store'
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+
+import { worldOfGameMode } from '@main-window/views/aram/modes'
+
+import CommonButtons from '../titlebar/CommonButtons.vue'
+import TrafficButtons from '../titlebar/TrafficButtons.vue'
+import { ME_ROUTE_NAMES, type World, gameflowStepIndex, rememberWorld, worldSteps } from './world'
+
+const WORLDS: { key: World; name: string }[] = [
+  { key: 'aram', name: '海克斯大乱斗' },
+  { key: 'tft', name: '云顶之弈' }
+]
+
+const lcs = useLeagueClientStore()
+const as = useAppCommonStore()
+const ags = useAutoGameflowStore()
+const gameflow = useInstance(AutoGameflowRenderer)
+const ass = useAutoSelectStore()
+const autoSelect = useInstance(AutoSelectRenderer)
+const tows = useTftOverlayWindowStore()
+const wm = useInstance(WindowManagerRenderer)
+const rts = useRespawnTimerStore()
+
+const route = useRoute()
+const router = useRouter()
+
+const isMeRoute = computed(() => ME_ROUTE_NAMES.has(route.name as string))
+
+/** 当前对局所在的世界（有对局时） */
+const liveWorld = computed(() => {
+  const phase = lcs.gameflow.phase
+  if (!phase || phase === 'None') return null
+  return worldOfGameMode(lcs.gameflow.session?.gameData?.queue?.gameMode)
+})
+
+const currentWorld = computed<World | null>(() => {
+  if (route.name === 'aram') return 'aram'
+  if (route.name === 'tft') return 'tft'
+  return null
+})
+
+/** 阶段轨跟着「正在玩的模式」走；没在对局里时跟着当前页 */
+const railWorld = computed<World>(() => liveWorld.value ?? currentWorld.value ?? 'aram')
+const steps = computed(() => worldSteps(railWorld.value))
+const stepIndex = computed(() => gameflowStepIndex(lcs.gameflow.phase, railWorld.value))
+
+const goWorld = (w: World) => {
+  rememberWorld(w)
+  void router.replace({ name: w })
+}
+
+const goMe = () => {
+  if (!isMeRoute.value) void router.replace({ name: 'player-tabs' })
+}
+</script>
+
+<style scoped>
+.topbar {
+  position: relative;
+  z-index: 100;
+  height: 56px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-left: 16px;
+  border-bottom: 1px solid var(--la-line);
+  background: rgba(9, 10, 13, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-app-region: drag;
+}
+
+.topbar.is-mac {
+  padding-left: calc(16px + var(--la-mac-titlebar-safe-left, 70px));
+}
+
+.topbar button,
+.topbar :deep(.common-buttons),
+.traffic {
+  -webkit-app-region: no-drag;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: 1px;
+  color: #fff;
+}
+
+.brand img {
+  width: 26px;
+  height: 26px;
+}
+
+.worlds {
+  display: flex;
+  padding: 3px;
+  border-radius: 11px;
+  border: 1px solid var(--la-line);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.worlds__item {
+  position: relative;
+  padding: 5px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--la-dim);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    background 0.2s;
+}
+
+.worlds__item:hover {
+  color: var(--la-gold-1);
+}
+
+.worlds__item.is-on {
+  color: var(--la-gold-1);
+  background: linear-gradient(135deg, rgba(120, 92, 30, 0.6), rgba(60, 48, 18, 0.6));
+  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.4);
+}
+
+.worlds__live {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--la-teal);
+  box-shadow: 0 0 6px var(--la-teal);
+}
+
+.rail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.rail--off {
+  color: var(--la-dim);
+}
+
+.rail__step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.rail__step i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.rail__step.is-done {
+  color: var(--la-dim);
+}
+
+.rail__step.is-done i {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.rail__step.is-now {
+  color: var(--la-teal);
+  font-weight: 700;
+}
+
+.rail__step.is-now i {
+  background: var(--la-teal);
+  box-shadow: 0 0 0 4px rgba(63, 208, 194, 0.18);
+}
+
+.rail__bar {
+  width: 18px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 18px;
+  border: 1px solid var(--la-line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--la-dim);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pill--warn {
+  cursor: default;
+  color: var(--la-red);
+  border-color: rgba(255, 107, 107, 0.4);
+}
+
+.switch {
+  position: relative;
+  width: 26px;
+  height: 15px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  transition: background 0.2s;
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+  transition:
+    left 0.2s var(--la-ease-out),
+    background 0.2s;
+}
+
+.pill.is-on {
+  color: var(--la-color-text-primary);
+  border-color: rgba(63, 208, 194, 0.35);
+}
+
+.pill.is-on .switch {
+  background: rgba(63, 208, 194, 0.45);
+}
+
+.pill.is-on .switch::after {
+  left: 13px;
+  background: var(--la-teal);
+}
+
+.me {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 12px 3px 3px;
+  border-radius: 20px;
+  border: 1px solid var(--la-line);
+  background: rgba(255, 255, 255, 0.03);
+  color: inherit;
+  cursor: pointer;
+  max-width: 200px;
+}
+
+.me.is-on {
+  border-color: rgba(212, 175, 55, 0.5);
+}
+
+.me__avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.me__avatar--empty {
+  background: linear-gradient(135deg, #6b5524, #2a5c57);
+}
+
+.me__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.me__text > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.me__text small {
+  color: var(--la-dim);
+  font-size: 11px;
+}
+
+.me__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #3cc17a;
+  box-shadow: 0 0 6px #3cc17a;
+}
+
+.me__dot.is-off {
+  background: #666;
+  box-shadow: none;
+}
+
+@media (max-width: 1180px) {
+  .rail {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .brand span,
+  .me__text small {
+    display: none;
+  }
+}
+</style>

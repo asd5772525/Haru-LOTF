@@ -291,6 +291,7 @@ import TempoCard from './TempoCard.vue'
 import TftChampionAvatar from './TftChampionAvatar.vue'
 import TransitionRoutes from './TransitionRoutes.vue'
 import { useDensity } from './use-density'
+import { useFavorites } from './use-favorites'
 import { useTeamCode } from './use-team-code'
 import { useTftData } from './use-tft-data'
 
@@ -369,14 +370,6 @@ const qualityOptions = [
 
 // 收藏：按阵容 ID 和名称记录，腾讯更新阵容 ID 后仍能按名称认出来
 // 同时保存英雄快照，阵容下榜后仍能在「只看收藏」里一键复制阵容码
-const FAVORITES_KEY = 'tft-lineup-favorites-v1'
-const SNAPSHOT_KEY = 'tft-lineup-favorite-snapshots-v1'
-interface FavoriteSnapshot {
-  name: string
-  heroIds: string[]
-  quality: string
-  savedAt: number
-}
 const readJson = <T,>(key: string, fallback: T): T => {
   try {
     const v = JSON.parse(localStorage.getItem(key) || 'null')
@@ -385,44 +378,14 @@ const readJson = <T,>(key: string, fallback: T): T => {
     return fallback
   }
 }
-const favorites = reactive(
-  new Set<string>(
-    readJson<unknown[]>(FAVORITES_KEY, []).filter((x) => typeof x === 'string') as string[]
-  )
-)
-const snapshots = reactive(
-  new Map<string, FavoriteSnapshot>(
-    Object.entries(readJson<Record<string, FavoriteSnapshot>>(SNAPSHOT_KEY, {}))
-  )
-)
-const saveFavorites = () => {
-  localStorage.setItem(FAVORITES_KEY, JSON.stringify([...favorites]))
-  localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(Object.fromEntries(snapshots)))
-}
+const {
+  snapshots,
+  isFavorite,
+  toggleFavorite,
+  removeSnapshot,
+  save: saveFavorites
+} = useFavorites()
 const onlyFavorites = ref(false)
-const isFavorite = (l: TftLineup) => favorites.has(`id:${l.id}`) || favorites.has(`name:${l.name}`)
-const toggleFavorite = (l: TftLineup) => {
-  if (isFavorite(l)) {
-    favorites.delete(`id:${l.id}`)
-    favorites.delete(`name:${l.name}`)
-    snapshots.delete(l.name)
-  } else {
-    favorites.add(`id:${l.id}`)
-    favorites.add(`name:${l.name}`)
-    snapshots.set(l.name, {
-      name: l.name,
-      heroIds: l.heroes.map((h) => h.heroId),
-      quality: l.quality,
-      savedAt: Date.now()
-    })
-  }
-  saveFavorites()
-}
-const removeSnapshot = (name: string) => {
-  snapshots.delete(name)
-  favorites.delete(`name:${name}`)
-  saveFavorites()
-}
 // 收藏里已经不在当前排行中的阵容（版本更新下榜等）
 const droppedFavorites = computed(() => {
   const names = new Set(lineups.value.map((l) => l.name))

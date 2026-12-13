@@ -1,32 +1,24 @@
 <template>
-  <TabbedPage :icon="Trophy" title="云顶之弈" :tabs="tabs" route-name="tft" default-tab="lineups">
-    <!-- 自动接受放在页头：任何标签页都能看到 -->
-    <template #extra>
-      <label class="flex cursor-pointer items-center gap-1.5 text-xs">
-        <NSwitch
-          size="small"
-          :value="gameflowStore.settings.autoAcceptEnabled"
-          @update:value="(val: boolean) => gameflow.setAutoAcceptEnabled(val)"
-        />
-        自动接受对局
-      </label>
-    </template>
-  </TabbedPage>
+  <!-- 页名由顶栏的「云顶之弈」承担，这里只留标签 -->
+  <TabbedPage
+    :icon="Trophy"
+    title="云顶之弈"
+    hide-title
+    :tabs="tabs"
+    route-name="tft"
+    default-tab="home"
+  />
 </template>
 
 <script setup lang="ts">
-import { Bookmark, Collaborate, Star, Tools, Trophy } from '@vicons/carbon'
+import { Bookmark, Collaborate, Home, Star, Tools, Trophy } from '@vicons/carbon'
 import { RecentlyViewed } from '@vicons/carbon'
 import { Book, ListAlt } from '@vicons/fa'
-
-import { useInstance } from '@renderer-shared/shards'
-import { AutoGameflowRenderer } from '@renderer-shared/shards/auto-gameflow'
-import { useAutoGameflowStore } from '@renderer-shared/shards/auto-gameflow/store'
-import { NSwitch } from 'naive-ui'
 
 import TabbedPage, { TabConfig } from '@main-window/components/TabbedPage.vue'
 
 import CombinedRecommend from './CombinedRecommend.vue'
+import TftHome from './TftHome.vue'
 import HeroAugments from './HeroAugments.vue'
 import ItemsTraits from './ItemsTraits.vue'
 import LineupRanking from './LineupRanking.vue'
@@ -36,10 +28,9 @@ import TftTools from './TftTools.vue'
 
 // 两组：选阵容（开局前 / 对局中）与工具资料。
 // 原「按棋子选」「按装备选」并入「综合推荐」的模式；旧地址 /tft/owned、/tft/items 会自动跳转
-const gameflow = useInstance(AutoGameflowRenderer)
-const gameflowStore = useAutoGameflowStore()
 
 const tabs: TabConfig[] = [
+  { key: 'home', name: '首页', icon: Home, component: TftHome, group: '选阵容' },
   { key: 'lineups', name: '阵容推荐', icon: ListAlt, component: LineupRanking, group: '选阵容' },
   {
     key: 'combined',

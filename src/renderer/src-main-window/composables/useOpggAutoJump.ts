@@ -5,10 +5,11 @@ import { useMainWindowStore } from '@renderer-shared/shards/window-manager/store
 import { watch } from 'vue'
 import { useRouter } from 'vue-router'
 
+import { rememberWorld } from '@main-window/components/topbar/world'
 import { useOpggStore } from '@main-window/shards/opgg/store'
 
 /**
- * 选人阶段自动切到「英雄数据」页（原 OP.GG 窗口）。
+ * 选人阶段自动切到「海克斯大乱斗」页（选人时它就是一屏决策面板）。
  * 只在进入选人那一刻跳一次，之后用户切走不会被反复拉回。
  * 默认不弹出主窗口：主窗口在后台 / 最小化 / 托盘时只闪烁任务栏（flashInsteadOfShowInChampSelect）。
  */
@@ -26,8 +27,9 @@ export function useOpggAutoJump() {
       if (!os.frontendSettings.autoJumpInChampSelect) return
       // 云顶没有选英雄环节
       if (lcs.gameflow.session?.gameData?.queue?.gameMode === 'TFT') return
-      if (router.currentRoute.value.name !== 'opgg') {
-        void router.push({ name: 'opgg' })
+      if (router.currentRoute.value.name !== 'aram') {
+        rememberWorld('aram')
+        void router.push({ name: 'aram' })
       }
       if (os.frontendSettings.flashInsteadOfShowInChampSelect) {
         const inBackground = !mws.show || mws.status === 'minimized' || mws.focus !== 'focused'

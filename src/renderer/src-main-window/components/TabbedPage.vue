@@ -1,7 +1,7 @@
 <template>
   <div class="flex h-full flex-col">
     <div class="tabbed-header flex items-end px-6">
-      <div class="tabbed-title mr-6 mb-1 flex shrink-0 items-center gap-2">
+      <div v-if="!hideTitle" class="tabbed-title mr-6 mb-1 flex shrink-0 items-center gap-2">
         <NIcon class="text-2xl" :component="icon" />
         <span class="text-base font-bold">{{ title }}</span>
       </div>
@@ -78,6 +78,8 @@ const props = defineProps<{
   title: string
   tabs: TabConfig[]
   disableTransition?: boolean
+  /** 顶栏已经写了页名时隐藏左侧标题 */
+  hideTitle?: boolean
 
   /**
    * 暂时强制要求路由必须提供 route name
@@ -115,6 +117,8 @@ onActivated(() => {
 watch(
   () => currentTab.value,
   (cur) => {
+    // 已经在这个标签上（比如带着 ?mode= 跳进来）就不再替换，免得把查询参数冲掉
+    if (route.name === props.routeName && route.params.section === cur) return
     router.replace({ name: props.routeName, params: { section: cur } })
   },
   { immediate: true }

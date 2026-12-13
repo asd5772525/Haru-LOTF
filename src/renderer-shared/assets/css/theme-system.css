@@ -5,6 +5,13 @@
   --la-gold-3: #a8842a;
   --la-gold-border: rgba(212, 175, 55, 0.22);
   --la-gold-glow: rgba(212, 175, 55, 0.28);
+  /* Haru 新外壳：青色表示「进行中 / 开启」，暗面板用于行与小卡 */
+  --la-teal: #3fd0c2;
+  --la-teal-bg: rgba(63, 208, 194, 0.14);
+  --la-red: #ff6b6b;
+  --la-panel-2: rgba(28, 31, 40, 0.78);
+  --la-line: rgba(255, 255, 255, 0.08);
+  --la-dim: rgba(255, 255, 255, 0.5);
   --la-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --la-color-bg-primary: #0b0b0d;
   --la-color-text-primary: rgba(255, 255, 255, 0.86);
