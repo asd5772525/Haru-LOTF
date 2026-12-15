@@ -184,7 +184,7 @@ const suggestedCount = computed(() => items.value.filter((i) => i.suggestion).le
 async function refresh() {
   try {
     status.value = await call<VisionStatus>('getStatus')
-    items.value = await call<VisionItem[]>('listInbox', kind.value, 120)
+    items.value = (await call<VisionItem[]>('listInbox', kind.value, 120)) ?? []
     selected.value = selected.value.filter((f) => items.value.some((i) => i.file === f))
   } catch (e: any) {
     message.error(e?.message ?? '读取失败')

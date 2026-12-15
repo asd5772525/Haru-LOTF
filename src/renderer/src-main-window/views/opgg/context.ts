@@ -233,6 +233,8 @@ export function provideOpgg() {
     return nextVersion
   }
 
+  let updateSeq = 0
+
   const update = async (opts: {
     region?: RegionType
     mode?: ModeType
@@ -243,8 +245,48 @@ export function provideOpgg() {
     force?: boolean
   }) => {
     queueKeeper.cancelAll()
+    // 只有最后一次调用能写结果：换英雄很快时，前一次（比如慢的腾讯请求）晚回来不能把旧英雄盖回去
+    const seq = ++updateSeq
+    const isStale = () => seq !== updateSeq
 
     isLoading.value = true
+
+    const reqMode = opts.mode ?? mode.value
+    const reqChampionId = opts.championId ?? championId.value
+    // 换了英雄：先清掉上一个英雄的强化，避免新一局还显示上一局的
+    if (reqChampionId !== championId.value) {
+      champion.value = null
+      kiwiAugments.value = null
+      kiwiAugmentsSource.value = null
+      kiwiAugmentsStatDate.value = null
+      tencentAram.value = null
+    }
+    // 腾讯国服数据和 OP.GG 分开取：OP.GG 连不上时也能显示
+    const tencentTask: Promise<TencentHextechRank | null> =
+      reqChampionId && reqMode === 'aram'
+        ? ipc
+            .call<TencentHextechRank | null>(
+              TENCENT_DATA_MAIN_NAMESPACE,
+              'getHextechAugmentRank',
+              reqChampionId
+            )
+            .catch(() => null)
+        : Promise.resolve(null)
+
+    const applyTencentOnly = async () => {
+      const tencent = await tencentTask
+      if (isStale() || !reqChampionId || reqMode !== 'aram') return
+      championId.value = reqChampionId
+      mode.value = reqMode
+      tencentAram.value = tencent
+      if (tencent && tencent.augments.length) {
+        kiwiAugments.value = tencentRankToKiwiAugments(tencent)
+        kiwiAugmentsSource.value = 'tencent'
+        kiwiAugmentsStatDate.value = tencent.stale
+          ? `${tencent.statDate ?? ''}|stale`
+          : tencent.statDate
+      }
+    }
 
     try {
       const nextVersion = await ensureVersionFor(
@@ -259,7 +301,9 @@ export function provideOpgg() {
       )
 
       if (!nextVersion) {
+        if (isStale()) return
         message.warning(() => t('opgg.view.noVersionFound'))
+        await applyTencentOnly()
         return
       }
 
@@ -322,13 +366,7 @@ export function provideOpgg() {
 
       // 海克斯大乱斗：优先使用腾讯掌盟的国服数据，失败时回退到 OP.GG
       if (targetChampionId && targetMode === 'aram') {
-        const tencent = await ipc
-          .call<TencentHextechRank | null>(
-            TENCENT_DATA_MAIN_NAMESPACE,
-            'getHextechAugmentRank',
-            targetChampionId
-          )
-          .catch(() => null)
+        const tencent = await tencentTask
 
         if (tencent) updatedTencentAram = tencent
         if (tencent && tencent.augments.length) {
@@ -349,6 +387,8 @@ export function provideOpgg() {
           updatedKiwiAugmentsSource = 'opgg'
         }
       }
+
+      if (isStale()) return
 
       // commit
       version.value = nextVersion
@@ -372,14 +412,16 @@ export function provideOpgg() {
       kiwiAugmentsStatDate.value = updatedKiwiAugmentsStatDate
       tencentAram.value = updatedTencentAram
     } catch (error) {
-      if (isAbortError(error)) {
+      if (isAbortError(error) || isStale()) {
         return
       }
 
       const err = error as Error
       message.error(err.message || String(error))
+      // OP.GG 出错时仍显示腾讯国服的强化
+      await applyTencentOnly()
     } finally {
-      isLoading.value = false
+      if (!isStale()) isLoading.value = false
     }
   }
 

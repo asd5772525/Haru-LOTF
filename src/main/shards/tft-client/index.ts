@@ -119,7 +119,10 @@ export class TftClientMain implements IAkariShardInitDispose {
       readyCheckPaths: [...new Set([...this._conns.values()].flatMap((c) => c.readyState))],
       recentEventUris: [...this._seenUris].slice(-40),
       logFile: this._log.file,
-      clientActive: this._log.active && Date.now() - this._log.lastWriteAt < LOG_IDLE_MS,
+      // 进程在运行就算开着（大厅挂机时日志可能很久不写）；进程名没认出来时再看日志
+      clientActive:
+        this._windowManager.state.tftClientRunning ||
+        (this._log.active && Date.now() - this._log.lastWriteAt < LOG_IDLE_MS),
       lobbyState: this._log.lobbyState
     }
   }

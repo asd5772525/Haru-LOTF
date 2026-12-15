@@ -11,8 +11,9 @@
         }"
       >
         <img
-          v-if="champion?.image"
+          v-if="champion?.image && failedSrc !== champion.image"
           :src="champion.image"
+          @error="failedSrc = champion.image"
           class="h-full w-full object-cover"
           loading="lazy"
           draggable="false"
@@ -21,7 +22,7 @@
           v-else
           class="flex h-full w-full items-center justify-center bg-black/30 text-[10px] text-white/70"
         >
-          {{ fallback }}
+          {{ champion?.name ? champion.name.slice(0, 2) : fallback }}
         </div>
         <div
           v-if="star && star > 1"
@@ -54,7 +55,10 @@
 <script setup lang="ts">
 import type { TftChess } from '@shared/tft/tencent-data'
 import { NTooltip } from 'naive-ui'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+
+// 腾讯图库偶尔缺某个棋子的头像：加载失败就显示名字，不留空白框
+const failedSrc = ref('')
 
 const props = withDefaults(
   defineProps<{

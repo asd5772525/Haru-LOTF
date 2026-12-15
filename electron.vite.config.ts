@@ -6,7 +6,7 @@ import { defineConfig, swcPlugin } from 'electron-vite'
 import { resolve } from 'path'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
-const minify = process.env.NODE_ENV === 'production'
+const minify = !process.env.HARU_NOMINIFY && process.env.NODE_ENV === 'production'
 const MAIN_EXTERNALS = [
   'electron',
   'typeorm',

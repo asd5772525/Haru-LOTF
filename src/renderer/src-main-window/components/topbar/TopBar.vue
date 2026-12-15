@@ -172,7 +172,8 @@ useIntervalFn(
 // 云顶独立客户端状态（主进程读云顶客户端日志得到；英雄联盟客户端里看不到云顶）
 const tftLive = computed(() => {
   const st = tftStatus.value
-  return !!st?.clientActive && !!st.lobbyState
+  // 进程开着就算（大厅状态读不到也照样切到云顶页）
+  return !!st?.clientActive
 })
 
 const liveWorld = computed(() => {
@@ -240,7 +241,7 @@ const autoAcceptTitle = computed(() => {
   const tft = !st
     ? '云顶客户端：检测中'
     : st.logFile
-      ? `云顶客户端：${st.clientActive ? `已识别（${LOBBY_STATE_TEXT[st.lobbyState ?? ''] ?? '大厅'}）` : '未运行'}`
+      ? `云顶客户端：${st.clientActive ? (st.lobbyState ? `已识别（${LOBBY_STATE_TEXT[st.lobbyState] ?? st.lobbyState}）` : '已识别（已打开）') : '未运行'}`
       : '云顶客户端：还没找到（打开云顶后自动识别）'
   const last = st?.lastAcceptAt
     ? `上次云顶自动接受：${new Date(st.lastAcceptAt).toLocaleTimeString()} ${st.lastAcceptResult?.startsWith('ok') ? '成功' : '失败'}`

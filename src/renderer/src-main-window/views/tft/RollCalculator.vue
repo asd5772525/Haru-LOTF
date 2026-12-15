@@ -80,9 +80,13 @@
                     >
                   </template>
                   <template v-else>
-                    {{ gold }} 金币成功率
-                    <b>{{ percent(result(c.heroId, cost).successChance) }}</b>
-                    · 期望 {{ goldText(result(c.heroId, cost).expectedGold) }}
+                    <span class="whitespace-nowrap"
+                      >{{ gold }} 金币成功率
+                      <b>{{ percent(result(c.heroId, cost).successChance) }}</b></span
+                    >
+                    <span class="whitespace-nowrap"
+                      >· 期望 {{ goldText(result(c.heroId, cost).expectedGold) }}</span
+                    >
                   </template>
                 </div>
               </div>

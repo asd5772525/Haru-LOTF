@@ -131,9 +131,12 @@
       <!-- 出装 / 符文：沿用英雄数据页的组件 -->
       <section v-if="myChampionId" class="la-card build">
         <div class="eyebrow mb-2">{{ championName(myChampionId) }} · 出装与符文</div>
-        <AramBuildSynergy />
-        <OpggChampionRunes />
-        <OpggChampionCoreItems v-if="!hasTencentBuild" />
+        <template v-if="buildSynced">
+          <AramBuildSynergy />
+          <OpggChampionRunes />
+          <OpggChampionCoreItems v-if="!hasTencentBuild" />
+        </template>
+        <div v-else class="dim">{{ isLoading ? '正在读取这个英雄的出装和符文…' : '这个英雄的出装数据没取到，稍后会自动重试' }}</div>
       </section>
     </div>
 
@@ -142,12 +145,13 @@
         <div class="eyebrow mb-2">
           {{ championName(myChampionId) || '英雄' }} · 海克斯强化优先级
         </div>
-        <template v-if="myChampionId">
+        <template v-if="myChampionId && buildSynced">
           <OpggChampionKiwiAugments />
           <div v-if="!kiwiAugments" class="dim">
             {{ isLoading ? '正在读取强化数据…' : '暂时没有这个英雄的强化数据' }}
           </div>
         </template>
+        <div v-else-if="myChampionId" class="dim">正在读取强化数据…</div>
         <div v-else class="dim">选好英雄后显示</div>
       </section>
 
@@ -189,7 +193,7 @@ import { useOngoingGameStore } from '@renderer-shared/shards/ongoing-game/store'
 import { useIntervalFn } from '@vueuse/core'
 import { useMessage } from 'naive-ui'
 import { useRouter } from 'vue-router'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import { useOpgg } from '../opgg/context'
 import AramBuildSynergy from '../opgg/widgets/AramBuildSynergy.vue'
@@ -202,7 +206,15 @@ defineOptions({ name: 'AramChampSelect' })
 const lcs = useLeagueClientStore()
 const ogs = useOngoingGameStore()
 const message = useMessage()
-const { kiwiAugments, isLoading, hasTencentBuild } = useOpgg()
+const {
+  kiwiAugments,
+  isLoading,
+  hasTencentBuild,
+  championId: opggChampionId,
+  changeChampion
+} = useOpgg()
+// 右侧数据和当前英雄对得上才显示，避免新一局还挂着上一局英雄的出装/强化
+const buildSynced = computed(() => !!myChampionId.value && opggChampionId.value === myChampionId.value)
 
 const {
   gameMode,
@@ -321,6 +333,13 @@ const handleReroll = async () => {
     message.warning(`重随失败：${error?.message ?? error}`)
   }
 }
+
+// 当前英雄的数据没对上（请求失败或被打断）时每 5 秒补一次
+const resyncTimer = window.setInterval(() => {
+  const id = myChampionId.value
+  if (id && !buildSynced.value && !isLoading.value) void changeChampion(id)
+}, 5000)
+onUnmounted(() => window.clearInterval(resyncTimer))
 </script>
 
 <style scoped>
