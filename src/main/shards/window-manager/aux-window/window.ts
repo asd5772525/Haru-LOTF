@@ -61,7 +61,14 @@ export class AkariAuxWindow extends BaseAkariWindow<AuxWindowState, AuxWindowSet
         return 'ignore'
       }
 
-      switch (this._leagueClient.data.gameflow.phase) {
+      const phase = this._leagueClient.data.gameflow.phase
+      // 开着云顶独立客户端时，LOL 客户端里挂着的房间不是用户正在玩的，不弹 Mini 窗口；
+      // 真的在 LOL 里排队/确认/选人时照常弹
+      if (this._windowManager.state.tftClientRunning && phase === 'Lobby') {
+        return 'hide'
+      }
+
+      switch (phase) {
         case 'ChampSelect':
           if (this._leagueClient.data.champSelect.session?.isSpectating) {
             return 'ignore'

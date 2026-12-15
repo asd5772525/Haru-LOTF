@@ -29,12 +29,14 @@ import EconomyCalc from './EconomyCalc.vue'
 import ItemsTraits from './ItemsTraits.vue'
 import RollCalculator from './RollCalculator.vue'
 import TeamCodeTool from './TeamCodeTool.vue'
+import VisionTrainer from './VisionTrainer.vue'
 
 const tools = [
   { key: 'code', name: '阵容码解析 / 生成', component: TeamCodeTool },
   { key: 'roll', name: '追三概率', component: RollCalculator },
   { key: 'economy', name: '升级与利息', component: EconomyCalc },
-  { key: 'reference', name: '装备与羁绊', component: ItemsTraits }
+  { key: 'reference', name: '装备与羁绊', component: ItemsTraits },
+  { key: 'vision', name: '识别训练', component: VisionTrainer }
 ] as const
 
 type ToolKey = (typeof tools)[number]['key']

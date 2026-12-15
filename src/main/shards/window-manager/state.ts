@@ -34,11 +34,18 @@ export class WindowManagerState {
 
   isManagerFinishedInit: boolean = false
 
+  /** 云顶独立客户端（TFT.exe）是否在运行，由 tft-client 每 10 秒更新 */
+  tftClientRunning: boolean = false
+
   /** 下载任务列表 */
   downloadTasks: DownloadTask[] = []
 
   setSupportsMica(supports: boolean) {
     this.supportsMica = supports
+  }
+
+  setTftClientRunning(running: boolean) {
+    this.tftClientRunning = running
   }
 
   setManagerFinishedInit(ready: boolean) {

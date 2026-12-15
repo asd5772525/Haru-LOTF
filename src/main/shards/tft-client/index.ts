@@ -373,6 +373,7 @@ export class TftClientMain implements IAkariShardInitDispose {
     if (this._scanning) return
     this._scanning = true
     try {
+      void this._checkTftProcess()
       const creds = await this._findCredentials()
       const keys = new Set(creds.map((c) => `${c.port}:${c.token}`))
 
@@ -389,6 +390,25 @@ export class TftClientMain implements IAkariShardInitDispose {
       }
     } finally {
       this._scanning = false
+    }
+  }
+
+  /** 云顶独立客户端进程（TFT.exe / TFT-Win64-Shipping.exe）是否在运行 */
+  private async _checkTftProcess() {
+    try {
+      const { stdout } = await execFileAsync(
+        'tasklist.exe',
+        ['/FO', 'CSV', '/NH'],
+        { windowsHide: true, timeout: 5000, maxBuffer: 4 * 1024 * 1024 }
+      )
+      // 虚幻引擎打包后可能叫 TFT.exe 或 TFT-Win64-Shipping.exe
+      const running = /^"TFT(-Win64-Shipping)?\.exe"/im.test(stdout)
+      if (running !== this._windowManager.state.tftClientRunning) {
+        this._logger.info(`TFT.exe running: ${running}`)
+        this._windowManager.state.setTftClientRunning(running)
+      }
+    } catch {
+      // tasklist 不可用时保持原状
     }
   }
 
