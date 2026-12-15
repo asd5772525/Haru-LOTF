@@ -247,6 +247,8 @@ export interface VisionStatus {
   tftRunning: boolean
   /** 最近一次找到的云顶窗口标题，没找到为 null */
   windowName: string | null
+  /** 用户手动指定的窗口标题 */
+  pinnedWindowName: string | null
   /** 最近看到的窗口标题（找不到云顶窗口时用来排查） */
   seenWindows: string[]
   lastCaptureAt: number | null

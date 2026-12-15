@@ -29,6 +29,25 @@
           <div v-if="status?.error" class="mt-1 text-xs text-[var(--la-red-1,#e06c6c)]">
             {{ status.error }}
           </div>
+          <div v-if="status?.pinnedWindowName" class="mt-2 flex items-center gap-2 text-xs">
+            <span>已指定云顶窗口：{{ status.pinnedWindowName }}</span>
+            <NButton size="tiny" quaternary @click="pinWindow(null)">改回自动识别</NButton>
+          </div>
+          <div v-if="!status?.windowName && status?.seenWindows.length" class="mt-2 text-xs">
+            <div class="la-meta mb-1">
+              没认出云顶窗口。先把云顶客户端开着，点「保存一张完整截图」刷新列表，再从下面点云顶的窗口：
+            </div>
+            <div class="flex flex-wrap gap-1">
+              <NButton
+                v-for="w in status.seenWindows"
+                :key="w"
+                size="tiny"
+                secondary
+                @click="pinWindow(w)"
+                >{{ w }}</NButton
+              >
+            </div>
+          </div>
           <div class="mt-3 flex gap-2">
             <NButton size="tiny" :loading="capturing" @click="captureNow">保存一张完整截图</NButton>
             <NButton size="tiny" @click="openFolder">打开数据文件夹</NButton>
@@ -186,6 +205,7 @@ async function captureNow() {
   try {
     const r = await call<{ ok: boolean; message: string }>('captureNow')
     r.ok ? message.success(r.message) : message.warning(r.message)
+    status.value = await call<VisionStatus>('getStatus')
   } catch (e: any) {
     message.error(e?.message ?? '截图失败')
   } finally {
@@ -194,6 +214,11 @@ async function captureNow() {
 }
 
 const openFolder = () => call('openFolder')
+
+async function pinWindow(name: string | null) {
+  status.value = await call<VisionStatus>('setWindowName', name)
+  if (name) await captureNow()
+}
 
 function onPick(idx: number, ev: MouseEvent) {
   const file = items.value[idx].file

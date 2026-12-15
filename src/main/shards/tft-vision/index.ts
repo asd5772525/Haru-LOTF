@@ -14,7 +14,7 @@ import {
   titleBarOffset,
   unitCropRect
 } from '@shared/haru/vision'
-import { type NativeImage, app, desktopCapturer, shell } from 'electron'
+import { BrowserWindow, type NativeImage, app, desktopCapturer, shell } from 'electron'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
@@ -24,7 +24,9 @@ import { WindowManagerMain } from '../window-manager'
 
 const CAPTURE_INTERVAL = 3000
 /** 窗口标题里带这些字的当作云顶窗口 */
-const WINDOW_NAME_RE = /云顶之弈|teamfight|^tft$|^tft\b/i
+const WINDOW_NAME_RE = /云顶|teamfight|\btft\b|^tft/i
+/** 自己的窗口标题不要误认 */
+const OWN_NAME_RE = /haru|akari/i
 /** 最近保存过的指纹，太像的不重复保存 */
 const RECENT_HASHES = 400
 const UNIT_DUP_DISTANCE = 6
@@ -36,6 +38,8 @@ const INBOX_LIMIT = 6000
 
 interface Config {
   collect: boolean
+  /** 用户手动指定的云顶窗口标题 */
+  windowName?: string
 }
 
 interface ShopRef {
@@ -62,6 +66,8 @@ export class TftVisionMain implements IAkariShardInitDispose {
   private _shopRefs: ShopRef[] = []
   private _suggestions: Record<string, string> = {}
   private _counter = 0
+  /** 没找到窗口时降低频率 */
+  private _missUntil = 0
   private readonly _status = {
     windowName: null as string | null,
     seenWindows: [] as string[],
@@ -102,6 +108,9 @@ export class TftVisionMain implements IAkariShardInitDispose {
       this.remove(kind, files)
     )
     this._ipc.onCall(TftVisionMain.id, 'captureNow', () => this.captureFullFrame())
+    this._ipc.onCall(TftVisionMain.id, 'setWindowName', (_e, name: string | null) =>
+      this.setWindowName(name)
+    )
     this._ipc.onCall(TftVisionMain.id, 'openFolder', () => shell.openPath(this._root))
 
     this._timer = setInterval(() => void this._tick(), CAPTURE_INTERVAL)
@@ -145,6 +154,14 @@ export class TftVisionMain implements IAkariShardInitDispose {
     return this.getStatus()
   }
 
+  async setWindowName(name: string | null) {
+    this._config.windowName = name?.trim() || undefined
+    this._missUntil = 0
+    await this._saveJson('config.json', this._config)
+    this._logger.info(`vision window name: ${this._config.windowName ?? '(auto)'}`)
+    return this.getStatus()
+  }
+
   private async _count(dir: string, recursive = false): Promise<number> {
     try {
       const entries = await readdir(this._dir(dir), { withFileTypes: true })
@@ -164,6 +181,7 @@ export class TftVisionMain implements IAkariShardInitDispose {
       collecting: this._config.collect,
       tftRunning: this._windowManager.state.tftClientRunning,
       windowName: this._status.windowName,
+      pinnedWindowName: this._config.windowName ?? null,
       seenWindows: this._status.seenWindows,
       lastCaptureAt: this._status.lastCaptureAt,
       lastBars: this._status.lastBars,
@@ -185,8 +203,17 @@ export class TftVisionMain implements IAkariShardInitDispose {
       thumbnailSize: { width: 1920, height: 1200 },
       fetchWindowIcons: false
     })
-    this._status.seenWindows = sources.map((s) => s.name).filter(Boolean).slice(0, 30)
-    const src = sources.find((s) => WINDOW_NAME_RE.test(s.name.trim()))
+    const ownIds = new Set(
+      BrowserWindow.getAllWindows()
+        .filter((w) => !w.isDestroyed())
+        .map((w) => w.getMediaSourceId())
+    )
+    const others = sources.filter((s) => !ownIds.has(s.id) && s.name.trim())
+    this._status.seenWindows = [...new Set(others.map((s) => s.name.trim()))].slice(0, 40)
+    const pinned = this._config.windowName
+    const src = pinned
+      ? (others.find((s) => s.name.trim() === pinned) ?? others.find((s) => s.name.includes(pinned)))
+      : others.find((s) => WINDOW_NAME_RE.test(s.name.trim()) && !OWN_NAME_RE.test(s.name))
     this._status.windowName = src?.name ?? null
     if (!src || src.thumbnail.isEmpty()) return null
     let img = src.thumbnail
@@ -199,11 +226,15 @@ export class TftVisionMain implements IAkariShardInitDispose {
   private async _tick() {
     if (this._busy || !this._config.collect) return
     if (process.platform !== 'win32') return
-    if (!this._windowManager.state.tftClientRunning) return
+    // 用户手动开了采集就一直找窗口（不依赖进程检测）；找不到时每 15 秒找一次
+    if (Date.now() < this._missUntil) return
     this._busy = true
     try {
       const img = await this._grab()
-      if (!img) return
+      if (!img) {
+        this._missUntil = Date.now() + 15_000
+        return
+      }
       this._status.lastCaptureAt = Date.now()
       this._status.error = null
       await this._collect(img)
@@ -224,6 +255,10 @@ export class TftVisionMain implements IAkariShardInitDispose {
     const { width, height } = img.getSize()
     if (width < 800) return
     const bgra = new Uint8Array(img.toBitmap())
+    if (meanLuma(bgra, width, { x: 0, y: 0, width, height: height - 1 }) < 4) {
+      this._status.error = '截到的云顶画面是全黑的（系统截不到这个窗口）'
+      return
+    }
     if ((await this._count('inbox/unit')) + (await this._count('inbox/shop')) > INBOX_LIMIT) {
       this._status.error = '收件箱满了，先标注或删除一些'
       return
@@ -282,6 +317,7 @@ export class TftVisionMain implements IAkariShardInitDispose {
 
   /** 保存一张完整截图（排查用），返回文件路径 */
   async captureFullFrame() {
+    this._missUntil = 0
     const img = await this._grab()
     if (!img) {
       return { ok: false, message: this._status.windowName ? '截图为空' : '没找到云顶窗口' }
