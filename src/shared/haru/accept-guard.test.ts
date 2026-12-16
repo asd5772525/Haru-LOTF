@@ -29,18 +29,17 @@ describe('inCooldown', () => {
 
 describe('shouldCancelTftAccept', () => {
   const ev = (line: string) => parseTftLogLine(line)!
-  it('确认框本身不取消', () => {
-    expect(shouldCancelTftAccept(ev('TFTPartiesService_0: Event[AFK_CHECK] received'))).toBe(false)
-  })
-  it('拒绝 / 超时 / 退出匹配 / 客户端退出 → 取消', () => {
-    expect(shouldCancelTftAccept(ev('TFTPartiesService_0: Event[AFK_CHECK_DECLINED] received'))).toBe(true)
-    expect(shouldCancelTftAccept(ev('TFTPartiesService_0: Event[MATCHMAKING_CANCELLED] received'))).toBe(true)
-    expect(shouldCancelTftAccept(ev('Entering LobbyState[ETFTLobbyState::SoloMode]'))).toBe(true)
+  it('只在明确证据时取消：客户端退出 / 已在连游戏服务器', () => {
     expect(shouldCancelTftAccept(ev('LogExit: Exiting.'))).toBe(true)
+    expect(shouldCancelTftAccept(ev('Joining game server at Host[1.2.3.4]'))).toBe(true)
   })
-  it('进入对局 / 仍在匹配不取消', () => {
+  it('确认框前后回到大厅状态、各种事件名都不取消（1.6.32 的失效原因）', () => {
+    expect(shouldCancelTftAccept(ev('TFTPartiesService_0: Event[AFK_CHECK] received'))).toBe(false)
+    expect(shouldCancelTftAccept(ev('Entering LobbyState[ETFTLobbyState::Frontend]'))).toBe(false)
+    expect(shouldCancelTftAccept(ev('Entering LobbyState[ETFTLobbyState::SoloMode]'))).toBe(false)
+    expect(shouldCancelTftAccept(ev('Entering LobbyState[ETFTLobbyState::SocialMode]'))).toBe(false)
     expect(shouldCancelTftAccept(ev('Entering LobbyState[ETFTLobbyState::Matchmaking]'))).toBe(false)
-    expect(shouldCancelTftAccept(ev('Entering LobbyState[ETFTLobbyState::InGame]'))).toBe(false)
-    expect(shouldCancelTftAccept(ev('Joining game server at Host[1.2.3.4]'))).toBe(false)
+    expect(shouldCancelTftAccept(ev('TFTPartiesService_0: Event[PARTY_MEMBER_LEFT] received'))).toBe(false)
+    expect(shouldCancelTftAccept(ev('TFTPartiesService_0: Event[MATCHMAKING] received'))).toBe(false)
   })
 })

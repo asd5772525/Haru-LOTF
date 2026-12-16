@@ -18,6 +18,7 @@ import { AkariIpcMain } from '../ipc'
 import { LeagueClientMain } from '../league-client'
 import { AkariLogger, LoggerFactoryMain } from '../logger-factory'
 import { TencentDataMain } from '../tencent-data'
+import { getTftAcceptTrace } from '../tft-client/accept-trace'
 
 const LOG_TAIL_BYTES = 512 * 1024
 const PROBE_TIMEOUT = 8000
@@ -199,6 +200,12 @@ export class HaruDiagnosticsMain implements IAkariShardInitDispose {
       ...report.items.map(
         (i) => `[${i.status}] ${i.name}：${i.detail}${i.hint ? `（${i.hint}）` : ''}`
       ),
+      '',
+      '== 云顶自动接受记录（认出的 TFT.log 行 / 会话 / POST 结果）==',
+      ...(() => {
+        const t = getTftAcceptTrace()
+        return t.length ? t : ['（还没有记录：没读到云顶日志，或还没开过云顶）']
+      })(),
       '',
       `== 最近日志（最多 ${LOG_TAIL_BYTES / 1024} KB）==`,
       await this._readLogTail()

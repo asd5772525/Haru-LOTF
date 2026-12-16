@@ -163,6 +163,8 @@ export interface TftClientStatus {
   sessionAt?: number | null
   /** 云顶进程（TFT*.exe）是否在运行 */
   processRunning?: boolean
+  /** 云顶自动接受的最近记录（诊断用） */
+  acceptTrace?: string[]
 }
 
 // ---------------------------------------------------------------------------
@@ -185,9 +187,8 @@ export function parseTftLogLine(line: string): TftLogEvent | null {
   if (m) return { kind: 'party', name: m[1] }
   if (/Joining game server at Host\[/.test(line)) return { kind: 'joining' }
   if (/LogExit: Exiting\./.test(line)) return { kind: 'exit' }
-  // 事件名或服务名换了写法时的兜底：只要这一行明确说「收到」确认框就当对局已找到
-  if (/\b(AFK_?CHECK|AfkCheck|READY_?CHECK|ReadyCheck)\b/.test(line) && /receiv|start|begin|show|open/i.test(line))
-    return { kind: 'party', name: 'AFK_CHECK' }
+  // 服务名换了写法时的兜底：只认服务端推送的 Event[AFK_CHECK]（1.6.31 的宽松规则会把别的行当成确认框，已去掉）
+  if (/\bEvent\[AFK_CHECK\]/.test(line)) return { kind: 'party', name: 'AFK_CHECK' }
   return null
 }
 

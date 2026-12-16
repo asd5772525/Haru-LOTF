@@ -94,7 +94,9 @@ describe('TFT standalone client log', () => {
       kind: 'party',
       name: 'AFK_CHECK'
     })
-    expect(parseTftLogLine('LogTFTLobby: ReadyCheck started, 10s')).toEqual({ kind: 'party', name: 'AFK_CHECK' })
+    // 1.6.31 的宽松规则已去掉：只认 Event[AFK_CHECK]
+    expect(parseTftLogLine('LogTFTLobby: ReadyCheck started, 10s')).toBeNull()
+    expect(parseTftLogLine('LogTFT: SomeOtherService: Event[AFK_CHECK]')).toEqual({ kind: 'party', name: 'AFK_CHECK' })
     expect(parseTftLogLine('LogTFTLobby: AfkCheck accepted by player')).toBeNull()
     expect(parseTftLogLine('LogNet: Joining game server at Host[1.2.3.4]')).toEqual({ kind: 'joining' })
     expect(parseTftLogLine('LogExit: Exiting.')).toEqual({ kind: 'exit' })

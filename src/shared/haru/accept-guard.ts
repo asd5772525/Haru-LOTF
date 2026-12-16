@@ -28,19 +28,12 @@ export function inCooldown(lastAt: number, now: number, ms: number) {
   return lastAt > 0 && now - lastAt < ms
 }
 
-/** 明确回到大厅的云顶大厅状态（不在匹配 / 确认里） */
-const TFT_IDLE_LOBBY_STATES = new Set(['Frontend', 'SoloMode', 'SocialMode'])
-
 /**
- * 云顶：等待接受的这几秒里出现这些日志 → 取消自动接受
- * （玩家自己点了拒绝 / 确认框超时 / 退出匹配 / 客户端关了）
+ * 云顶：等待接受的这几秒里出现这些日志 → 取消自动接受。
+ * 只认明确证据：客户端退出、已经在连游戏服务器。
+ * 大厅状态（Frontend / SoloMode / SocialMode）和猜的事件名都不算——
+ * 1.6.32 按这些取消，结果客户端在确认框前后切回 Frontend 时把真正的接受也取消了。
  */
 export function shouldCancelTftAccept(ev: TftLogEvent): boolean {
-  if (ev.kind === 'exit') return true
-  if (ev.kind === 'lobby') return TFT_IDLE_LOBBY_STATES.has(ev.state)
-  if (ev.kind === 'party') {
-    if (ev.name === 'AFK_CHECK') return false
-    return /DECLIN|CANCEL|FAIL|ABORT|TIMEOUT|TIMED_OUT|EXPIRE|LEAVE|LEFT|DODGE/i.test(ev.name)
-  }
-  return false
+  return ev.kind === 'exit' || ev.kind === 'joining'
 }

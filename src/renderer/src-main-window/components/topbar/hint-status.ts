@@ -52,7 +52,7 @@ export function explainAcceptFailure(result: string | null | undefined) {
     return { reason: '会话已过期（服务器拒绝）', fix: '会自动刷新会话；如果一直这样，重启英雄联盟客户端' }
   if (/\b404\b|\b409\b|\b410\b/.test(r))
     return { reason: '确认框已结束', fix: '可能已经手动接受或超时，下一局会照常自动接受' }
-  if (/timeout|ECONN|ETIMEDOUT|ENOTFOUND|network/i.test(r))
+  if (/timeout|ECONN|ETIMEDOUT|ENOTFOUND|network|网络/i.test(r))
     return { reason: '网络请求失败', fix: '检查网络或加速器，下一局会再试' }
   return { reason: r || '未知原因', fix: '下一局会再试；一直失败请到设置里导出诊断' }
 }

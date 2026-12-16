@@ -14,13 +14,12 @@ import {
   parseTftLogLine,
   phaseFromEvent,
   phaseOfTftLobbyState,
-  TFT_AFK_READY_BODY,
   pickReadyCheckPaths
 } from '@shared/haru/tft-client'
-import { shouldCancelTftAccept } from '@shared/haru/accept-guard'
+import { TftAcceptController, normalizeSession } from '@shared/haru/tft-accept'
 import axios, { type AxiosInstance } from 'axios'
 import cp from 'node:child_process'
-import { open, readFile, readdir, stat } from 'node:fs/promises'
+import { readFile, readdir, stat } from 'node:fs/promises'
 import https from 'node:https'
 import path from 'node:path'
 import util from 'node:util'
@@ -31,6 +30,8 @@ import { AkariIpcMain } from '../ipc'
 import { LeagueClientMain } from '../league-client'
 import { AkariLogger, LoggerFactoryMain } from '../logger-factory'
 import { WindowManagerMain } from '../window-manager'
+import { getTftAcceptTrace, pushTftAcceptTrace } from './accept-trace'
+import { TftLogTailer } from './log-tailer'
 
 const execFileAsync = util.promisify(cp.execFile)
 
@@ -40,8 +41,6 @@ const ACCEPT_COOLDOWN = 8_000
 const LOG_POLL_INTERVAL = 300
 /** 日志多久没写就当客户端没开（云顶客户端在大厅时也会不停写日志） */
 const LOG_IDLE_MS = 10 * 60_000
-/** 会话多久算旧：超过就先刷新再用 */
-const SESSION_MAX_AGE = 5 * 60_000
 
 interface ApiConn {
   cred: LocalApiCredential
@@ -67,8 +66,10 @@ export class TftClientMain implements IAkariShardInitDispose {
   private _pollTimer: NodeJS.Timeout | null = null
   private _scanning = false
   private _polling = false
-  private _lastAcceptAt = 0
-  private _acceptTimer: NodeJS.Timeout | null = null
+  /** Riot Client 本机接口那条（旧）路径自己的计时器，和云顶日志路径互不影响 */
+  private _apiLastAcceptAt = 0
+  private _apiAcceptTimer: NodeJS.Timeout | null = null
+  private _apiAcceptGen = 0
   private readonly _seenUris = new Set<string>()
   private readonly _status: TftClientStatus = {
     apis: [],
@@ -88,6 +89,29 @@ export class TftClientMain implements IAkariShardInitDispose {
     private readonly _leagueClient: LeagueClientMain
   ) {
     this._logger = loggerFactory.create(TftClientMain.id)
+    this._accept = new TftAcceptController({
+      isEnabled: () => !!this._autoGameflow.settings.autoAcceptEnabled,
+      delaySeconds: () => this._autoGameflow.settings.autoAcceptDelaySeconds,
+      fetchSession: () => this._fetchSession(),
+      post: async (url, body, headers) => {
+        const res = await axios.post(url, body, {
+          timeout: 3000,
+          proxy: false,
+          validateStatus: () => true,
+          headers
+        })
+        return { status: res.status, data: res.data }
+      },
+      log: (msg) => this._trace(msg)
+    })
+  }
+
+  /** 云顶独立客户端接受对局（日志 AFK_CHECK → SGP indicateAfkReadiness） */
+  private readonly _accept: TftAcceptController
+
+  private _trace(msg: string) {
+    this._logger.info(msg)
+    pushTftAcceptTrace(msg)
   }
 
   async onInit() {
@@ -104,7 +128,8 @@ export class TftClientMain implements IAkariShardInitDispose {
   async onDispose() {
     if (this._scanTimer) clearInterval(this._scanTimer)
     if (this._pollTimer) clearInterval(this._pollTimer)
-    if (this._acceptTimer) clearTimeout(this._acceptTimer)
+    if (this._apiAcceptTimer) clearTimeout(this._apiAcceptTimer)
+    this._accept.cancel('app exit')
     if (this._logTimer) clearInterval(this._logTimer)
     for (const c of this._conns.values()) c.ws?.close()
     this._conns.clear()
@@ -121,25 +146,27 @@ export class TftClientMain implements IAkariShardInitDispose {
       })),
       readyCheckPaths: [...new Set([...this._conns.values()].flatMap((c) => c.readyState))],
       recentEventUris: [...this._seenUris].slice(-40),
-      logFile: this._log.file,
+      logFile: this._tail.file,
       // 进程在运行就算开着（大厅挂机时日志可能很久不写）；进程名没认出来时再看日志
       clientActive:
         this._windowManager.state.tftClientRunning ||
         (this._log.active && Date.now() - this._log.lastWriteAt < LOG_IDLE_MS),
       lobbyState: this._log.lobbyState,
-      sessionReady: !!this._session && Date.now() - this._session.at < SESSION_MAX_AGE,
+      // 接受时会现取会话；LCU 连着或有备用会话就算备好
+      sessionReady: this._lcuConnected() || this._accept.fallbackSessionFresh,
       lcuConnected: this._lcuConnected(),
       logWriteAt: this._log.lastWriteAt || null,
-      sessionAt: this._session?.at ?? null,
-      processRunning: !!this._windowManager.state.tftClientRunning
+      sessionAt: this._accept.fallbackSessionAt,
+      processRunning: !!this._windowManager.state.tftClientRunning,
+      lastReadyCheckAt: this._accept.lastReadyCheckAt ?? this._status.lastReadyCheckAt,
+      lastAcceptAt: this._accept.lastAcceptAt ?? this._status.lastAcceptAt,
+      lastAcceptResult: this._accept.lastAcceptResult ?? this._status.lastAcceptResult,
+      acceptTrace: getTftAcceptTrace().slice(-60)
     }
   }
 
   // -------------------------------------------------------------------------
   // 接受云顶对局要的「大区服务地址 + 会话令牌」：提前备好，确认框只有约 10 秒，别临时去取
-
-  private _session: { edge: string; token: string; at: number } | null = null
-  private _sessionBusy: Promise<void> | null = null
 
   private _lcuConnected() {
     try {
@@ -149,41 +176,42 @@ export class TftClientMain implements IAkariShardInitDispose {
     }
   }
 
-  /** 刷新会话：取不到时保留上一次的（令牌一般能用几十分钟） */
-  private _refreshSession(): Promise<void> {
-    if (this._sessionBusy) return this._sessionBusy
-    this._sessionBusy = (async () => {
-      try {
-        const http = this._leagueClient.http
-        const [edge, token] = await Promise.all([
-          http
-            .get('/lol-client-config/v3/client-config/lol.client_settings.league_edge.url')
-            .then((r) => r.data),
-          http.get('/lol-league-session/v1/league-session-token').then((r) => r.data)
-        ])
-        if (typeof edge === 'string' && /^https:\/\//.test(edge) && typeof token === 'string' && token) {
-          this._session = { edge: edge.replace(/\/+$/, ''), token, at: Date.now() }
-        }
-      } catch (e: any) {
-        this._logger.debug?.('TFT session refresh failed', e?.message)
-      } finally {
-        this._sessionBusy = null
-      }
-    })()
-    return this._sessionBusy
+  /** 现从英雄联盟客户端取「大区服务地址 + 会话令牌」（令牌是 10 分钟有效的 JWT，LCU 自己续期，每次现取） */
+  private async _fetchSession() {
+    let http
+    try {
+      http = this._leagueClient.http
+    } catch {
+      throw new Error('英雄联盟客户端未连接（接受云顶对局要用它的会话）')
+    }
+    const [edge, token] = await Promise.all([
+      http
+        .get('/lol-client-config/v3/client-config/lol.client_settings.league_edge.url', { timeout: 2500 })
+        .then((r) => r.data),
+      http.get('/lol-league-session/v1/league-session-token', { timeout: 2500 }).then((r) => r.data)
+    ])
+    const sess = normalizeSession(edge, token)
+    if (!sess) {
+      throw new Error(
+        `读不到大区服务地址或会话令牌（edge=${typeof edge === 'string' ? edge : typeof edge}, 令牌=${
+          typeof token === 'string' && token ? 'ok' : typeof token
+        }）`
+      )
+    }
+    return sess
   }
 
   // -------------------------------------------------------------------------
   // 云顶独立客户端日志：认出「对局已找到」(AFK_CHECK) 和大厅状态
 
   private _logTimer: NodeJS.Timeout | null = null
-  private _logBusy = false
-  private _logSearchAt = 0
+  private readonly _tail = new TftLogTailer({
+    findFile: () => this._findLogFile(),
+    onLine: (line, initial) => this._onLogLine(line, initial),
+    trace: (msg) => this._trace(msg)
+  })
+  /** 从日志里认出的状态 */
   private readonly _log = {
-    file: null as string | null,
-    ino: null as number | bigint | null,
-    offset: 0,
-    carry: Buffer.alloc(0),
     lobbyState: null as string | null,
     active: false,
     lastWriteAt: 0
@@ -223,78 +251,23 @@ export class TftClientMain implements IAkariShardInitDispose {
   }
 
   private async _pollLog() {
-    if (this._logBusy) return
-    this._logBusy = true
-    try {
-      const log = this._log
-      if (!log.file) {
-        if (Date.now() - this._logSearchAt < 15_000) return
-        this._logSearchAt = Date.now()
-        log.file = await this._findLogFile()
-        if (!log.file) return
-        this._logger.info(`TFT log file: ${log.file}`)
-        log.ino = null
-      }
-
-      let st
-      try {
-        st = await stat(log.file, { bigint: false })
-      } catch {
-        log.file = null
-        return
-      }
-      // 客户端每次启动会把旧日志改名再新建：文件 ID 变了或变小了就从头读
-      const rotated = log.ino !== null && (st.ino !== log.ino || st.size < log.offset)
-      const initial = log.ino === null
-      if (rotated) {
-        this._logger.info('TFT log rotated (client restarted)')
-        log.offset = 0
-        log.carry = Buffer.alloc(0)
-      }
-      log.ino = st.ino
-      if (st.size === log.offset) return
-      log.lastWriteAt = st.mtimeMs
-
-      // 第一次打开只看最后 2 MB 用来建立当前状态，不触发接受
-      if (initial) log.offset = Math.max(0, st.size - 2 * 1024 * 1024)
-      const fh = await open(log.file, 'r')
-      let chunk: Buffer
-      try {
-        const len = Math.min(st.size - log.offset, 4 * 1024 * 1024)
-        chunk = Buffer.alloc(len)
-        await fh.read(chunk, 0, len, log.offset)
-        log.offset += len
-      } finally {
-        await fh.close()
-      }
-      const data = Buffer.concat([log.carry, chunk])
-      const lastNl = data.lastIndexOf(0x0a)
-      if (lastNl === -1) {
-        log.carry = data
-        return
-      }
-      log.carry = data.subarray(lastNl + 1)
-      const lines = data.subarray(0, lastNl).toString('utf-8').split('\n')
-      for (const line of lines) this._onLogLine(line, initial)
-    } catch (e: any) {
-      this._logger.debug?.('TFT log read failed', e?.message)
-    } finally {
-      this._logBusy = false
-    }
+    await this._tail.poll()
+    this._log.lastWriteAt = this._tail.lastWriteAt
   }
 
   private _onLogLine(line: string, initial: boolean) {
     const ev = parseTftLogLine(line)
     if (!ev) return
     const log = this._log
-    // 等待接受的这几秒里玩家拒绝了 / 退出匹配 / 客户端关了：不再接受
-    if (!initial && shouldCancelTftAccept(ev)) {
-      this._cancelPendingAccept(`log: ${ev.kind === 'party' ? ev.name : ev.kind === 'lobby' ? ev.state : ev.kind}`)
+    if (!initial) {
+      // 认出的每一行都记下来（诊断导出能看到），方便对照真机日志
+      this._trace(`TFT.log line [${ev.kind}${ev.kind === 'party' ? ` ${ev.name}` : ev.kind === 'lobby' ? ` ${ev.state}` : ''}] (lobby=${log.lobbyState ?? '-'}): ${line.trim().slice(0, 240)}`)
+      // 接受逻辑：AFK_CHECK 一定接受（不看大厅状态）；只有客户端退出 / 已在连游戏服务器才取消
+      this._accept.onEvent(ev)
     }
     if (ev.kind === 'exit') {
       log.active = false
       log.lobbyState = null
-      if (!initial) this._logger.info('TFT client exited')
       if (!initial) this._onPhase('None', 'TFT.log')
       return
     }
@@ -302,94 +275,12 @@ export class TftClientMain implements IAkariShardInitDispose {
     if (ev.kind === 'lobby') {
       if (ev.state === log.lobbyState) return
       log.lobbyState = ev.state
-      // 开始匹配就把会话备好
-      if (ev.state === 'Matchmaking') void this._refreshSession()
       if (!initial) {
-        this._logger.info(`TFT lobby state: ${ev.state}`)
         this._onPhase(phaseOfTftLobbyState(ev.state), 'TFT.log')
       } else {
         this._status.phase = phaseOfTftLobbyState(ev.state)
       }
-      return
     }
-    if (ev.kind === 'party' && !initial) {
-      this._logger.info(`TFT party event: ${ev.name}`)
-      if (ev.name === 'AFK_CHECK') this._onAfkCheck()
-    }
-  }
-
-  private _cancelPendingAccept(reason: string) {
-    // 也让正在重试的那次接受停下
-    this._acceptGen++
-    if (!this._acceptTimer) return
-    clearTimeout(this._acceptTimer)
-    this._acceptTimer = null
-    this._logger.info(`TFT auto-accept cancelled (${reason})`)
-  }
-
-  /** 每次取消 / 新的确认框加一，正在重试的旧接受看到变化就停 */
-  private _acceptGen = 0
-
-  /** 对局已找到：按 LCU 给的大区服务地址和会话令牌接受（云顶客户端自己点「接受」也是这个请求） */
-  private _onAfkCheck() {
-    this._status.lastReadyCheckAt = Date.now()
-    if (!this._autoGameflow.settings.autoAcceptEnabled) return
-    if (this._acceptTimer) return
-    // 同一个确认框日志里可能写好几行，8 秒内只接受一次
-    if (Date.now() - this._lastAcceptAt < ACCEPT_COOLDOWN) return
-    // 云顶确认只有约 10 秒，延迟最多 6 秒
-    const delay = Math.min(6000, Math.max(0, this._autoGameflow.settings.autoAcceptDelaySeconds * 1000))
-    this._logger.info(`TFT match found (AFK_CHECK), accepting in ${delay} ms`)
-    const gen = ++this._acceptGen
-    this._acceptTimer = setTimeout(async () => {
-      this._acceptTimer = null
-      // 等待期间关掉了自动接受：不接
-      if (!this._autoGameflow.settings.autoAcceptEnabled) return
-      this._lastAcceptAt = Date.now()
-      this._status.lastAcceptAt = Date.now()
-      for (let attempt = 0; attempt < 3; attempt++) {
-        if (gen !== this._acceptGen) return
-        try {
-          const status = await this._sgpAccept(attempt > 0)
-          this._status.lastAcceptResult = `ok ${status} indicateAfkReadiness`
-          this._logger.info(`TFT match accepted: indicateAfkReadiness -> ${status}`)
-          return
-        } catch (e: any) {
-          this._status.lastAcceptResult = `fail ${e?.message ?? e}`
-          this._logger.warn(`TFT accept failed (attempt ${attempt + 1}): ${this._status.lastAcceptResult}`)
-          await new Promise((r) => setTimeout(r, 500))
-        }
-      }
-    }, delay)
-  }
-
-  private async _sgpAccept(fresh: boolean): Promise<number> {
-    // 第一次用备好的会话（最快）；失败重试时再去英雄联盟客户端取新的
-    if (fresh || !this._session || Date.now() - this._session.at > SESSION_MAX_AGE) {
-      await this._refreshSession()
-    }
-    const sess = this._session
-    if (!sess) {
-      throw new Error(
-        this._lcuConnected() ? '读不到大区服务地址或会话令牌' : '英雄联盟客户端未连接（接受云顶对局要用它的会话）'
-      )
-    }
-    const { edge, token } = sess
-    const res = await axios.post(
-      `${edge}/team-builder-ledge/v3/indicateAfkReadiness`,
-      TFT_AFK_READY_BODY,
-      {
-        timeout: 5000,
-        proxy: false,
-        validateStatus: () => true,
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }
-      }
-    )
-    if (res.status < 200 || res.status >= 300) {
-      const d = res.data as any
-      throw new Error(`HTTP ${res.status} ${[d?.errorCode, d?.message].filter(Boolean).join(' ')}`)
-    }
-    return res.status
   }
 
   // -------------------------------------------------------------------------
@@ -444,13 +335,13 @@ export class TftClientMain implements IAkariShardInitDispose {
     this._scanning = true
     try {
       void this._checkTftProcess()
-      // 云顶开着、自动接受开着：会话快过期就提前换新
+      // 云顶开着、自动接受开着：备一份会话（只在开火时现取失败才用）
       if (
         this._autoGameflow.settings.autoAcceptEnabled &&
         this._windowManager.state.tftClientRunning &&
-        (!this._session || Date.now() - this._session.at > SESSION_MAX_AGE - 60_000)
+        Date.now() - (this._accept.fallbackSessionAt ?? 0) > 60_000
       ) {
-        void this._refreshSession()
+        void this._accept.prefetch()
       }
       const creds = await this._findCredentials()
       const keys = new Set(creds.map((c) => `${c.port}:${c.token}`))
@@ -616,14 +507,14 @@ export class TftClientMain implements IAkariShardInitDispose {
   private _onPendingReadyCheck(conn: ApiConn, statePath: string) {
     this._status.lastReadyCheckAt = Date.now()
     if (!this._autoGameflow.settings.autoAcceptEnabled) return
-    if (this._acceptTimer || Date.now() - this._lastAcceptAt < ACCEPT_COOLDOWN) return
+    if (this._apiAcceptTimer || Date.now() - this._apiLastAcceptAt < ACCEPT_COOLDOWN) return
 
     const delay = Math.max(0, this._autoGameflow.settings.autoAcceptDelaySeconds * 1000)
     this._logger.info(`TFT ready check found (${statePath}), accepting in ${delay} ms`)
-    const gen = ++this._acceptGen
-    this._acceptTimer = setTimeout(async () => {
-      this._acceptTimer = null
-      if (!this._autoGameflow.settings.autoAcceptEnabled || gen !== this._acceptGen) return
+    const gen = ++this._apiAcceptGen
+    this._apiAcceptTimer = setTimeout(async () => {
+      this._apiAcceptTimer = null
+      if (!this._autoGameflow.settings.autoAcceptEnabled || gen !== this._apiAcceptGen) return
       // 接受前再确认一次：玩家可能已经自己接受 / 拒绝了
       try {
         const { data } = await conn.http.get(statePath)
@@ -634,7 +525,7 @@ export class TftClientMain implements IAkariShardInitDispose {
       } catch {
         // 读不到就照常接受（老行为）
       }
-      this._lastAcceptAt = Date.now()
+      this._apiLastAcceptAt = Date.now()
       this._status.lastAcceptAt = Date.now()
       const target = acceptPathFor(statePath, conn.paths)
       for (let attempt = 0; attempt < 3; attempt++) {
