@@ -3,25 +3,40 @@
   --la-gold-1: #f3d98b;
   --la-gold-2: #d4af37;
   --la-gold-3: #a8842a;
-  --la-gold-border: rgba(212, 175, 55, 0.22);
+  --la-gold-border: rgba(212, 175, 55, 0.16);
   --la-gold-glow: rgba(212, 175, 55, 0.28);
   /* Haru 新外壳：青色表示「进行中 / 开启」，暗面板用于行与小卡 */
   --la-teal: #3fd0c2;
   --la-teal-bg: rgba(63, 208, 194, 0.14);
   --la-red: #ff6b6b;
   --la-panel-2: rgba(28, 31, 40, 0.78);
-  --la-line: rgba(255, 255, 255, 0.08);
-  --la-dim: rgba(255, 255, 255, 0.5);
+  --la-line: rgba(212, 175, 55, 0.18);
+  --la-dim: #8c8778;
   --la-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* 海克斯金 · 精修版：间距 4/8/12/16/24，圆角 6/10，字号 标题 15 / 正文 13 / 辅助 11.5 */
+  --la-space-1: 4px;
+  --la-space-2: 8px;
+  --la-space-3: 12px;
+  --la-space-4: 16px;
+  --la-space-5: 24px;
+  --la-radius-s: 6px;
+  --la-radius-m: 10px;
+  --la-fs-title: 15px;
+  --la-fs-body: 13px;
+  --la-fs-meta: 11.5px;
+  --la-meta-color: #8c8778;
+  --la-hairline: rgba(212, 175, 55, 0.18);
+  --la-gold-grad: linear-gradient(180deg, #e7c45d, #b38a1c);
+  --la-tier-grad: linear-gradient(180deg, #f3d27a, #b8901f);
   --la-color-bg-primary: #0b0b0d;
-  --la-color-text-primary: rgba(255, 255, 255, 0.86);
+  --la-color-text-primary: #ece6d6;
   --la-color-link: #e6c56a;
-  --la-color-scrollbar-thumb: rgba(212, 175, 55, 0.28);
+  --la-color-scrollbar-thumb: rgba(212, 175, 55, 0.22);
   --la-color-scrollbar-thumb-hover: rgba(212, 175, 55, 0.5);
-  --la-color-select-menu-bg: #15151afa;
-  --la-color-message-bg: #18171a;
+  --la-color-select-menu-bg: #151410fa;
+  --la-color-message-bg: #16140f;
   --la-color-popconfirm-bg: #202024f5;
-  --la-color-popover-border: rgba(212, 175, 55, 0.3);
+  --la-color-popover-border: rgba(212, 175, 55, 0.35);
   --la-sidebar-bg: rgba(0, 0, 0, 0.45);
   --la-sidebar-border: rgba(212, 175, 55, 0.12);
   --la-wallpaper-overlay-start: rgba(0, 0, 0, 0.84);
@@ -45,7 +60,12 @@
 
 ::-webkit-scrollbar-thumb {
   background-color: var(--la-color-scrollbar-thumb);
-  border-radius: 2px;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb:hover {
@@ -71,14 +91,17 @@
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
 }
 
-/* ---------- 黑金卡片 ---------- */
+/* ---------- 黑金卡片（精修版：极淡渐变 + 1px 金线 + 柔和投影 + 顶部高光） ---------- */
 .la-card {
   position: relative;
-  border-radius: 10px;
+  border-radius: var(--la-radius-m);
   border: 1px solid var(--la-gold-border);
   background:
-    linear-gradient(180deg, rgba(212, 175, 55, 0.05), transparent 40%), rgba(18, 18, 21, 0.82);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)),
+    rgba(14, 14, 16, 0.86);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .la-card--hover {
@@ -107,8 +130,8 @@
   padding: 3px;
   gap: 2px;
   border-radius: 10px;
-  border: 1px solid var(--la-gold-border);
-  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--la-hairline);
+  background: rgba(255, 255, 255, 0.02);
 }
 
 .la-segmented__item {
@@ -137,8 +160,8 @@
 .la-segmented__item.is-active {
   color: #1a1408;
   font-weight: 600;
-  background: linear-gradient(135deg, var(--la-gold-1), var(--la-gold-2));
-  box-shadow: 0 2px 10px var(--la-gold-glow);
+  background: var(--la-gold-grad);
+  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.2);
 }
 
 /* ---------- 按钮点击反馈（全局） ---------- */
@@ -154,19 +177,62 @@
 
 .n-button--primary-type:not(.n-button--secondary):not(.n-button--quaternary):not(
     .n-button--tertiary
-  ):not(.n-button--ghost) {
-  background-image: linear-gradient(
-    135deg,
-    var(--la-gold-1),
-    var(--la-gold-2) 55%,
-    var(--la-gold-3)
-  );
+  ):not(.n-button--ghost):not(.n-button--disabled) {
+  background-image: var(--la-gold-grad);
+  font-weight: 700;
 }
 
 .n-button--primary-type:not(.n-button--disabled):not(.n-button--secondary):not(
     .n-button--quaternary
   ):hover {
-  box-shadow: 0 0 14px var(--la-gold-glow);
+  box-shadow: 0 0 12px rgba(212, 175, 55, 0.3);
+}
+
+/* 次按钮：1px 金线描边，透明底 */
+.n-button.n-button--secondary {
+  --n-color: transparent !important;
+  --n-color-hover: rgba(212, 175, 55, 0.08) !important;
+  --n-color-pressed: rgba(212, 175, 55, 0.14) !important;
+  --n-color-focus: rgba(212, 175, 55, 0.08) !important;
+  --n-text-color: #e9d39a !important;
+  --n-text-color-hover: #f4dc8c !important;
+  --n-text-color-pressed: #f4dc8c !important;
+  --n-text-color-focus: #f4dc8c !important;
+  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.35);
+}
+.n-button.n-button--secondary.n-button--disabled {
+  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.15);
+}
+
+/* 输入框 / 下拉：深底 + 金色细线 */
+.n-input,
+.n-base-selection {
+  --n-color: rgba(255, 255, 255, 0.03) !important;
+  --n-border: 1px solid rgba(212, 175, 55, 0.18) !important;
+}
+
+/* 空状态 */
+.n-empty .n-empty__description {
+  color: var(--la-meta-color);
+  font-size: var(--la-fs-body);
+}
+
+/* 表格：表头金色细字，行线金色细线 */
+.n-data-table .n-data-table-th {
+  font-size: 12px;
+  font-weight: 600;
+  color: #c9b98a;
+}
+
+/* 评级角标 */
+.la-tier {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #1a1405;
+  background: var(--la-tier-grad);
 }
 
 /* ---------- 过渡动画 ---------- */
@@ -238,9 +304,12 @@
   }
 }
 
-/* 次要信息文字（数据来源、等级、说明）：在深色背景和壁纸遮罩上对比度 ≥ 4.5:1 */
+/* 次要信息文字（数据来源、等级、说明）：#8c8778 在 #0b0b0d 上对比度约 5.4:1 */
 .la-meta {
-  color: rgba(236, 230, 214, 0.74);
+  color: var(--la-meta-color);
+}
+.la-meta.text-xs {
+  font-size: var(--la-fs-meta);
 }
 
 /* 列表密度：舒适（默认）/ 紧凑，由设置写到根元素的 data-density */
@@ -261,4 +330,139 @@
   display: flex;
   flex-direction: column;
   gap: var(--la-row-gap);
+}
+
+/* 页面二级导航（云顶 / 大乱斗 / 资讯活动统一）：左对齐，金色字 + 2px 金色下划线 */
+.haru-subnav {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--la-space-1);
+  flex-shrink: 0;
+  padding: 0 var(--la-space-5);
+  border-bottom: 1px solid var(--la-hairline);
+  background: transparent;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.haru-subnav__tab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 12px 9px;
+  font-size: var(--la-fs-body);
+  font-weight: 600;
+  color: #9a9480;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  white-space: nowrap;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
+}
+.haru-subnav__tab:hover {
+  color: #e9d39a;
+}
+.haru-subnav__tab.is-on {
+  color: #f1dc9a;
+  border-bottom-color: #d4af37;
+}
+.haru-subnav__hint {
+  margin-left: auto;
+  align-self: center;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--la-fs-meta);
+  color: var(--la-meta-color);
+}
+
+/* ---------- 弹窗 / 对话框 / 气泡（精修版统一） ---------- */
+.n-modal.n-card,
+.n-modal .n-card,
+.n-dialog.n-modal {
+  border-radius: var(--la-radius-m) !important;
+  border: 1px solid rgba(212, 175, 55, 0.22) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)),
+    #121110 !important;
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+}
+.n-modal .n-card-header__main,
+.n-dialog .n-dialog__title {
+  font-size: var(--la-fs-title) !important;
+  font-weight: 600 !important;
+  color: #f3ead0 !important;
+}
+.n-dialog .n-dialog__content {
+  font-size: var(--la-fs-body);
+  color: var(--la-color-text-primary);
+}
+.n-modal-mask {
+  background-color: rgba(0, 0, 0, 0.62) !important;
+  backdrop-filter: blur(2px);
+}
+.n-popover:not(.n-popover--raw) {
+  border: 1px solid var(--la-color-popover-border);
+  border-radius: var(--la-radius-s) !important;
+}
+.n-divider:not(.n-divider--vertical) {
+  --n-color: var(--la-hairline) !important;
+}
+
+/* 键盘焦点：统一金色描边 */
+.n-button:focus-visible,
+.la-segmented__item:focus-visible,
+.haru-subnav__tab:focus-visible {
+  outline: 2px solid rgba(212, 175, 55, 0.6);
+  outline-offset: 2px;
+}
+
+/* 文字层级：标题 15 semibold，正文 13，辅助 11.5 #8c8778 */
+.la-title {
+  font-size: var(--la-fs-title);
+  font-weight: 600;
+  color: #f3ead0;
+}
+.la-body {
+  font-size: var(--la-fs-body);
+}
+
+/* ---------- 设置：分组卡片 + 金色细线（覆盖 SettingsSection / SettingsRow 的灰底） ---------- */
+.settings-section:not(.settings-section--no-bg) .settings-section-body {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01));
+  border: 1px solid rgba(212, 175, 55, 0.16);
+  border-radius: var(--la-radius-m);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.settings-section-title {
+  font-size: var(--la-fs-body);
+  font-weight: 600;
+  color: #e9d39a;
+}
+.settings-section-footer {
+  font-size: var(--la-fs-meta);
+  color: var(--la-meta-color);
+}
+.settings-row {
+  border-bottom-color: rgba(212, 175, 55, 0.1) !important;
+}
+.settings-row-label-main {
+  font-size: var(--la-fs-body);
+  color: var(--la-color-text-primary);
+}
+.settings-row-label-description {
+  font-size: 12px;
+  color: #9d9785;
+}
+.n-tabs .n-tabs-tab--active .n-tabs-tab__label {
+  color: #f1dc9a;
+}
+.settings-section-body {
+  box-sizing: border-box;
 }

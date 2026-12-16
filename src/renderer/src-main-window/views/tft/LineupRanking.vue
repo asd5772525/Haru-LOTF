@@ -27,6 +27,17 @@
                 :options="heroOptions"
                 class="!w-[170px]"
               />
+              <NSelect
+                v-model:value="authorFilter"
+                size="small"
+                clearable
+                placeholder="按来源（公众号 / 主播）"
+                :options="authorOptions"
+                class="!w-[190px]"
+              />
+              <NCheckbox v-model:checked="hideStaleLineups"
+                >隐藏可能过期（{{ staleCount }}）</NCheckbox
+              >
               <NCheckbox v-model:checked="onlyFavorites"
                 >只看收藏（{{ snapshots.size }}）</NCheckbox
               >
@@ -36,8 +47,11 @@
               <span class="la-meta text-xs">
                 数据：腾讯官方阵容库
                 <template v-if="meta">· {{ meta.season }} · 版本 {{ meta.version }}</template>
+                <template v-if="remoteUpdatedAt">
+                  · 腾讯更新于 {{ new Date(remoteUpdatedAt).toLocaleString('zh-CN', { hour12: false }) }}</template
+                >
                 <template v-if="savedAt">
-                  · 获取于 {{ new Date(savedAt).toLocaleString() }}</template
+                  · 获取于 {{ new Date(savedAt).toLocaleString('zh-CN', { hour12: false }) }}</template
                 >
               </span>
             </div>
@@ -183,6 +197,14 @@
                     </div>
                   </div>
                 </div>
+                <LineupSourceLine
+                  class="mt-1.5 pl-8"
+                  :author="l.author"
+                  :at="l.updatedAt"
+                  :video-url="l.videoUrl"
+                  clickable-author
+                  @author="(a) => (authorFilter = a)"
+                />
                 <Transition name="la-expand">
                   <LineupDetail
                     v-if="!wide && expanded.has(l.id)"
@@ -208,10 +230,15 @@
                   selected.name
                 }}</span>
               </div>
-              <div class="la-meta mt-1 text-xs">
-                <template v-if="selected.needLevel">{{ selected.needLevel }} 级成型 · </template
-                >作者 {{ selected.author || '-' }} · 更新 {{ selected.updatedAt }}
+              <div v-if="selected.needLevel" class="la-meta mt-1 text-xs">
+                {{ selected.needLevel }} 级成型
               </div>
+              <LineupSourceLine
+                class="mt-1"
+                :author="selected.author"
+                :at="selected.updatedAt"
+                :video-url="selected.videoUrl"
+              />
               <div class="mt-2 flex flex-wrap gap-2">
                 <CopyButton :action="() => copyQuiet(selected!.heroes.map((h) => h.heroId))" />
                 <OverlayButton :lineup="selected" />
@@ -284,6 +311,8 @@ import { useWindowSize } from '@vueuse/core'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 
 import CopyButton from './CopyButton.vue'
+import LineupSourceLine from './LineupSourceLine.vue'
+import { useLineupFreshness } from './use-lineup-freshness'
 import LineupDetail from './LineupDetail.vue'
 import OverlayButton from './OverlayButton.vue'
 import TempoBadge from './TempoBadge.vue'
@@ -306,6 +335,7 @@ const {
   isLoading,
   error,
   fromCache,
+  remoteUpdatedAt,
   load
 } = useTftData()
 const { copyTeamCode, copyQuiet, lcs } = useTeamCode()
@@ -351,6 +381,17 @@ const qualityBarClass = (q: string) =>
 const keyword = ref('')
 const qualityFilter = ref('all')
 const heroFilter = ref<string | null>(null)
+// 腾讯官方阵容库是各公众号 / 主播投稿的（兔顶之弈、小鱼一图流、云顶小猪…），可以按作者筛
+const authorFilter = ref<string | null>(null)
+const { freshness, hideStaleLineups } = useLineupFreshness()
+const staleCount = computed(() => lineups.value.filter((l) => freshness(l.updatedAt).stale).length)
+const authorOptions = computed(() => {
+  const counts = new Map<string, number>()
+  for (const l of lineups.value) if (l.author) counts.set(l.author, (counts.get(l.author) ?? 0) + 1)
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh'))
+    .map(([a, n]) => ({ label: `${a}（${n}）`, value: a }))
+})
 
 const heroOptions = computed(() =>
   shopChampions(chess.value)
@@ -420,6 +461,8 @@ const filtered = computed(() => {
   return lineups.value.filter((l) => {
     if (onlyFavorites.value && !isFavorite(l)) return false
     if (heroFilter.value && !l.heroes.some((h) => h.heroId === heroFilter.value)) return false
+    if (authorFilter.value && l.author !== authorFilter.value) return false
+    if (hideStaleLineups.value && freshness(l.updatedAt).stale) return false
     if (qualityFilter.value === 'S' && !l.quality.startsWith('S')) return false
     if (qualityFilter.value === 'A' && !(l.quality.startsWith('S') || l.quality === 'A'))
       return false
@@ -536,8 +579,8 @@ watch(
   font-size: 11px;
   font-weight: 700;
   text-align: center;
-  color: #111;
-  background: var(--q-color, #6b6b70);
+  color: #1a1405;
+  background: linear-gradient(180deg, #f3d27a, #b8901f);
 }
 .lineup-name {
   font-size: 15px;
@@ -593,5 +636,12 @@ watch(
   color: #1a1408;
   background: linear-gradient(135deg, #f7e3a3, #d4af37);
   vertical-align: middle;
+}
+/* 评级角标：S 档金色渐变，A 及以下浅铜色 */
+.q-a .q-chip,
+.q-chip.q-a,
+.q-other .q-chip,
+.q-chip.q-other {
+  background: linear-gradient(180deg, #ddd3b8, #9a8f72);
 }
 </style>

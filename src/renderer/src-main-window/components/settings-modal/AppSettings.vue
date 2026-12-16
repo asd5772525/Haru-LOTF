@@ -312,13 +312,6 @@
             </NFlex>
           </NRadioGroup>
         </SettingsRow>
-        <SettingsRow
-          label="六边形底纹"
-          label-description="极淡的海克斯底纹，不影响看字"
-          :label-width="400"
-        >
-          <NSwitch size="small" v-model:value="bgPref.pattern" />
-        </SettingsRow>
       </SettingsSection>
       <SettingsSection :title="t('settings.app.lcConnection.title')">
         <SettingsRow
@@ -564,7 +557,7 @@ const mainWindowBackgroundModeOptions = computed(() => {
       label: 'Haru 原画',
       value: 'haru-art',
       tooltip:
-        '随软件自带的原创背景图，压暗处理，不影响看内容；选「个人资料皮肤」时未连接客户端也会用它'
+        '随软件自带的原创背景图，只以约 8% 的可见度垫底，不影响看内容；默认关闭'
     },
     {
       label: t('settings.app.mainWindowUi.background.options.none'),

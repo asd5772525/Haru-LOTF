@@ -25,7 +25,13 @@
         <NButton style="font-size: 13px" size="small" @click="isCloseConfirmationModelShow = false">
           {{ t('window.closeConfirm.cancel') }}
         </NButton>
-        <NButton style="font-size: 13px" size="small" type="primary" @click="handleReallyClose">
+        <NButton
+          style="font-size: 13px"
+          size="small"
+          type="primary"
+          data-enter-confirm
+          @click="handleReallyClose"
+        >
           {{ t('window.closeConfirm.ok') }}
         </NButton>
       </div>

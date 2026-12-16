@@ -23,6 +23,8 @@ export interface WechatArticle {
   linkLabels: string[]
   /** 每个链接所在的档位（汇总文章里「云顶S级」「A+级」或分隔图隔开的第 N 档），和 links 一一对应 */
   linkTiers: string[]
+  /** 文章发布时间（ms）；读不到为 null */
+  publishedAt: number | null
 }
 
 /** 汇总文章里一档阵容 */
@@ -95,12 +97,28 @@ export function originalImageUrl(src: string) {
   return s.replace(/\/(\d+)\?(.*)$/, (_, _size, q) => `/0?${q}`).replace(/\/(\d+)$/, '/0')
 }
 
+/** 文章发布时间：页面脚本里的 ct / create_time（秒）或 createTime 文本（北京时间） */
+export function wechatPublishTime(html: string): number | null {
+  const sec =
+    /var\s+ct\s*=\s*["'](\d{10})["']/.exec(html)?.[1] ??
+    /\bcreate_time\s*[:=]\s*["']?(\d{10})\b/.exec(html)?.[1] ??
+    /"publish_time"\s*:\s*(\d{10})\b/.exec(html)?.[1]
+  if (sec) return Number(sec) * 1000
+  const m = /createTime\s*=\s*['"](\d{4}-\d{2}-\d{2})(?:\s+(\d{2}:\d{2}))?['"]/.exec(html)
+  if (m) {
+    const t = Date.parse(`${m[1]}T${m[2] ?? '00:00'}:00+08:00`)
+    return Number.isFinite(t) ? t : null
+  }
+  return null
+}
+
 export function parseWechatArticle(html: string, url: string): WechatArticle {
   const section = contentSection(html)
   const title =
     jsString(html, 'msg_title') ||
     decodeEntities(/<meta property="og:title" content="([^"]*)"/.exec(html)?.[1] ?? '').trim()
   const author = jsString(html, 'nickname')
+  const publishedAt = wechatPublishTime(html)
 
   const imageUrls: string[] = []
   for (const m of section.matchAll(/<img\b[^>]*>/gi)) {
@@ -172,6 +190,7 @@ export function parseWechatArticle(html: string, url: string): WechatArticle {
     links,
     linkLabels,
     linkTiers,
+    publishedAt,
     title,
     author,
     code,

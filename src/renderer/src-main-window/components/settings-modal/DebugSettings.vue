@@ -3,14 +3,14 @@
     <NModal preset="card" size="small" v-model:show="editRuleModalShow" class="max-w-125">
       <template #header>{{ t('settings.debug.lcuEvent.modal.title') }}</template>
       <template #footer>
-        <div class="flex w-full justify-end">
+        <div class="flex w-full justify-end gap-1">
+          <NButton size="small" class="ml-auto" @click="editRuleModalShow = false">取消</NButton>
           <NButton
             size="small"
             type="primary"
             secondary
             :disabled="!editRuleValid"
             @click="handleAddRule"
-            class="ml-auto"
           >
             {{ t('settings.debug.lcuEvent.modal.button') }}
           </NButton>

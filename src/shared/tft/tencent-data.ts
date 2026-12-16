@@ -1,4 +1,5 @@
 import { normalizeCharacterId } from './team-code'
+import { tencentVideoUrl } from './lineup-freshness'
 
 /**
  * 腾讯官方云顶资料库（lol.qq.com/tft 使用的 game.gtimg.cn 静态 JSON）的读取与整理
@@ -13,6 +14,10 @@ export const TENCENT_TFT_URLS = {
   hex: 'https://game.gtimg.cn/images/lol/act/img/tft/js/hex.js',
   lineups: 'https://game.gtimg.cn/images/lol/act/tftzlkauto/json/totalLineupJson/lineup_total.json'
 } as const
+
+export type TftDataFileKey = keyof typeof TENCENT_TFT_URLS
+
+export const TFT_DATA_FILE_KEYS = Object.keys(TENCENT_TFT_URLS) as TftDataFileKey[]
 
 export const TENCENT_CHESS_IMAGE = (name: string) =>
   `https://game.gtimg.cn/images/lol/act/img/tft/champions/${name}`
@@ -103,6 +108,8 @@ export interface TftLineup {
   /** 阵容作者推荐的强化符文（赛前参考，不含胜率） */
   hexRecommend: string[]
   hexReplace: string[]
+  /** 作者视频（腾讯视频播放页），没有为空 */
+  videoUrl?: string
 }
 
 export interface TftHex {
@@ -261,6 +268,8 @@ export function parseLineups(raw: any): TftLineup[] {
       // ignore
     }
 
+    const videoUrl = tencentVideoUrl(String(detail.lineup_vid ?? '').trim())
+
     result.push({
       id: String(item.id),
       name: String(detail.line_name ?? '').trim(),
@@ -284,7 +293,9 @@ export function parseLineups(raw: any): TftLineup[] {
       dTimeInfo: String(detail.d_time ?? '').trim(),
       locationInfo: String(detail.location_info ?? '').trim(),
       hexRecommend: splitIds(detail.hexbuff?.recomm),
-      hexReplace: splitIds(detail.hexbuff?.replace)
+      hexReplace: splitIds(detail.hexbuff?.replace),
+      // 只在有视频时带这个键：校验会把值为 undefined 的键当成缺字段
+      ...(videoUrl ? { videoUrl } : {})
     })
   }
 
@@ -400,7 +411,9 @@ export function heroAugments(hexes: TftHex[]) {
 
 /** 光明/棱彩版装备 → 普通版 id（按名称去掉前缀匹配） */
 export function radiantBaseMap(equips: TftEquip[]) {
-  const byName = new Map(equips.filter((e) => e.type === '2').map((e) => [e.name, e.id]))
+  const byName = new Map(
+    equips.filter((e) => e.type === '2' && !isEmblem(e)).map((e) => [e.name, e.id])
+  )
   const map = new Map<string, string>()
   for (const e of equips) {
     if (e.type !== '3') continue
@@ -410,15 +423,38 @@ export function radiantBaseMap(equips: TftEquip[]) {
   return map
 }
 
+/**
+ * 纹章：带羁绊 id 的装备。S19 起大部分纹章改为 type 2（可用金铲铲/金锅锅合成），
+ * 只有不可合成的纹章仍是 type 5，所以不能只靠 type 判断
+ */
+export function isEmblem(e: TftEquip) {
+  return !!e.traitId && (e.type === '2' || e.type === '5')
+}
+
+/** 界面分组用的类型：纹章统一归到 '5'，其它保持腾讯原始 type */
+export function equipGroupType(e: TftEquip) {
+  return isEmblem(e) ? '5' : e.type
+}
+
 /** 用手里的散件（可重复）能合成哪些成装 */
 export function craftableFromComponents(equips: TftEquip[], components: string[]) {
+  // 腾讯的合成公式写的是散件英文名（DA_Component_BFSword），界面里选的是 equipId，统一转成 id
+  const compList = equips.filter((e) => e.type === '1')
+  const toId = new Map<string, string>()
+  for (const e of compList) {
+    toId.set(e.id, e.id)
+    if (e.key) toId.set(e.key, e.id)
+  }
   const have = new Map<string, number>()
-  for (const c of components) have.set(c, (have.get(c) ?? 0) + 1)
-  const compIds = new Set(equips.filter((e) => e.type === '1').map((e) => e.id))
+  for (const c of components) {
+    const id = toId.get(c) ?? c
+    have.set(id, (have.get(id) ?? 0) + 1)
+  }
   return equips.filter((e) => {
     if (e.type !== '2' || e.formula.length !== 2) return false
-    if (!e.formula.every((f) => compIds.has(f))) return false
-    const [a, b] = e.formula
+    const ids = e.formula.map((f) => toId.get(f))
+    if (!ids.every(Boolean)) return false
+    const [a, b] = ids as string[]
     if (a === b) return (have.get(a) ?? 0) >= 2
     return (have.get(a) ?? 0) >= 1 && (have.get(b) ?? 0) >= 1
   })
@@ -467,7 +503,7 @@ export function scoreLineupsByItems(
       let score = 0
       for (const p of picks) {
         const e = equipById.get(p.id)!
-        if (e.type === '5') {
+        if (isEmblem(e)) {
           if (e.traitId && traitIds.has(e.traitId)) {
             matches.push({ equipId: p.id, heroId: null, kind: 'emblem' })
             score += 0.8 * p.weight
@@ -495,4 +531,150 @@ export function scoreLineupsByItems(
     .sort(
       (a, b) => b.score - a.score || qualityRank(a.lineup.quality) - qualityRank(b.lineup.quality)
     )
+}
+
+/**
+ * 阵容里的英雄 ID 对齐到棋子表的写法。
+ * 19.2 起棋子表把 DA_19_Ahri 改成了 DA_Ahri19、DA_Seraphine19_Indie 改成了 DA_SeraphineIndie19，
+ * 但腾讯的阵容 JSON 还沿用旧写法，直接按 heroId 查表会查不到头像/费用。
+ * 精确匹配不上时按 normalizeCharacterId（去前缀、去数字和下划线）兜底。
+ */
+export function alignLineupHeroIds(lineups: TftLineup[], chess: TftChess[]): TftLineup[] {
+  const exact = new Set(chess.map((c) => c.heroId))
+  const loose = new Map<string, string>()
+  for (const c of chess) {
+    const k = normalizeCharacterId(c.heroId)
+    if (k && !loose.has(k)) loose.set(k, c.heroId)
+  }
+  const fix = (id: string) => (exact.has(id) ? id : (loose.get(normalizeCharacterId(id)) ?? id))
+  const fixHeroes = (list: TftLineupHero[]) =>
+    list.map((h) => {
+      const heroId = fix(h.heroId)
+      return heroId === h.heroId ? h : { ...h, heroId }
+    })
+  return lineups.map((l) => ({
+    ...l,
+    heroes: fixHeroes(l.heroes),
+    earlyHeroes: fixHeroes(l.earlyHeroes ?? []),
+    midHeroes: fixHeroes(l.midHeroes ?? []),
+    coreHeroIds: l.coreHeroIds.map(fix)
+  }))
+}
+
+export interface TftDataReport {
+  meta: TftDataMeta
+  counts: Record<
+    'chess' | 'shop' | 'traits' | 'hexes' | 'heroAugments' | 'equips' | 'lineups',
+    number
+  >
+  /** 致命问题：解析结果明显不对（数量为 0、字段丢失、引用对不上） */
+  errors: string[]
+  /** 非致命问题：个别引用对不上等 */
+  warnings: string[]
+}
+
+/**
+ * 校验一整套腾讯原始数据能否被正确解析（CI 定时检查、单测共用）。
+ * raw 为各文件 parseLooseJson 后的对象，hex 允许缺失。
+ */
+export function validateTftData(raw: Partial<Record<TftDataFileKey, any>>): TftDataReport {
+  const errors: string[] = []
+  const warnings: string[] = []
+  const chess = parseChess(raw.chess)
+  const traits = [...parseTraits(raw.race, 'race'), ...parseTraits(raw.job, 'job')]
+  const equips = parseEquips(raw.equip)
+  const hexes = raw.hex ? parseHexes(raw.hex) : []
+  const lineups = alignLineupHeroIds(parseLineups(raw.lineups), chess)
+  const augs = heroAugments(hexes)
+  const shop = shopChampions(chess)
+
+  const need = (ok: boolean, msg: string) => ok || errors.push(msg)
+  need(chess.length >= 40, `棋子数量异常：${chess.length}`)
+  need(shop.length >= 40, `商店棋子数量异常：${shop.length}`)
+  need(traits.length >= 10, `羁绊数量异常：${traits.length}`)
+  need(equips.filter((e) => e.type === '1').length >= 8, '基础散件数量异常')
+  need(equips.filter((e) => e.type === '2').length >= 20, '成装数量异常')
+  need(lineups.length > 0, '阵容为空')
+  if (raw.hex) need(hexes.length >= 50, `强化符文数量异常：${hexes.length}`)
+
+  const bad = (list: object[], name: string) => {
+    for (const o of list) {
+      for (const [k, v] of Object.entries(o)) {
+        if (v === undefined || v === 'undefined' || (k !== 'title' && v === 'null')) {
+          errors.push(`${name} 字段 ${k} 缺失`)
+          return
+        }
+      }
+    }
+  }
+  bad(
+    chess.map(({ title: _t, ...c }) => c),
+    '棋子'
+  )
+  bad(traits, '羁绊')
+  bad(
+    equips.map(({ traitId: _t, ...e }) => e),
+    '装备'
+  )
+  bad(hexes, '强化符文')
+  bad(lineups, '阵容')
+  need(
+    shop.every((c) => c.name && c.image && c.raceIds.length + c.jobIds.length > 0),
+    '商店棋子缺少名字/头像/羁绊'
+  )
+
+  // 引用完整性
+  const traitKeys = new Set(traits.flatMap((t) => [t.id, t.traitKey.toLowerCase()]))
+  const missTraits = new Set(
+    shop
+      .flatMap((c) => [...c.raceIds, ...c.jobIds])
+      .filter((id) => !traitKeys.has(id) && !traitKeys.has(id.toLowerCase()))
+  )
+  if (missTraits.size) warnings.push(`棋子引用了不存在的羁绊：${[...missTraits].join(',')}`)
+
+  const chessIds = new Set(chess.map((c) => c.heroId))
+  const looseIds = new Set(chess.map((c) => normalizeCharacterId(c.heroId)))
+  const equipKeys = new Set(equips.flatMap((e) => [e.id, e.key]))
+  const hexKeys = new Set(hexes.map((h) => h.key))
+  const missHero = new Set<string>()
+  const missEquip = new Set<string>()
+  const missHex = new Set<string>()
+  for (const l of lineups) {
+    for (const h of [...l.heroes, ...l.earlyHeroes, ...l.midHeroes]) {
+      if (!chessIds.has(h.heroId)) missHero.add(h.heroId)
+      for (const e of h.equipment) if (!equipKeys.has(e)) missEquip.add(e)
+    }
+    if (hexes.length) {
+      for (const x of [...l.hexRecommend, ...l.hexReplace]) if (!hexKeys.has(x)) missHex.add(x)
+    }
+  }
+  if (missHero.size) errors.push(`阵容英雄在棋子表里找不到：${[...missHero].join(',')}`)
+  if (missEquip.size) warnings.push(`阵容装备在装备表里找不到：${[...missEquip].join(',')}`)
+  if (missHex.size) warnings.push(`阵容推荐的强化符文找不到：${[...missHex].join(',')}`)
+
+  const formulaMiss = equips.filter(
+    (e) => e.type === '2' && e.formula.length === 2 && !e.formula.every((f) => equipKeys.has(f))
+  )
+  if (formulaMiss.length)
+    warnings.push(`合成公式引用了未知散件：${formulaMiss.map((e) => e.name).join(',')}`)
+
+  const augMiss = augs.filter((a) => !looseIds.has(normalizeCharacterId(a.heroId)))
+  if (augMiss.length)
+    errors.push(`英雄强化找不到对应英雄：${augMiss.map((a) => a.hex.key).join(',')}`)
+  if (raw.hex && augs.length === 0) warnings.push('没有解析到英雄强化（DA_<英雄>_HeroAugment）')
+
+  return {
+    meta: parseMeta(raw.chess),
+    counts: {
+      chess: chess.length,
+      shop: shop.length,
+      traits: traits.length,
+      hexes: hexes.length,
+      heroAugments: augs.length,
+      equips: equips.length,
+      lineups: lineups.length
+    },
+    errors,
+    warnings
+  }
 }

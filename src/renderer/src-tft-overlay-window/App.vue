@@ -10,6 +10,10 @@
           <button class="ov-btn" title="缩小图片" :disabled="imgZoom <= 1" @click="zoomBy(-1)">图−</button>
           <button class="ov-btn" title="放大图片（放大后可滚动查看）" @click="zoomBy(1)">图+</button>
         </template>
+        <template v-if="cycleCount > 1">
+          <button class="ov-btn" title="上一个阵容（Alt+Shift+←）" @click="wm.tftOverlayWindow.cycleLineup(-1)">‹</button>
+          <button class="ov-btn" title="下一个阵容（Alt+Shift+→）" @click="wm.tftOverlayWindow.cycleLineup(1)">›</button>
+        </template>
         <button v-if="lineup?.code" class="ov-btn" title="复制阵容码，去云顶阵容规划器粘贴导入" @click="copyCode">
           {{ codeCopied ? '已复制' : '复制码' }}
         </button>
@@ -33,6 +37,20 @@
         </button>
       </span>
     </div>
+
+    <Transition name="ov-toast">
+      <div v-if="cycleToast" class="ov-cycle-toast">
+        <template v-if="cycleCount">
+          <small>{{ cycleToast.kind }} · {{ cycleToast.index }} / {{ cycleCount }}</small>
+          <b>{{ cycleToast.name }}</b>
+          <small v-if="cycleToast.copied">阵容码已复制</small>
+        </template>
+        <template v-else>
+          <b>没有可切换的阵容</b>
+          <small>先在主窗口收藏阵容，或添加「我的阵容」</small>
+        </template>
+      </div>
+    </Transition>
 
     <div v-if="showImportHint" class="ov-hint">
       阵容码已复制：打开云顶客户端的「阵容规划器」→ 导入 / Ctrl+V 粘贴，即可开启拿牌提醒
@@ -222,11 +240,25 @@ const hasImages = computed(() => (lineup.value?.images ?? []).length > 0)
 
 // 阵容码：设为小窗时主窗口已自动复制，这里显示提示，也能再复制
 const now = ref(Date.now())
-const tick = setInterval(() => (now.value = Date.now()), 1000)
+const tick = setInterval(() => (now.value = Date.now()), 250)
 onBeforeUnmount(() => clearInterval(tick))
 const showImportHint = computed(
   () => !!lineup.value?.copiedAt && now.value - lineup.value.copiedAt < 15_000
 )
+// 快捷键切换阵容后，小窗中间显示 2 秒阵容名
+const cycleCount = computed(() => s.settings.cycle?.length ?? 0)
+const cycleToast = computed(() => {
+  const l = lineup.value
+  if (!l?.cycledAt || now.value - l.cycledAt > 2000) return null
+  const idx = (s.settings.cycle ?? []).findIndex((x) => x.name === l.name)
+  return {
+    name: l.name,
+    index: idx + 1,
+    kind: l.cycleKind === 'mine' ? '我的阵容' : '收藏',
+    copied: !!l.copiedAt && Math.abs(l.copiedAt - l.cycledAt) < 1000
+  }
+})
+
 const codeCopied = ref(false)
 const copyCode = async () => {
   const code = lineup.value?.code
@@ -304,9 +336,12 @@ body,
   flex-direction: column;
   height: 100%;
   border-radius: 10px;
-  border: 1px solid rgba(212, 175, 55, 0.45);
-  background: rgba(12, 12, 16, 0.78);
-  color: #f1e9d2;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)),
+    rgba(11, 11, 13, 0.82);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color: #ece6d6;
   overflow: hidden;
 }
 .ov.is-through {
@@ -318,16 +353,17 @@ body,
   gap: 6px;
   padding: 4px 6px 4px 8px;
   font-size: 12px;
-  background: linear-gradient(180deg, rgba(212, 175, 55, 0.22), rgba(212, 175, 55, 0.06));
+  border-bottom: 1px solid rgba(212, 175, 55, 0.18);
+  background: linear-gradient(180deg, rgba(212, 175, 55, 0.12), rgba(212, 175, 55, 0.03));
   -webkit-app-region: drag;
 }
 .ov-q {
   padding: 0 5px;
   border-radius: 4px;
   font-size: 11px;
-  font-weight: 700;
-  color: #1a1408;
-  background: #e9cf7f;
+  font-weight: 800;
+  color: #1a1405;
+  background: linear-gradient(180deg, #f3d27a, #b8901f);
 }
 .ov-name {
   overflow: hidden;
@@ -350,11 +386,11 @@ body,
   -webkit-app-region: no-drag;
   flex-shrink: 0;
   padding: 1px 6px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 4px;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 6px;
   font-size: 11px;
-  color: #f1e9d2;
-  background: rgba(255, 255, 255, 0.06);
+  color: #e9d39a;
+  background: transparent;
   cursor: pointer;
 }
 .ov-actions {
@@ -370,6 +406,46 @@ body,
 .ov-btn:disabled {
   opacity: 0.4;
   cursor: default;
+}
+.ov-cycle-toast {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100vw - 24px);
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: rgba(16, 15, 13, 0.95);
+  border: 1px solid rgba(212, 175, 55, 0.5);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  text-align: center;
+}
+.ov-cycle-toast b {
+  max-width: 100%;
+  font-size: 15px;
+  color: #f4dc8c;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ov-cycle-toast small {
+  font-size: 11px;
+  color: #8c8778;
+  white-space: nowrap;
+}
+.ov-toast-enter-active,
+.ov-toast-leave-active {
+  transition: opacity 0.15s;
+}
+.ov-toast-enter-from,
+.ov-toast-leave-to {
+  opacity: 0;
 }
 .ov-hint {
   padding: 5px 8px;
@@ -396,7 +472,10 @@ body,
   z-index: 5;
 }
 .ov-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(212, 175, 55, 0.12);
+}
+.ov-btn:focus-visible {
+  outline: 1px solid #d4af37;
 }
 .ov-mode-wrap {
   flex: 1;
@@ -452,8 +531,8 @@ body,
 .ov-stage {
   padding: 6px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(212, 175, 55, 0.16);
 }
 .ov-stage-head {
   display: flex;
@@ -600,7 +679,7 @@ body,
   padding: 3px 8px 5px;
   font-size: 10px;
   line-height: 1.4;
-  color: #bdb6a3;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: #a8a18c;
+  border-top: 1px solid rgba(212, 175, 55, 0.18);
 }
 </style>

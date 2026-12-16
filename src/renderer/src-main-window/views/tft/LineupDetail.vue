@@ -150,10 +150,14 @@ defineExpose({ setStage: (s: StageKey) => (stage.value = s) })
   border: 1px solid rgba(212, 175, 55, 0.18);
 }
 .stage-switch__item {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
   padding: 2px 10px;
   border-radius: 6px;
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.7);
+  color: #b9b29c;
   transition:
     background-color 0.2s,
     color 0.2s,
@@ -170,8 +174,9 @@ defineExpose({ setStage: (s: StageKey) => (stage.value = s) })
   cursor: not-allowed;
 }
 .stage-switch__item.is-active {
-  background: linear-gradient(180deg, rgba(212, 175, 55, 0.35), rgba(212, 175, 55, 0.15));
-  color: #f7e3a3;
+  background: linear-gradient(180deg, #e7c45d, #b38a1c);
+  color: #1a1405;
+  font-weight: 700;
 }
 .hex-chip {
   display: inline-flex;

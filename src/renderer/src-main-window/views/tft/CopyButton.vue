@@ -1,11 +1,12 @@
 <template>
   <NButton
     size="tiny"
-    :type="done ? 'success' : 'primary'"
-    secondary
+    type="primary"
+    class="copy-btn"
+    :class="{ 'is-done': done }"
     :disabled="disabled"
     :loading="busy"
-    :title="tip || hint"
+    v-tip="{ title: label, body: tip || hint }"
     @click.stop="run"
   >
     <Transition name="la-fade" mode="out-in">
@@ -15,6 +16,7 @@
 </template>
 
 <script setup lang="ts">
+import { vTip } from '@renderer-shared/components/haru-hints/tip'
 import { NButton } from 'naive-ui'
 import { onBeforeUnmount, ref } from 'vue'
 
@@ -60,3 +62,13 @@ const run = async () => {
 
 onBeforeUnmount(() => timer && clearTimeout(timer))
 </script>
+
+<style scoped>
+/* 主按钮：金色渐变 + 深色粗体字（海克斯金·精修版） */
+.copy-btn {
+  font-weight: 700;
+}
+.copy-btn.is-done {
+  filter: saturate(0.85) brightness(1.08);
+}
+</style>

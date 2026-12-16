@@ -10,6 +10,7 @@
     <MainWindowCloseConfirmModal />
     <FirstRunGate />
     <HelpModals />
+    <HaruToasts />
 
     <SetupInAppScope />
 
@@ -43,9 +44,6 @@
       ></div>
     </Transition>
 
-    <!-- 海克斯六边形底纹：极淡，只在空白处可见 -->
-    <div v-if="bgPref.pattern && !preferMica" class="hex-pattern" aria-hidden="true"></div>
-
     <!-- watermark -->
     <div v-if="as.isRabiVersion" class="version-watermark">
       {{ t('appName', { ns: 'common' }) }} {{ as.version }}
@@ -55,8 +53,12 @@
 
 <script setup lang="ts">
 import FirstRunGate from './components/FirstRunGate.vue'
+import HaruToasts from '@renderer-shared/components/haru-hints/HaruToasts.vue'
 import { useHaruBackground } from '@main-window/composables/useHaruBackground'
+import { useEnterConfirm } from '@main-window/composables/useEnterConfirm'
 import { useOpggAutoJump } from '@main-window/composables/useOpggAutoJump'
+import { useTftDataAutoSync } from '@main-window/composables/useTftDataAutoSync'
+import { useOverlayCycleSync } from '@main-window/views/tft/use-overlay-cycle'
 import { useInstance } from '@renderer-shared/shards'
 import { AppCommonRenderer } from '@renderer-shared/shards/app-common'
 import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
@@ -81,6 +83,12 @@ const mui = useInstance(MainWindowUiRenderer)
 const app = useInstance(AppCommonRenderer)
 const as = useAppCommonStore()
 useOpggAutoJump()
+// 弹窗里按 Enter 确认
+useEnterConfirm()
+// 云顶腾讯数据后台自动同步（无需重启即可拿到版本更新）
+useTftDataAutoSync()
+// 小窗快捷键切换阵容：同步「收藏 + 我的阵容」列表给主进程
+useOverlayCycleSync()
 
 // 列表密度：写到根元素，CSS 变量据此切换
 const muiStore = useMainWindowUiStore()
@@ -111,7 +119,7 @@ const settingModelTab = ref('basic')
 
 const preferMica = useMicaAvailability()
 const profileBackgroundUrl = mui.usePreferredBackgroundImageUrl()
-const { pref: bgPref, url: artUrl } = useHaruBackground()
+const { url: artUrl } = useHaruBackground()
 // 个人资料皮肤优先；没有时（未连接客户端或没选）用 Haru 原画
 const backgroundImageUrl = computed(() => profileBackgroundUrl.value ?? artUrl.value)
 const isArtBg = computed(() => !profileBackgroundUrl.value && !!artUrl.value)
@@ -148,11 +156,8 @@ app.onApplicationMenuSettingsClick(() => {
   min-width: var(--la-app-min-width);
   min-height: var(--la-app-min-height);
 
-  &.use-plain-bg:not(.mica) {
-    background:
-      radial-gradient(900px 500px at 85% -10%, rgba(212, 175, 55, 0.07), transparent 60%),
-      radial-gradient(700px 400px at -10% 110%, rgba(212, 175, 55, 0.04), transparent 60%),
-      var(--la-background-color-primary);
+  &:not(.mica) {
+    background: radial-gradient(1200px 500px at 70% -10%, #1b1810 0, #0b0b0d 55%);
   }
 
   .app-frame__right {
@@ -181,87 +186,23 @@ app.onApplicationMenuSettingsClick(() => {
   }
 }
 
+/* 背景图（个人资料皮肤 / Haru 原画）：只以 ≤8% 的可见度垫在暖金光晕下面 */
 .background-wallpaper {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
+  inset: 0;
   background-size: cover;
   background-position: center;
+  background-repeat: no-repeat;
   z-index: 0;
-
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-
-    background: linear-gradient(
-      180deg,
-      rgba(243, 243, 244, 0.9) 0%,
-      rgba(243, 243, 244, 0.95) 75%,
-      rgba(243, 243, 244, 0.95) 100%
-    );
-  }
-
-  &.no-image::before {
-    background: none;
-  }
-
-  [data-theme='dark'] &::before {
-    background: linear-gradient(
-      180deg,
-      rgba(0, 0, 0, 0.88) 0%,
-      rgba(0, 0, 0, 0.92) 75%,
-      rgba(0, 0, 0, 0.92) 100%
-    );
-  }
+  opacity: 0.08;
+  pointer-events: none;
+  filter: saturate(0.8);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.5) 60%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.5) 60%, transparent 100%);
 }
 
 .background-wallpaper.is-art {
-  /* 原画放在右上，向左下渐隐到纯黑，内容区保持深色 */
-  background-size: cover;
   background-position: right center;
-  background-repeat: no-repeat;
-  filter: saturate(0.95);
-  -webkit-mask-image: radial-gradient(
-    140% 130% at 80% 20%,
-    #000 0%,
-    rgba(0, 0, 0, 0.55) 45%,
-    transparent 80%
-  );
-  mask-image: radial-gradient(
-    140% 130% at 80% 20%,
-    #000 0%,
-    rgba(0, 0, 0, 0.55) 45%,
-    transparent 80%
-  );
-
-  [data-theme='dark'] &::before {
-    background:
-      linear-gradient(
-        90deg,
-        rgba(8, 8, 10, 0.85) 0%,
-        rgba(8, 8, 10, 0.45) 55%,
-        rgba(8, 8, 10, 0.12) 100%
-      ),
-      linear-gradient(180deg, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.75) 100%);
-  }
-}
-
-.hex-pattern {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  opacity: 0.07;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 0l28 16.2v32.3L28 64.7 0 48.5V16.2zM28 64.7v32.3' fill='none' stroke='%23d4af37' stroke-width='1'/%3E%3C/svg%3E");
-  background-size: 56px 97px;
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.35) 60%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.35) 60%, transparent 100%);
 }
 
 .app-background {
@@ -288,6 +229,6 @@ app.onApplicationMenuSettingsClick(() => {
 
 .bg-fade-enter-to,
 .bg-fade-leave-from {
-  opacity: 1;
+  opacity: 0.08;
 }
 </style>

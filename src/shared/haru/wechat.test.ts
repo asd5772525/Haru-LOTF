@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  wechatPublishTime,
   findWechatUrl,
   isWechatArticleUrl,
   isWechatBlockedPage,
@@ -120,5 +121,15 @@ describe('wechat captcha link', () => {
   })
   it('rejects other mp pages', () => {
     expect(unwrapWechatUrl('https://mp.weixin.qq.com/mp/profile_ext?action=home')).toBeNull()
+  })
+})
+
+describe('wechatPublishTime', () => {
+  it('reads ct / createTime', () => {
+    expect(wechatPublishTime('var ct = "1765872000";')).toBe(1765872000000)
+    expect(wechatPublishTime("var createTime = '2026-12-16 07:30';")).toBe(
+      Date.parse('2026-12-16T07:30:00+08:00')
+    )
+    expect(wechatPublishTime('nothing')).toBeNull()
   })
 })

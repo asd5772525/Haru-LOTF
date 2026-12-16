@@ -1,7 +1,6 @@
 <template>
-  <NTooltip :disabled="!champion" placement="top">
-    <template #trigger>
       <div
+        v-tip="tipValue"
         class="tft-avatar relative shrink-0 overflow-hidden rounded"
         :class="{ 'is-carry': carry }"
         :style="{
@@ -30,6 +29,15 @@
         >
           {{ '★'.repeat(star) }}
         </div>
+        <!-- 本版本强弱（国服云顶版本公告） -->
+        <div
+          v-if="patch && patch.dir !== 'adjust' && !noPatch && px >= 24"
+          class="patch-badge"
+          :class="patch.dir"
+          :style="{ fontSize: px < 32 ? '9px' : '10px' }"
+        >
+          {{ patch.dir === 'buff' ? '强' : '弱' }}
+        </div>
         <!-- 费用角标：数字 + 颜色，色弱也能分辨 -->
         <div
           v-if="champion?.cost && !hideCost"
@@ -40,21 +48,12 @@
           {{ champion.cost }}
         </div>
       </div>
-    </template>
-    <div class="text-xs">
-      <div class="font-bold">
-        {{ champion?.name }}（{{ champion?.cost }} 费）<span v-if="carry" class="text-[#f3d98b]">
-          · 主C/核心</span
-        >
-      </div>
-      <div>{{ [champion?.races, champion?.jobs].filter(Boolean).join(' / ') }}</div>
-    </div>
-  </NTooltip>
 </template>
 
 <script setup lang="ts">
 import type { TftChess } from '@shared/tft/tencent-data'
-import { NTooltip } from 'naive-ui'
+import { vTip } from '@renderer-shared/components/haru-hints/tip'
+import { patchTipText, useTftPatch } from './use-tft-patch'
 import { computed, ref } from 'vue'
 
 // 腾讯图库偶尔缺某个棋子的头像：加载失败就显示名字，不留空白框
@@ -69,6 +68,8 @@ const props = withDefaults(
     /** 主C / 核心棋子：略大一圈并带金色光圈 */
     carry?: boolean
     hideCost?: boolean
+    /** 不显示本版本强弱角标 */
+    noPatch?: boolean
   }>(),
   { size: 40, fallback: '?' }
 )
@@ -81,11 +82,43 @@ const COST_COLORS: Record<number, string> = {
   5: '#ffb93b'
 }
 
+const { byChessId, version } = useTftPatch()
+const patch = computed(() => (props.champion ? byChessId.value.get(props.champion.chessId) : undefined))
+
+const tipValue = computed(() => {
+  const c = props.champion
+  if (!c) return null
+  const traits = [c.races, c.jobs].filter(Boolean).join(' / ')
+  return {
+    title: `${c.name}（${c.cost} 费）${props.carry ? ' · 主C/核心' : ''}`,
+    body: patch.value ? `${traits}\n${patchTipText(patch.value, version.value)}` : traits,
+    placement: 'top' as const
+  }
+})
+
 const costColor = computed(() => COST_COLORS[props.champion?.cost ?? 0] ?? '#666')
 const px = computed(() => (props.carry ? props.size + 4 : props.size))
 </script>
 
 <style scoped>
+.patch-badge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0 2px;
+  line-height: 12px;
+  font-weight: 800;
+  color: #111;
+  border-bottom-right-radius: 4px;
+  pointer-events: none;
+}
+.patch-badge.buff {
+  background: #4fd1a5;
+}
+.patch-badge.nerf {
+  background: #e85a5a;
+  color: #fff;
+}
 .tft-avatar.is-carry {
   box-shadow:
     0 0 0 2px #1a1408,

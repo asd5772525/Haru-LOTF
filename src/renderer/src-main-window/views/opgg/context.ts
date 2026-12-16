@@ -1,4 +1,6 @@
 import { useStableComputed } from '@renderer-shared/composables/useStableComputed'
+import { aramAutoLoadoutEnabled } from '@main-window/views/aram/auto-loadout'
+import { useAramAutoLoadout } from '@main-window/views/aram/use-aram-auto-loadout'
 import { useInstance } from '@renderer-shared/shards'
 import { useAutoChampConfigStore } from '@renderer-shared/shards/auto-champ-config/store'
 import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
@@ -162,6 +164,7 @@ export function provideOpgg() {
   const message = useMessage()
 
   const { setSummonerSpells, setRunes, writeItemSets } = useLoadout()
+  const aramAutoLoadout = useAramAutoLoadout()
 
   const { t } = useTranslation()
 
@@ -600,7 +603,22 @@ export function provideOpgg() {
         const summonerSpells = champion.value?.data.summoner_spells
         const runes = champion.value?.data.runes
 
+        // Haru：大乱斗 / 海克斯大乱斗英雄确定后自动换符文和技能（默认开，设置 → 自动化 → 英雄配置）
+        const haruAuto = aramAutoLoadoutEnabled.value
+        if (haruAuto && champion.value?.data.summary?.id === active.championId) {
+          void aramAutoLoadout.apply({
+            session: lcs.gameflow.session?.gameData?.gameId ?? null,
+            championId: active.championId,
+            spells: summonerSpells?.[0]?.ids ?? null,
+            runes: runes?.[0] ?? null,
+            flashPosition: flashPosition.value,
+            skipSpells: active.hasAutoSpellsConfig,
+            skipRunes: active.hasAutoRunesConfig
+          })
+        }
+
         if (
+          !haruAuto &&
           !isFakeKiwi &&
           !active.hasAutoSpellsConfig &&
           summonerSpells &&
@@ -611,6 +629,7 @@ export function provideOpgg() {
         }
 
         if (
+          !haruAuto &&
           !isFakeKiwi &&
           !active.hasAutoRunesConfig &&
           runes &&

@@ -1,14 +1,14 @@
 <template>
   <!-- 活动：聚合国服官网公告里的热点活动，按截止时间从近到远排 -->
   <div class="ev-page">
-  <nav class="ev-tabs">
-    <button class="ev-tab" :class="{ 'is-on': tab === 'events' }" title="官网 / 掌盟里的限时活动，按截止时间排" @click="tab = 'events'">
+  <nav class="haru-subnav">
+    <button class="haru-subnav__tab" :class="{ 'is-on': tab === 'events' }" title="官网 / 掌盟里的限时活动，按截止时间排" @click="tab = 'events'">
       热点活动<span v-if="freeCount" class="ev-tab__n" title="未领取的白嫖活动">{{ freeCount }}</span>
     </button>
-    <button class="ev-tab" :class="{ 'is-on': tab === 'claim' }" title="客户端里的任务、事件中心、奖励：一键领取或自动领取" @click="tab = 'claim'">
+    <button class="haru-subnav__tab" :class="{ 'is-on': tab === 'claim' }" title="客户端里的任务、事件中心、奖励：一键领取或自动领取" @click="tab = 'claim'">
       客户端领取
     </button>
-    <button class="ev-tab" :class="{ 'is-on': tab === 'news' }" title="官网版本公告里的海克斯大乱斗改动" @click="tab = 'news'">
+    <button class="haru-subnav__tab" :class="{ 'is-on': tab === 'news' }" title="官网版本公告里的海克斯大乱斗改动" @click="tab = 'news'">
       大乱斗版本资讯
     </button>
   </nav>
@@ -217,29 +217,6 @@ onMounted(() => loadActivities())
   flex-direction: column;
   height: 100%;
 }
-.ev-tabs {
-  display: flex;
-  gap: 4px;
-  justify-content: center;
-  padding: 8px 12px 0;
-  border-bottom: 1px solid var(--la-line);
-}
-.ev-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 14px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--la-dim);
-  font-size: 13px;
-  cursor: pointer;
-}
-.ev-tab.is-on {
-  color: var(--la-gold-1, #e9cf7f);
-  border-bottom-color: var(--la-gold-2, #c8aa6e);
-}
 .ev-tab__n {
   padding: 0 5px;
   border-radius: 8px;
@@ -258,6 +235,7 @@ onMounted(() => loadActivities())
   font-size: 12px;
   color: var(--la-gold-2);
   cursor: pointer;
+  accent-color: #d4af37;
 }
 .filter__n {
   padding: 0 5px;
@@ -282,16 +260,16 @@ onMounted(() => loadActivities())
 
 .events__head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 12px;
-  margin-bottom: 8px;
+  margin: 4px 0 12px;
 }
 
 .events__head h2 {
   margin: 0;
-  font-size: 18px;
-  font-weight: 800;
-  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  color: #f3ead0;
 }
 
 .spacer {

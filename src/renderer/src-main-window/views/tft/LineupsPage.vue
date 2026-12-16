@@ -19,6 +19,7 @@
     <div class="min-h-0 flex-1">
       <KeepAlive>
         <CombinedRecommend v-if="view === 'hand'" />
+        <HeroPickRecommend v-else-if="view === 'hero'" />
         <LineupRanking v-else />
       </KeepAlive>
     </div>
@@ -30,12 +31,14 @@ import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import CombinedRecommend from './CombinedRecommend.vue'
+import HeroPickRecommend from './HeroPickRecommend.vue'
 import LineupRanking from './LineupRanking.vue'
 
 defineOptions({ name: 'TftLineupsPage' })
 
 const VIEWS = [
   { key: 'all', name: '全部阵容', hint: '按强度排好，点一套看节奏、站位和转型；可搜索、按评级、英雄或收藏筛选' },
+  { key: 'hero', name: '按英雄选', hint: '点一个想玩的英雄，列出带他的阵容（他当主C的排前面），可直接复制阵容码' },
   { key: 'hand', name: '按手上的牌', hint: '选出手上的棋子和装备，按契合度推荐阵容' }
 ] as const
 type View = (typeof VIEWS)[number]['key']
@@ -47,7 +50,7 @@ const view = ref<View>('all')
 watch(
   () => route.query.view,
   (v) => {
-    if (route.name === 'tft' && (v === 'all' || v === 'hand')) view.value = v
+    if (route.name === 'tft' && (v === 'all' || v === 'hand' || v === 'hero')) view.value = v
   },
   { immediate: true }
 )

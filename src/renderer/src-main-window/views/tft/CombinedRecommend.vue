@@ -199,7 +199,12 @@
 <script setup lang="ts">
 import { normalizeCharacterId } from '@shared/tft/team-code'
 import { carryHeroIds, scoreLineupsCombined } from '@shared/tft/lineup-insights'
-import { type TftLineup, craftableFromComponents, shopChampions } from '@shared/tft/tencent-data'
+import {
+  type TftLineup,
+  craftableFromComponents,
+  equipGroupType,
+  shopChampions
+} from '@shared/tft/tencent-data'
 import { NButton, NCheckbox, NEmpty, NScrollbar } from 'naive-ui'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -236,7 +241,11 @@ watch(
 )
 const setMode = (m: Mode) => {
   mode.value = m
-  void router.replace({ name: 'tft', params: { section: 'lineups' }, query: { view: 'hand', mode: m } })
+  void router.replace({
+    name: 'tft',
+    params: { section: 'lineups' },
+    query: { view: 'hand', mode: m }
+  })
 }
 
 const STAGE_LABEL = { early: '前期', mid: '过渡', final: '成型' } as const
@@ -288,15 +297,18 @@ const itemGroups = computed(() =>
     { type: '5', name: '纹章' },
     { type: '3', name: '光明' },
     { type: '6', name: '神器' }
-  ].filter((g) => equips.value.some((e) => e.type === g.type))
+  ].filter((g) => equips.value.some((e) => equipGroupType(e) === g.type))
 )
 const itemGroup = ref('2')
-const groupItems = computed(() => equips.value.filter((e) => e.type === itemGroup.value))
+const groupItems = computed(() => equips.value.filter((e) => equipGroupType(e) === itemGroup.value))
 const equipById = computed(() => new Map(equips.value.map((e) => [e.id, e])))
 const countInGroup = (type: string) =>
   type === '1'
     ? parts.value.length
-    : items.value.filter((id) => equipById.value.get(id)?.type === type).length
+    : items.value.filter((id) => {
+        const e = equipById.value.get(id)
+        return !!e && equipGroupType(e) === type
+      }).length
 const partCount = (id: string) => parts.value.filter((x) => x === id).length
 const removePart = (id: string) => {
   const i = parts.value.lastIndexOf(id)
@@ -405,8 +417,8 @@ onMounted(() => load())
   font-size: 11px;
   font-weight: 700;
   text-align: center;
-  color: #111;
-  background: var(--q-color, #6b6b70);
+  color: #1a1405;
+  background: linear-gradient(180deg, #f3d27a, #b8901f);
 }
 .lineup-name {
   font-size: 15px;
@@ -423,5 +435,12 @@ onMounted(() => load())
   text-align: center;
   color: #1a1408;
   background: linear-gradient(135deg, #f7e3a3, #d4af37);
+}
+/* 评级角标：S 档金色渐变，A 及以下浅铜色 */
+.q-a .q-chip,
+.q-chip.q-a,
+.q-other .q-chip,
+.q-chip.q-other {
+  background: linear-gradient(180deg, #ddd3b8, #9a8f72);
 }
 </style>

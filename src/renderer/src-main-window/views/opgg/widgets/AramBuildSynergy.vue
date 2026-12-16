@@ -260,7 +260,7 @@ const synergyRows = computed(() => {
   gap: 2px;
 }
 .abs__arrow {
-  color: rgba(255, 255, 255, 0.4);
+  color: #8c8778;
   font-size: 12px;
 }
 .abs__stat {

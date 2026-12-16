@@ -94,6 +94,8 @@ describe('TFT standalone client log', () => {
       kind: 'party',
       name: 'AFK_CHECK'
     })
+    expect(parseTftLogLine('LogTFTLobby: ReadyCheck started, 10s')).toEqual({ kind: 'party', name: 'AFK_CHECK' })
+    expect(parseTftLogLine('LogTFTLobby: AfkCheck accepted by player')).toBeNull()
     expect(parseTftLogLine('LogNet: Joining game server at Host[1.2.3.4]')).toEqual({ kind: 'joining' })
     expect(parseTftLogLine('LogExit: Exiting.')).toEqual({ kind: 'exit' })
     expect(parseTftLogLine('LogTemp: something else')).toBeNull()

@@ -127,6 +127,7 @@
 import {
   type TftLineup,
   craftableFromComponents,
+  equipGroupType,
   scoreLineupsByItems
 } from '@shared/tft/tencent-data'
 import { NButton, NEmpty, NScrollbar } from 'naive-ui'
@@ -173,7 +174,7 @@ const groups = computed(() =>
     { type: '3', name: '光明装备' },
     { type: '6', name: '神器' }
   ]
-    .map((g) => ({ ...g, items: equips.value.filter((e) => e.type === g.type) }))
+    .map((g) => ({ ...g, items: equips.value.filter((e) => equipGroupType(e) === g.type) }))
     .filter((g) => g.items.length)
 )
 

@@ -274,6 +274,10 @@ export interface OverlayLineup {
   code?: string
   /** 自动复制阵容码的时间，小窗据此显示几秒「去导入」提示 */
   copiedAt?: number
+  /** 快捷键切换阵容的列表里属于哪一类：收藏 / 我的阵容 */
+  cycleKind?: 'fav' | 'mine'
+  /** 用快捷键切过来的时间，小窗据此显示阵容名提示 */
+  cycledAt?: number
 }
 
 /** 生成小窗用的快照（名字、图片都存下来，小窗不再请求阵容数据） */

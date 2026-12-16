@@ -153,6 +153,16 @@ export interface TftClientStatus {
   clientActive?: boolean
   /** 日志里最后的大厅状态（ETFTLobbyState） */
   lobbyState?: string | null
+  /** 接受云顶对局要用的会话（来自英雄联盟客户端）是否已备好 */
+  sessionReady?: boolean
+  /** 英雄联盟客户端是否连着（接受云顶对局要借它的会话） */
+  lcuConnected?: boolean
+  /** 云顶日志最后写入时间（ms） */
+  logWriteAt?: number | null
+  /** 接受会话最后刷新时间（ms） */
+  sessionAt?: number | null
+  /** 云顶进程（TFT*.exe）是否在运行 */
+  processRunning?: boolean
 }
 
 // ---------------------------------------------------------------------------
@@ -175,6 +185,9 @@ export function parseTftLogLine(line: string): TftLogEvent | null {
   if (m) return { kind: 'party', name: m[1] }
   if (/Joining game server at Host\[/.test(line)) return { kind: 'joining' }
   if (/LogExit: Exiting\./.test(line)) return { kind: 'exit' }
+  // 事件名或服务名换了写法时的兜底：只要这一行明确说「收到」确认框就当对局已找到
+  if (/\b(AFK_?CHECK|AfkCheck|READY_?CHECK|ReadyCheck)\b/.test(line) && /receiv|start|begin|show|open/i.test(line))
+    return { kind: 'party', name: 'AFK_CHECK' }
   return null
 }
 

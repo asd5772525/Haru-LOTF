@@ -129,7 +129,10 @@ export const useTftOverlayWindowStore = defineStore(
       clickThrough: false,
       autoShowInTft: true,
       expanded: false,
-      lineup: null as OverlayLineup | null
+      lineup: null as OverlayLineup | null,
+      prevLineupShortcut: null as string | null,
+      nextLineupShortcut: null as string | null,
+      cycle: [] as OverlayLineup[]
     })
 
     const basicWindowState = useBasicWindowStates()

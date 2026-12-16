@@ -1,3 +1,4 @@
+import { shouldAutoAcceptLcu } from '@shared/haru/accept-guard'
 import { formatError } from '@shared/utils/errors'
 import { comparer } from 'mobx'
 
@@ -89,7 +90,7 @@ export class AutoGameflowLobbyFlowController {
           settings.autoAcceptEnabled &&
           data.state === 'InProgress' &&
           data.playerResponse === 'None' &&
-          !this._actionController.isAutoAcceptStarted
+          !this._actionController.isAutoAcceptBusy
         ) {
           const delay = settings.autoAcceptDelaySeconds * 1e3
           state.setAcceptAt(Date.now() + delay)
@@ -121,17 +122,19 @@ export class AutoGameflowLobbyFlowController {
 
     mobxUtils.reaction(
       // 同时看 gameflow 阶段和 ready-check 本身：国服云顶有时 phase 推送晚于 ready-check
+      // 玩家自己点了接受 / 拒绝后（playerResponse 不再是 None）立刻变 false，取消排着的接受
       () =>
-        leagueClient.data.gameflow.phase === 'ReadyCheck' ||
-        (leagueClient.data.matchmaking.readyCheck?.state === 'InProgress' &&
-          leagueClient.data.matchmaking.readyCheck?.playerResponse === 'None'),
+        shouldAutoAcceptLcu(
+          leagueClient.data.gameflow.phase,
+          leagueClient.data.matchmaking.readyCheck
+        ),
       (inReadyCheck) => {
         if (!settings.autoAcceptEnabled) {
           return
         }
 
         if (inReadyCheck) {
-          if (this._actionController.isAutoAcceptStarted) return
+          if (this._actionController.isAutoAcceptBusy) return
           const delay = settings.autoAcceptDelaySeconds * 1e3
           state.setAcceptAt(Date.now() + delay)
           this._actionController.startAutoAccept(delay)

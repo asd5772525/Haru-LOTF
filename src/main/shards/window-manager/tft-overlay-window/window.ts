@@ -1,6 +1,6 @@
 import { NATIVE_SUPPORT } from '@main/native'
 import icon from '@resources/LA_ICON.ico?asset'
-import { globalShortcut } from 'electron'
+import { clipboard, globalShortcut } from 'electron'
 import { comparer } from 'mobx'
 import { z } from 'zod'
 
@@ -27,7 +27,11 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
   static readonly MIN_HEIGHT = 80
 
   public shortcutTargetId: string
-  private _electronAccelerator: string | null = null
+  public prevLineupTargetId: string
+  public nextLineupTargetId: string
+  /** targetId → 用 Electron 系统热键注册时的加速键 */
+  private _electronAccelerators = new Map<string, string>()
+  private _shortcutBackends = new Map<string, 'akari' | 'electron' | 'none'>()
 
   constructor(_context: WindowManagerMainContext) {
     const state = new TftOverlayWindowState()
@@ -50,7 +54,10 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
         expanded: { default: settings.expanded, schema: z.boolean() },
         collapsedSize: { default: settings.collapsedSize, schema: z.any().nullable() },
         expandedSize: { default: settings.expandedSize, schema: z.any().nullable() },
-        lineup: { default: settings.lineup, schema: z.any().nullable() }
+        lineup: { default: settings.lineup, schema: z.any().nullable() },
+        prevLineupShortcut: { default: settings.prevLineupShortcut, schema: z.string().nullable() },
+        nextLineupShortcut: { default: settings.nextLineupShortcut, schema: z.string().nullable() },
+        cycle: { default: settings.cycle, schema: z.array(z.any()) }
       },
       browserWindowOptions: {
         title: AkariTftOverlayWindow.TITLE,
@@ -75,6 +82,8 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
     })
 
     this.shortcutTargetId = `${this._namespace}/show`
+    this.prevLineupTargetId = `${this._namespace}/prev-lineup`
+    this.nextLineupTargetId = `${this._namespace}/next-lineup`
   }
 
   private _applyOverlayBehavior() {
@@ -145,33 +154,41 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
     this.open()
   }
 
-  private _unregisterShortcut() {
-    this._keyboardShortcuts.unregisterByTargetId(this.shortcutTargetId)
-    if (this._electronAccelerator) {
+  private _unregisterShortcut(targetId = this.shortcutTargetId) {
+    this._keyboardShortcuts.unregisterByTargetId(targetId)
+    const acc = this._electronAccelerators.get(targetId)
+    if (acc) {
       try {
-        globalShortcut.unregister(this._electronAccelerator)
+        globalShortcut.unregister(acc)
       } catch {
         // ignore
       }
-      this._electronAccelerator = null
+      this._electronAccelerators.delete(targetId)
     }
-    this.state.setShortcutBackend('none')
+    this._shortcutBackends.set(targetId, 'none')
+    if (targetId === this.shortcutTargetId) this.state.setShortcutBackend('none')
   }
 
-  private _registerShortcut(shortcut: string | null) {
-    this._unregisterShortcut()
+  private _registerShortcut(
+    shortcut: string | null,
+    targetId = this.shortcutTargetId,
+    cb: () => void = () => this.toggle()
+  ) {
+    this._unregisterShortcut(targetId)
     if (!shortcut) return
+    const setBackend = (b: 'akari' | 'electron') => {
+      this._shortcutBackends.set(targetId, b)
+      if (targetId === this.shortcutTargetId) this.state.setShortcutBackend(b)
+    }
 
     // 1) 管理员模式下有原生键盘钩子：和其它 Akari 快捷键一样注册（游戏内也能响应）
     if (NATIVE_SUPPORT.nativeInput.available) {
       try {
-        this._keyboardShortcuts.register(this.shortcutTargetId, shortcut, 'normal', () =>
-          this.toggle()
-        )
-        this.state.setShortcutBackend('akari')
+        this._keyboardShortcuts.register(targetId, shortcut, 'normal', cb)
+        setBackend('akari')
         return
       } catch (error) {
-        this._logger.warn('Failed to register tft overlay shortcut (native)', error)
+        this._logger.warn(`Failed to register tft overlay shortcut (native) ${targetId}`, error)
       }
     }
 
@@ -182,15 +199,51 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
       return
     }
     try {
-      if (globalShortcut.register(acc, () => this.toggle())) {
-        this._electronAccelerator = acc
-        this.state.setShortcutBackend('electron')
+      if (globalShortcut.register(acc, cb)) {
+        this._electronAccelerators.set(targetId, acc)
+        setBackend('electron')
       } else {
         this._logger.warn(`globalShortcut.register returned false: ${acc}`)
       }
     } catch (error) {
       this._logger.warn('Failed to register tft overlay shortcut (electron)', error)
     }
+  }
+
+  /**
+   * 快捷键切换小窗阵容：在「收藏 + 我的阵容」里前后切换（主窗口写入的列表）。
+   * 有阵容码就顺手复制，方便去阵容规划器导入；小窗没开就打开。
+   */
+  cycleLineup(dir: 1 | -1) {
+    const list = this.settings.cycle ?? []
+    if (!list.length) {
+      this._logger.info('No lineups to cycle (no favorites / my lineups)')
+      const cur = this.settings.lineup
+      // 小窗里提示一下「没有可切换的阵容」
+      if (cur) void this._settingService.set('lineup', { ...cur, cycledAt: Date.now(), cycleKind: undefined })
+      this.open()
+      return
+    }
+    const curName = this.settings.lineup?.name
+    const idx = list.findIndex((l) => l.name === curName)
+    const next = idx < 0 ? (dir > 0 ? 0 : list.length - 1) : (idx + dir + list.length) % list.length
+    const target = list[next]
+    let copiedAt: number | undefined
+    if (target.code) {
+      try {
+        clipboard.writeText(target.code)
+        copiedAt = Date.now()
+      } catch {
+        copiedAt = undefined
+      }
+    }
+    void this._settingService.set('lineup', {
+      ...target,
+      savedAt: Date.now(),
+      cycledAt: Date.now(),
+      copiedAt
+    })
+    this.open()
   }
 
   private _watch() {
@@ -227,6 +280,21 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
       { fireImmediately: true, equals: comparer.shallow }
     )
 
+    this._mobxUtils.reaction(
+      () =>
+        [
+          this.settings.prevLineupShortcut,
+          this.settings.nextLineupShortcut,
+          this._windowManager.state.isManagerFinishedInit
+        ] as const,
+      ([prev, next, finished]) => {
+        if (!finished) return
+        this._registerShortcut(prev, this.prevLineupTargetId, () => this.cycleLineup(-1))
+        this._registerShortcut(next, this.nextLineupTargetId, () => this.cycleLineup(1))
+      },
+      { fireImmediately: true, equals: comparer.shallow }
+    )
+
     // 云顶对局开始自动弹出（不抢焦点），结束自动隐藏
     this._mobxUtils.reaction(
       () => {
@@ -249,6 +317,9 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
     )
 
     this._ipc.onCall(this._namespace, 'toggle', () => this.toggle())
+    this._ipc.onCall(this._namespace, 'cycleLineup', (_, dir: number) =>
+      this.cycleLineup(dir < 0 ? -1 : 1)
+    )
     this._ipc.onCall(this._namespace, 'open', () => this.open())
     this._ipc.onCall(this._namespace, 'setHoverControls', (_, value: boolean) =>
       this.setHoverControls(!!value)
@@ -297,6 +368,8 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
 
   override async onDispose() {
     this._unregisterShortcut()
+    this._unregisterShortcut(this.prevLineupTargetId)
+    this._unregisterShortcut(this.nextLineupTargetId)
     await super.onDispose()
   }
 
@@ -313,6 +386,15 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
   }
 
   protected override getSettingPropKeys() {
-    return ['showShortcut', 'clickThrough', 'autoShowInTft', 'lineup', 'expanded'] as const
+    return [
+      'showShortcut',
+      'clickThrough',
+      'autoShowInTft',
+      'lineup',
+      'expanded',
+      'prevLineupShortcut',
+      'nextLineupShortcut',
+      'cycle'
+    ] as const
   }
 }

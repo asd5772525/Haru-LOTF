@@ -17,7 +17,7 @@
       </span>
       <span class="dim small nowrap">点表头排序 · 点英雄看出装</span>
       <div class="spacer" />
-      <button class="link" :disabled="loading" title="重新获取掌盟数据" @click="load(true)">刷新</button>
+      <button class="link" :disabled="loading" v-tip="'重新获取掌盟数据'" @click="load(true)">刷新</button>
     </div>
 
 
@@ -34,12 +34,12 @@
           :key="c.key"
           class="th"
           :class="{ 'is-on': sortKey === c.key }"
-          :title="`点击按${c.label}排序，再点一次反向`"
+          v-tip="`点击按${c.label}排序，再点一次反向`"
           @click="clickSort(c.key)"
         >
           {{ c.label }}<span class="th__arrow">{{ sortKey === c.key ? (sortAsc ? '▲' : '▼') : '⇅' }}</span>
         </button>
-        <span title="官网最新版本公告里的海克斯大乱斗改动">本版本</span>
+        <span v-tip="'官网最新版本公告里的海克斯大乱斗改动'">本版本</span>
       </div>
       <div
         v-for="h in rows"
@@ -47,7 +47,7 @@
         class="row"
         role="button"
         tabindex="0"
-        :title="`查看 ${championName(h.championId)} 的出装和强化`"
+        v-tip="`查看 ${championName(h.championId)} 的出装和强化`"
         @click="emit('pick', h.championId)"
         @keydown.enter="emit('pick', h.championId)"
       >
@@ -80,7 +80,7 @@
             v-if="changes.get(h.championId)"
             class="tag"
             :class="tagClass(changes.get(h.championId)!.tag)"
-            :title="changes.get(h.championId)!.lines.join('\n')"
+            v-tip="changes.get(h.championId)!.lines.join('\n')"
           >
             {{ changes.get(h.championId)!.tag ?? '调整' }}
           </span>
@@ -92,6 +92,7 @@
 </template>
 
 <script setup lang="ts">
+import { vTip } from '@renderer-shared/components/haru-hints/tip'
 import ChampionIcon from '@renderer-shared/components/widgets/ChampionIcon.vue'
 import { useInstance } from '@renderer-shared/shards'
 import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'

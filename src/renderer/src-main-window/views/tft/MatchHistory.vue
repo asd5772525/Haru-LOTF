@@ -85,7 +85,7 @@
               </div>
               <div class="flex flex-wrap gap-1">
                 <div v-for="(u, i) in g.units" :key="i" class="flex flex-col items-center">
-                  <TftChampionAvatar
+                  <TftChampionAvatar no-patch
                     :champion="chessByKey.get(u.key)"
                     :fallback="u.key"
                     :size="32"

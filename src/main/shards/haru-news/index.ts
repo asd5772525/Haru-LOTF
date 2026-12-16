@@ -36,6 +36,13 @@ import {
   isWechatBlockedPage,
   parseWechatArticle
 } from '@shared/haru/wechat'
+import {
+  type TftPatchNotes,
+  type TftPatchNotesResult,
+  findTftPatchNotes,
+  parseTftPatchLines
+} from '@shared/haru/tft-patch'
+import { parsePatchReleaseAt } from '@shared/tft/lineup-freshness'
 import axios from 'axios'
 import { BrowserWindow, app, session, shell } from 'electron'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -57,6 +64,7 @@ const UA =
 interface DiskCache {
   patches?: AramPatchNotesResult
   activities?: ActivitiesResult
+  tftPatch?: TftPatchNotesResult
 }
 
 /**
@@ -71,6 +79,7 @@ export class HaruNewsMain implements IAkariShardInitDispose {
   private _disk: DiskCache = {}
   private _patchesPending: Promise<AramPatchNotesResult> | null = null
   private _activitiesPending: Promise<ActivitiesResult> | null = null
+  private _tftPatchPending: Promise<TftPatchNotesResult> | null = null
 
   constructor(
     private readonly _ipc: AkariIpcMain,
@@ -92,6 +101,9 @@ export class HaruNewsMain implements IAkariShardInitDispose {
 
     this._ipc.onCall(HaruNewsMain.id, 'getAramPatchNotes', (_, force?: boolean) =>
       this.getAramPatchNotes(!!force)
+    )
+    this._ipc.onCall(HaruNewsMain.id, 'getTftPatchNotes', (_, force?: boolean) =>
+      this.getTftPatchNotes(!!force)
     )
     this._ipc.onCall(HaruNewsMain.id, 'getActivities', (_, force?: boolean) =>
       this.getActivities(!!force)
@@ -282,6 +294,67 @@ export class HaruNewsMain implements IAkariShardInitDispose {
       return prev
         ? { ...prev, stale: true, error: e?.message }
         : { patches: [], fetchedAt: Date.now(), stale: true, error: e?.message ?? '获取失败' }
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 云顶版本公告（弈子 / 羁绊强弱改动）
+
+  getTftPatchNotes(force = false): Promise<TftPatchNotesResult> {
+    const cached = this._disk.tftPatch
+    if (!force && cached && !cached.stale && Date.now() - cached.fetchedAt < CACHE_TTL) {
+      return Promise.resolve(cached)
+    }
+    if (!this._tftPatchPending) {
+      this._tftPatchPending = this._loadTftPatch(force).finally(
+        () => (this._tftPatchPending = null)
+      )
+    }
+    return this._tftPatchPending
+  }
+
+  private async _loadTftPatch(force: boolean): Promise<TftPatchNotesResult> {
+    const prev = this._disk.tftPatch
+    try {
+      let candidates = findTftPatchNotes(await this._listNews(1))
+      if (!candidates.length) candidates = findTftPatchNotes(await this._listNews(3))
+      if (!candidates.length) throw new Error('没有在官网公告里找到云顶之弈版本更新公告')
+      const c = candidates[0]
+      // 同一篇公告解析过就不再重新取正文
+      if (
+        !force &&
+        prev?.patch &&
+        prev.patch.docId === c.item.docId &&
+        prev.patch.changes.length &&
+        prev.patch.releaseAt !== undefined
+      ) {
+        const result = { ...prev, fetchedAt: Date.now(), stale: false, error: undefined }
+        this._disk.tftPatch = result
+        this._save()
+        return result
+      }
+      const { html, redirect } = await this._content(c.item.docId)
+      const text = htmlToText(html)
+      const changes = parseTftPatchLines(text.split('\n'))
+      if (!changes.length) throw new Error(`${c.version} 云顶公告里没有解析出弈子 / 羁绊改动`)
+      const patch: TftPatchNotes = {
+        version: c.version,
+        docId: c.item.docId,
+        url: redirect ?? TENCENT_NEWS_DETAIL_URL(c.item.docId),
+        publishedAt: c.item.time,
+        releaseAt: parsePatchReleaseAt(text, c.item.time),
+        changes
+      }
+      const result: TftPatchNotesResult = { patch, fetchedAt: Date.now(), stale: false }
+      this._disk.tftPatch = result
+      this._save()
+      this._logger.info(`TFT patch notes ${c.version}: ${changes.length} changes`)
+      return result
+    } catch (e: any) {
+      this._logger.warn('Load TFT patch notes failed', e?.message)
+      return prev
+        ? { ...prev, stale: true, error: e?.message }
+        : { patch: null, fetchedAt: Date.now(), stale: true, error: e?.message ?? '获取失败' }
     }
   }
 

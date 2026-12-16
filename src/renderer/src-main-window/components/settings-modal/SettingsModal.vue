@@ -170,13 +170,13 @@ watch(
 
 .copyright {
   margin-top: 8px;
-  font-size: 12px;
-  color: rgb(87, 87, 87);
+  font-size: 11.5px;
+  color: var(--la-meta-color);
 }
 
 .divider {
   height: 1px;
-  background-color: rgb(54, 54, 54);
+  background-color: var(--la-hairline);
   margin: 12px 24px;
 }
 

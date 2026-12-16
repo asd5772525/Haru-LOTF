@@ -11,18 +11,10 @@
               v-model:value="wechatUrl"
               size="small"
               clearable
-              :placeholder="
-                importMode === 'collection'
-                  ? '粘贴合集文章链接（一篇里链着很多阵容的那种），加进下面的合集列表'
-                  : '粘贴单篇阵容文章链接，导入它的阵容码和一图'
-              "
+              placeholder="粘贴任意内容：公众号单篇 / 合集链接，或阵容码，自动识别"
               class="min-w-[280px] flex-1"
               @keyup.enter="importWechat()"
             />
-            <NRadioGroup v-model:value="importMode" size="small">
-              <NRadioButton value="single">单篇阵容</NRadioButton>
-              <NRadioButton value="collection">合集</NRadioButton>
-            </NRadioGroup>
             <NButton
               size="small"
               secondary
@@ -36,7 +28,21 @@
           <div v-if="!editingId" class="sources mb-3">
             <div class="sources__head">
               <span class="text-xs font-bold">合集</span>
-              <span class="la-meta text-xs">打开合集按档位列出阵容，点「获取」才加入我的阵容；默认只看 S 级</span>
+              <span class="la-meta text-xs">{{
+                autoSync
+                  ? '自动更新：打开这里和每 3 小时读一次合集，新出的 S 级阵容码自动加入'
+                  : '打开合集按档位列出阵容，点「获取」才加入我的阵容；默认只看 S 级'
+              }}</span>
+              <div class="flex-1" />
+              <span v-if="autoSyncing" class="la-meta text-xs">正在检查合集…</span>
+              <span v-else-if="lastAutoAt" class="la-meta text-xs" :title="new Date(lastAutoAt).toLocaleString('zh-CN', { hour12: false })">
+                {{ ago(lastAutoAt) }}检查
+              </span>
+              <NButton size="tiny" quaternary :disabled="autoSyncing || !!job" @click="runAutoSync(true)">
+                立即更新
+              </NButton>
+              <NSwitch v-model:value="autoSync" size="small" />
+              <span class="text-xs">自动</span>
             </div>
 
             <!-- 获取进度：可中断；要验证时点「去验证」 -->
@@ -143,18 +149,6 @@
               </div>
             </div>
 
-            <div class="sources__row">
-              <NInput
-                v-model:value="newSource"
-                size="tiny"
-                placeholder="添加合集链接"
-                class="flex-1"
-                @keyup.enter="addSource"
-              />
-              <NButton size="tiny" secondary :disabled="!newSource.trim()" @click="addSource">
-                添加
-              </NButton>
-            </div>
           </div>
           <div v-if="importedNote" class="mb-2 text-xs text-[var(--la-dim)]">{{ importedNote }}</div>
           <div class="flex flex-wrap gap-2">
@@ -233,6 +227,12 @@
               <div class="mb-2 flex items-center gap-2">
                 <span v-if="item.pinned" class="pin-mark" title="已置顶">置顶</span>
                 <span v-if="item.tier" class="tier-mark">{{ item.tier }}</span>
+                <span
+                  v-if="isRetired(item)"
+                  class="tier-mark retired"
+                  title="合集作者已经把这套撤下或换掉了，可能已过时"
+                  >已撤下</span
+                >
                 <span class="flex-1 truncate font-bold" :title="item.name">{{ item.name }}</span>
                 <CopyButton label="使用" :action="() => use(item)" />
                 <OverlayButton
@@ -242,6 +242,14 @@
                   :code="item.code"
                 />
               </div>
+              <LineupSourceLine
+                class="mb-2"
+                :author="item.author || (item.articleKey ? '公众号文章' : '手动添加')"
+                :at="item.publishedAt ?? item.createdAt"
+                :at-label="item.publishedAt ? '' : '添加于'"
+                :check-stale="!!item.publishedAt"
+                :url="item.articleUrl"
+              />
               <div
                 v-if="item.images.length && item.heroIds.length"
                 class="mb-2 flex flex-wrap gap-1"
@@ -273,33 +281,15 @@
       </div>
     </NScrollbar>
 
-    <Teleport to="body">
-      <Transition name="la-fade">
-        <div
-          v-if="viewer"
-          class="viewer"
-          @click.self="viewer = null"
-          @keydown="onKey"
-          tabindex="0"
-          ref="viewerEl"
-        >
-          <Transition name="la-slide" mode="out-in">
-            <img :key="viewer.index" :src="viewer.item.images[viewer.index]" class="viewer__img" />
-          </Transition>
-          <div class="viewer__bar">
-            <span class="font-bold">{{ viewer.item.name }}</span>
-            <span class="la-meta">{{ viewer.index + 1 }} / {{ viewer.item.images.length }}</span>
-            <NButton size="tiny" secondary @click="step(-1)">上一张</NButton>
-            <NButton size="tiny" secondary @click="toggleAuto">{{
-              autoTimer ? '暂停' : '自动播放'
-            }}</NButton>
-            <NButton size="tiny" secondary @click="step(1)">下一张</NButton>
-            <CopyButton label="使用阵容码" :action="() => use(viewer!.item)" />
-            <NButton size="tiny" quaternary @click="viewer = null">关闭</NButton>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
+    <ImageSlideshow
+      v-model:show="viewerShow"
+      :images="viewer?.item.images ?? []"
+      :title="viewer?.item.name"
+    >
+      <template #actions>
+        <CopyButton v-if="viewer" label="使用阵容码" :action="() => use(viewer!.item)" />
+      </template>
+    </ImageSlideshow>
   </div>
 </template>
 
@@ -310,14 +300,15 @@ import {
   NEmpty,
   NInput,
   NPopconfirm,
-  NRadioButton,
-  NRadioGroup,
   NScrollbar,
+  NSwitch,
   useMessage
 } from 'naive-ui'
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 
 import CopyButton from './CopyButton.vue'
+import ImageSlideshow from './ImageSlideshow.vue'
+import LineupSourceLine from './LineupSourceLine.vue'
 import OverlayButton from './OverlayButton.vue'
 import { useInstance } from '@renderer-shared/shards'
 import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
@@ -374,6 +365,7 @@ const resetForm = () => {
   form.code = ''
   form.images = []
   editingId.value = null
+  pendingMeta.value = null
 }
 
 const addFiles = async (files: Iterable<File>) => {
@@ -411,13 +403,10 @@ const onPaste = async (e: ClipboardEvent) => {
     await importWechat()
     return
   }
-  if (text && !['INPUT', 'TEXTAREA'].includes(target?.tagName)) {
-    try {
-      decodeTeamCode(text)
-      form.code = text
-    } catch {
-      // 不是阵容码
-    }
+  if (text && TEAM_CODE_RE.test(text) && !['INPUT', 'TEXTAREA'].includes(target?.tagName)) {
+    e.preventDefault()
+    wechatUrl.value = text
+    await importWechat()
   }
 }
 
@@ -432,6 +421,15 @@ type ImportedArticle = WechatArticle & { images: string[]; failedImages: number 
 
 const readArticle = (url: string) =>
   ipc.call<ImportedArticle>(HARU_NEWS_NAMESPACE, 'importWechatArticle', url)
+
+/** 公众号文章的来源信息（存进我的阵容，卡片上显示来源和日期） */
+const articleMeta = (a: ImportedArticle) => ({
+  author: a.author || undefined,
+  articleUrl: a.url || undefined,
+  publishedAt: a.publishedAt ?? undefined
+})
+/** 单篇导入：表单保存时带上来源 */
+const pendingMeta = ref<ReturnType<typeof articleMeta> | null>(null)
 
 const toImages = async (a: ImportedArticle) => {
   const images: string[] = []
@@ -488,16 +486,6 @@ const saveSources = () => localStorage.setItem(SOURCES_KEY, JSON.stringify(sourc
 const srcKey = (src: WechatSource) => articleKey(src.url)
 const countFrom = (src: WechatSource) => list.value.filter((x) => x.source === srcKey(src)).length
 
-const newSource = ref('')
-const addSource = () => {
-  const url = findWechatUrl(newSource.value)
-  if (!url) {
-    message.warning('不是公众号文章链接')
-    return
-  }
-  addSourceUrl(url)
-  newSource.value = ''
-}
 const addSourceUrl = (url: string, name = '') => {
   let src = sources.value.find((x) => srcKey(x) === articleKey(url))
   if (!src) {
@@ -638,7 +626,7 @@ const runJob = async () => {
           // 同一套阵容已经手动加过：补上来源，算作已加入
           const same = list.value.find((x) => x.code.trim() === a.code)
           if (same && !same.articleKey)
-            await save({ ...same, source: t.source, articleKey: key, tier: t.tier })
+            await save({ ...same, source: t.source, articleKey: key, tier: t.tier, ...articleMeta(a) })
         } else {
           const name = t.label && t.label.length >= 2 ? `${t.label}｜${a.title}` : a.title
           await save({
@@ -647,7 +635,8 @@ const runJob = async () => {
             images: await toImages(a),
             source: t.source,
             articleKey: key,
-            tier: t.tier
+            tier: t.tier,
+            ...articleMeta(a)
           })
           known.add(a.code)
           j.added++
@@ -714,23 +703,121 @@ const verifyAndResume = async () => {
 }
 onBeforeUnmount(() => job.value && (job.value.stopped = true))
 
-// 单篇 = 一篇文章一套阵容；合集 = 汇总文章，里面链着很多篇单篇
-// 选错了也没关系：读到文章后按实际内容处理，并把开关拨到对的那边
-const importMode = ref<'single' | 'collection'>('single')
+// ---- 自动更新：打开「我的阵容」和之后每 3 小时，重读合集，把最高档位里新出的阵容码自动加进来 ----
+const AUTO_KEY = 'haru-wechat-auto-v1'
+const AUTO_AT_KEY = 'haru-wechat-auto-at-v1'
+const AUTO_EVERY = 3 * 3600_000
+const autoSync = ref(localStorage.getItem(AUTO_KEY) !== '0')
+watch(autoSync, (v) => {
+  localStorage.setItem(AUTO_KEY, v ? '1' : '0')
+  if (v) void runAutoSync()
+})
+const autoSyncing = ref(false)
+const lastAutoAt = ref(Number(localStorage.getItem(AUTO_AT_KEY) || 0))
+const ago = (t: number) => {
+  const m = Math.round((Date.now() - t) / 60_000)
+  return m < 1 ? '刚刚' : m < 60 ? `${m} 分钟前` : `${Math.round(m / 60)} 小时前`
+}
+
+const runAutoSync = async (force = false) => {
+  if ((!autoSync.value && !force) || autoSyncing.value || job.value) return
+  if (!force && Date.now() - lastAutoAt.value < AUTO_EVERY) return
+  autoSyncing.value = true
+  try {
+    const tasks: FetchTask[] = []
+    for (const src of sources.value) {
+      await loadSource(src, true)
+      if (sourceNeedVerify.value) break // 微信要验证：停下，等用户点「去验证」
+      const groups = src.groups ?? []
+      const tops = groups.some((g) => g.top) ? groups.filter((g) => g.top) : groups.slice(0, 1)
+      for (const g of tops) {
+        for (const it of g.items) {
+          if (hasArticle(it.url) || noCode.has(articleKey(it.url))) continue
+          if (tasks.some((t) => articleKey(t.url) === articleKey(it.url))) continue
+          tasks.push({ url: it.url, label: it.label, tier: g.label, source: srcKey(src) })
+        }
+      }
+      await sleep(800)
+    }
+    lastAutoAt.value = Date.now()
+    localStorage.setItem(AUTO_AT_KEY, String(lastAutoAt.value))
+    if (tasks.length && !job.value) {
+      job.value = {
+        tasks,
+        done: 0,
+        total: tasks.length,
+        current: '',
+        needVerify: false,
+        added: 0,
+        stopped: false
+      }
+      void runJob()
+    } else if (force) {
+      message.info(sourceNeedVerify.value ? '微信要求验证，打开合集点「去验证」' : '合集没有新阵容')
+    }
+  } finally {
+    autoSyncing.value = false
+  }
+}
+const autoInterval = window.setInterval(() => void runAutoSync(), 10 * 60_000)
+onBeforeUnmount(() => window.clearInterval(autoInterval))
+
+/** 合集里已经找不到的文章 = 作者撤下或换掉了 */
+const liveArticleKeys = computed(() => {
+  const m = new Map<string, Set<string>>()
+  for (const src of sources.value) {
+    if (!src.groups) continue
+    m.set(srcKey(src), new Set(src.groups.flatMap((g) => g.items.map((it) => articleKey(it.url)))))
+  }
+  return m
+})
+const isRetired = (item: MyLineup) => {
+  if (!item.source || !item.articleKey) return false
+  const live = liveArticleKeys.value.get(item.source)
+  return !!live && !live.has(item.articleKey)
+}
+
+// 一个输入框：单篇（一篇一套阵容）、合集（汇总文章，链着很多篇单篇）、阵容码，读到内容后自动分辨
+
+const TEAM_CODE_RE = /0[0-9a-f]{20,}TFTSet\d+/i
 
 const importWechat = async () => {
-  const url = findWechatUrl(wechatUrl.value) ?? wechatUrl.value.trim()
-  if (!url || importing.value) return
+  const raw = wechatUrl.value.trim()
+  if (!raw || importing.value) return
+  const wx = findWechatUrl(raw)
+  // 不是公众号链接：看看是不是阵容码（可以夹在一段文字里）
+  if (!wx) {
+    const code = TEAM_CODE_RE.exec(raw)?.[0]
+    if (!code) {
+      message.warning('没认出来：请粘贴公众号文章链接或阵容码')
+      return
+    }
+    try {
+      decodeTeamCode(code)
+    } catch {
+      message.warning('阵容码格式不对')
+      return
+    }
+    if (list.value.some((x) => x.code.trim() === code)) {
+      importedNote.value = '这套阵容已经在我的阵容里了'
+      wechatUrl.value = ''
+      return
+    }
+    form.code = code
+    if (!form.name.trim()) form.name = raw.replace(code, '').replace(/[\s:：]+/g, ' ').trim().slice(0, 40)
+    await submit()
+    importedNote.value = '已按阵容码添加'
+    wechatUrl.value = ''
+    return
+  }
+  const url = wx
   importing.value = true
   importedNote.value = ''
   try {
     const a = await readArticle(url)
     const isCollection = !a.code && a.links.length > 1
-    if (isCollection !== (importMode.value === 'collection')) {
-      importMode.value = isCollection ? 'collection' : 'single'
-      message.info(isCollection ? '这是合集文章，已加进合集列表' : '这是单篇阵容文章，按单篇导入')
-    }
     if (isCollection) {
+      message.info(`认出是合集：${a.title || '已加进合集列表'}`)
       // 合集：加进列表并展开，由用户点「获取」
       const src = addSourceUrl(url, a.title)
       src.name = a.title || src.name
@@ -743,6 +830,7 @@ const importWechat = async () => {
       return
     }
     const images = await toImages(a)
+    pendingMeta.value = articleMeta(a)
     form.name = a.title.slice(0, 40)
     form.code = a.code
     form.images = images
@@ -781,8 +869,10 @@ const submit = async () => {
       id: editingId.value ?? undefined,
       name: form.name,
       code: form.code,
-      images: form.images
+      images: form.images,
+      ...(editingId.value ? {} : (pendingMeta.value ?? {}))
     })
+    pendingMeta.value = null
     message.success('已保存')
     resetForm()
   } catch (e: any) {
@@ -816,40 +906,23 @@ const use = async (item: MyLineup) => {
 }
 
 // 全屏播放
-const viewer = ref<{ item: MyLineup; index: number } | null>(null)
-const viewerEl = ref<HTMLElement | null>(null)
-const autoTimer = ref<number | null>(null)
-const play = async (item: MyLineup) => {
-  viewer.value = { item, index: 0 }
-  await nextTick()
-  viewerEl.value?.focus()
+const viewer = ref<{ item: MyLineup } | null>(null)
+const viewerShow = computed({
+  get: () => !!viewer.value,
+  set: (v: boolean) => {
+    if (!v) viewer.value = null
+  }
+})
+const play = (item: MyLineup) => {
+  viewer.value = { item }
 }
-const step = (d: number) => {
-  if (!viewer.value) return
-  const n = viewer.value.item.images.length
-  viewer.value = { ...viewer.value, index: (viewer.value.index + d + n) % n }
-}
-const stopAuto = () => {
-  if (autoTimer.value) window.clearInterval(autoTimer.value)
-  autoTimer.value = null
-}
-const toggleAuto = () => {
-  if (autoTimer.value) stopAuto()
-  else autoTimer.value = window.setInterval(() => step(1), 3000)
-}
-const onKey = (e: KeyboardEvent) => {
-  if (e.key === 'ArrowRight') step(1)
-  else if (e.key === 'ArrowLeft') step(-1)
-  else if (e.key === 'Escape') viewer.value = null
-}
-watch(viewer, (v) => !v && stopAuto())
-onBeforeUnmount(stopAuto)
 
 watch(teamPlanner, (tp) => tp && backfillHeroes())
 onMounted(async () => {
   load()
   await ensureLoaded()
   ensureTeamPlanner().then(() => backfillHeroes())
+  void runAutoSync()
 })
 </script>
 
@@ -944,6 +1017,10 @@ onMounted(async () => {
   color: var(--la-red);
 }
 .pin-mark,
+.retired {
+  color: #f0b4b4 !important;
+  background: rgba(232, 90, 90, 0.18) !important;
+}
 .tier-mark {
   flex-shrink: 0;
   padding: 0 5px;
@@ -1040,33 +1117,6 @@ onMounted(async () => {
 .cover:hover .cover__play {
   opacity: 1;
 }
-.viewer {
-  position: fixed;
-  inset: 0;
-  z-index: 3000;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: rgba(5, 5, 8, 0.92);
-  outline: none;
-}
-.viewer__img {
-  max-width: 92vw;
-  max-height: calc(100vh - 110px);
-  border-radius: 8px;
-  box-shadow:
-    0 0 0 1px var(--la-gold-border),
-    0 20px 60px rgba(0, 0, 0, 0.6);
-}
-.viewer__bar {
-  margin-top: 14px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-
 .sources {
   display: flex;
   flex-direction: column;

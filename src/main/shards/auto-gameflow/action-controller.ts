@@ -1,4 +1,5 @@
 import { TimeoutTask } from '@main/utils/timer'
+import { LCU_ACCEPT_COOLDOWN_MS, inCooldown } from '@shared/haru/accept-guard'
 import { formatError } from '@shared/utils/errors'
 
 import type { AutoGameflowMainContext } from './context'
@@ -10,8 +11,18 @@ export class AutoGameflowActionController {
 
   constructor(private readonly _context: AutoGameflowMainContext) {}
 
+  private _lastAcceptAt = 0
+
   get isAutoAcceptStarted() {
     return this._autoAcceptTask.isStarted
+  }
+
+  /** 已经排上接受，或者刚接受过（客户端还没把 playerResponse 推过来）——不要再排一次 */
+  get isAutoAcceptBusy() {
+    return (
+      this._autoAcceptTask.isStarted ||
+      inCooldown(this._lastAcceptAt, Date.now(), LCU_ACCEPT_COOLDOWN_MS)
+    )
   }
 
   startAutoAccept(delay: number) {
@@ -63,7 +74,13 @@ export class AutoGameflowActionController {
   }
 
   private async _acceptMatch() {
-    const { ipc, leagueClient, logger, namespace, state } = this._context
+    const { ipc, leagueClient, logger, namespace, settings, state } = this._context
+
+    // 等待期间关掉了自动接受：不接
+    if (!settings.autoAcceptEnabled) {
+      state.clearAutoAccept()
+      return
+    }
 
     // 失败时重试几次：刚弹出确认框时客户端偶尔还没准备好接受
     let lastError: unknown = null
@@ -75,6 +92,7 @@ export class AutoGameflowActionController {
       }
       try {
         await leagueClient.api.matchmaking.accept()
+        this._lastAcceptAt = Date.now()
         lastError = null
         break
       } catch (error) {

@@ -25,13 +25,23 @@
       <NTabs
         v-else
         v-model:value="currentTab"
-        :theme-overrides="{ tabGapMediumBar: '18px' }"
+        :theme-overrides="{
+          tabGapMediumBar: '16px',
+          tabFontWeight: '600',
+          tabFontWeightActive: '600',
+          tabFontSizeMedium: '13px',
+          tabTextColorBar: '#9a9480',
+          tabTextColorHoverBar: '#e9d39a',
+          tabTextColorActiveBar: '#f1dc9a',
+          barColor: '#d4af37',
+          tabBorderColor: 'transparent'
+        }"
         size="medium"
       >
         <NTab v-for="tab in tabs" :key="tab.key" :name="tab.key" :tab="tab.name">
           <div class="flex items-center gap-1">
             <NIcon class="text-base" :component="tab.icon" />
-            <span class="font-bold">{{ tab.name }}</span>
+            <span>{{ tab.name }}</span>
           </div>
         </NTab>
       </NTabs>
@@ -132,6 +142,12 @@ watch(
       return
     }
 
+    // 已删除 / 不存在的分区（例如旧版本收藏的地址）：留在当前标签并把地址改回来，避免空白页
+    if (!props.tabs.some((t) => t.key === section)) {
+      router.replace({ name: props.routeName, params: { section: currentTab.value } })
+      return
+    }
+
     currentTab.value = section as string
   },
   { immediate: true }
@@ -171,8 +187,8 @@ watch(
 }
 .tab-group__name {
   margin-right: 4px;
-  font-size: 11px;
-  color: rgba(236, 230, 214, 0.74);
+  font-size: var(--la-fs-meta);
+  color: var(--la-meta-color);
 }
 .tab-group__tab {
   appearance: none;
@@ -182,25 +198,25 @@ watch(
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 8px 10px 9px;
-  font-size: 14px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.78);
+  padding: 8px 12px 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #9a9480;
   border-bottom: 2px solid transparent;
   transition:
     color 0.15s,
     border-color 0.15s;
 }
 .tab-group__tab:hover {
-  color: var(--la-gold-1);
+  color: #e9d39a;
 }
 .tab-group__tab.is-active {
-  color: var(--la-gold-1);
-  border-bottom-color: var(--la-gold-2);
+  color: #f1dc9a;
+  border-bottom-color: #d4af37;
 }
 .tabbed-header {
-  border-bottom: 1px solid rgba(212, 175, 55, 0.14);
-  background: linear-gradient(180deg, rgba(212, 175, 55, 0.04), transparent);
+  border-bottom: 1px solid var(--la-hairline);
+  background: transparent;
 }
 .tabbed-title {
   color: var(--la-gold-1);

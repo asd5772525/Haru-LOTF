@@ -1,0 +1,193 @@
+/**
+ * 云顶之弈版本公告（国服官网「19.2云顶之弈版本更新公告」）→ 每个弈子 / 羁绊的强弱改动。
+ *
+ * 正文结构（htmlToText 之后一行一段）：
+ *   羁绊
+ *   法师：虽然……（说明段）
+ *   【法师】 (6)层级全队法术加成：30% → 35%
+ *   (6)层级【法师】法术加成：75% → 80%
+ *   弈子：1费
+ *   莉莉娅和妮蔻：虽然……（说明段）
+ *   【莉莉娅】
+ *   治疗量：305/375/575/775法术加成 → 330/400/600/800法术加成
+ *   强化符文 / 装备 / 神器 / 小型改动 …（不关心）
+ *
+ * 强弱只看数值方向：变大算加强，法力值 / 冷却 / 惩罚 / 所需次数这类变小才算加强；
+ * 没有数值的改动（修 BUG、重做）记作「调整」，有说明段时再看说明里写的加强 / 削弱。
+ */
+import type { NewsListItem } from './news'
+
+export type TftPatchDir = 'buff' | 'nerf' | 'adjust'
+
+export interface TftPatchChange {
+  /** 公告里的名字（去掉空格），如「阿卡丽(K/DA)」 */
+  name: string
+  kind: 'champion' | 'trait'
+  dir: TftPatchDir
+  lines: string[]
+  /** 设计师说明（可能为空） */
+  note?: string
+}
+
+export interface TftPatchNotes {
+  version: string
+  docId: string
+  url: string
+  publishedAt: string
+  /** 版本上线时间（公告里的停机 / 发布时间，北京时间 ms）；读不到为 null */
+  releaseAt?: number | null
+  changes: TftPatchChange[]
+}
+
+export interface TftPatchNotesResult {
+  patch: TftPatchNotes | null
+  fetchedAt: number
+  stale: boolean
+  error?: string
+}
+
+const TFT_PATCH_TITLE = /^(\d+)\.(\d+)\s*云顶之弈版本更新公告$/
+
+/** 云顶版本公告（按版本号从新到旧，去重） */
+export function findTftPatchNotes(items: NewsListItem[]) {
+  const out: { version: string; item: NewsListItem; major: number; minor: number }[] = []
+  for (const item of items) {
+    const m = TFT_PATCH_TITLE.exec(item.title.trim())
+    if (!m) continue
+    out.push({ version: `${m[1]}.${m[2]}`, item, major: Number(m[1]), minor: Number(m[2]) })
+  }
+  out.sort((a, b) => b.major - a.major || b.minor - a.minor)
+  const seen = new Set<string>()
+  return out
+    .filter((p) => (seen.has(p.version) ? false : (seen.add(p.version), true)))
+    .map(({ version, item }) => ({ version, item }))
+}
+
+const ARROW = /\s*(?:→|⇒|->)\s*/
+const LOWER_IS_BETTER = /法力|冷却|惩罚|所需|需要|最低生命|花费|费用|消耗|施法时间|前摇/
+const NUM = /\d+(?:\.\d+)?/g
+
+/** 一行改动的方向：+1 加强，-1 削弱，0 看不出 */
+export function lineDirection(line: string): number {
+  const parts = line.split(ARROW)
+  if (parts.length !== 2) return 0
+  let [before, after] = parts
+  // 数值在最后一个冒号之后（前面的「(6)层级」不算）
+  const colon = Math.max(before.lastIndexOf('：'), before.lastIndexOf(':'))
+  const label = colon >= 0 ? before.slice(0, colon) : ''
+  if (colon >= 0) before = before.slice(colon + 1)
+  before = before.replace(/\(\d+\)/g, '')
+  const a = (before.match(NUM) ?? []).map(Number)
+  const b = (after.match(NUM) ?? []).map(Number)
+  if (!a.length || !b.length) return 0
+  let diff = 0
+  if (a.length === b.length) diff = b.reduce((s, x, i) => s + (x - a[i]), 0)
+  else diff = b[b.length - 1] - a[a.length - 1]
+  if (diff === 0) return 0
+  const sign = diff > 0 ? 1 : -1
+  return LOWER_IS_BETTER.test(label || line) ? -sign : sign
+}
+
+export function noteDirection(note: string): number {
+  const buff = (note.match(/加强|增强|提升|提高|上调|强化|归还/g) ?? []).length
+  const nerf = (note.match(/削弱|下调|降低|减少|拿掉/g) ?? []).length
+  return buff === nerf ? 0 : buff > nerf ? 1 : -1
+}
+
+const SECTION_END = /^(强化符文|装备|神器|小型改动|错误修复|BUG修复|弈子皮肤|小小英雄|棋盘|系统改动|新增内容|海克斯强化)$/
+const CHAMP_SECTION = /^弈子[：:]\s*\d/
+const TRAIT_SECTION = /^羁绊$/
+const HEADER_ONLY = /^【\s*([^【】]+?)\s*】$/
+const HEADER_INLINE = /^【\s*([^【】]+?)\s*】\s*(.+)$/
+const NOTE_LINE = /^([^：:【】\s]{1,16})[：:](.{12,})$/
+
+export const normalizePatchName = (s: string) => s.replace(/\s+/g, '')
+
+export function parseTftPatchLines(lines: string[]): TftPatchChange[] {
+  const out = new Map<string, TftPatchChange>()
+  const notes: { head: string; text: string }[] = []
+  let section: 'trait' | 'champion' | null = null
+  let current: TftPatchChange | null = null
+
+  const open = (name: string, kind: 'trait' | 'champion') => {
+    const n = normalizePatchName(name)
+    const key = `${kind}:${n}`
+    let c = out.get(key)
+    if (!c) {
+      c = { name: n, kind, dir: 'adjust', lines: [] }
+      out.set(key, c)
+    }
+    current = c
+    return c
+  }
+
+  for (const raw of lines) {
+    const line = raw.trim()
+    if (!line) continue
+    if (TRAIT_SECTION.test(line)) {
+      section = 'trait'
+      current = null
+      continue
+    }
+    if (CHAMP_SECTION.test(line)) {
+      section = 'champion'
+      current = null
+      continue
+    }
+    if (SECTION_END.test(line)) {
+      section = null
+      current = null
+      continue
+    }
+    if (!section) continue
+
+    const header = HEADER_ONLY.exec(line)
+    if (header) {
+      open(header[1], section)
+      continue
+    }
+    const note = NOTE_LINE.exec(line)
+    if (note && !ARROW.test(line)) {
+      notes.push({ head: note[1], text: note[2] })
+      continue
+    }
+    if (section === 'trait') {
+      const inline = HEADER_INLINE.exec(line)
+      if (inline) {
+        open(inline[1], 'trait').lines.push(inline[2].trim())
+        continue
+      }
+    }
+    if (current) (current as TftPatchChange).lines.push(line)
+  }
+
+  for (const c of out.values()) {
+    const score = c.lines.reduce((s, l) => s + lineDirection(l), 0)
+    const note = notes.find((n) => {
+      const head = normalizePatchName(n.head)
+      const base = c.name.replace(/\(.*\)$/, '')
+      return head === c.name || head === base || (base.length >= 2 && head.includes(base))
+    })
+    if (note) c.note = note.text
+    let dir = score > 0 ? 1 : score < 0 ? -1 : 0
+    if (dir === 0 && note) dir = noteDirection(note.text)
+    if (dir === 0) dir = noteDirection(c.lines.join(' '))
+    c.dir = dir > 0 ? 'buff' : dir < 0 ? 'nerf' : 'adjust'
+  }
+  return [...out.values()].filter((c) => c.lines.length || c.note)
+}
+
+/** 公告里的名字 → 数据里的弈子：先全名，再去掉括号；重名时用括号里的羁绊区分 */
+export function matchPatchChampion<T extends { name: string; races?: string; jobs?: string }>(
+  patchName: string,
+  chess: T[]
+): T | null {
+  const n = normalizePatchName(patchName)
+  const exact = chess.filter((c) => normalizePatchName(c.name) === n)
+  if (exact.length) return exact[0]
+  const m = /^(.+?)\((.+)\)$/.exec(n)
+  if (!m) return null
+  const same = chess.filter((c) => normalizePatchName(c.name) === m[1])
+  if (same.length <= 1) return same[0] ?? null
+  return same.find((c) => `${c.races ?? ''} ${c.jobs ?? ''}`.includes(m[2])) ?? same[0]
+}

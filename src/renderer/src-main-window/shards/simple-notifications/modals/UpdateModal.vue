@@ -50,8 +50,12 @@
         >
           {{ t('notifications.updateModal.ignoreThisVersion') }}
         </NCheckbox>
+        <NButton size="small" secondary @click="show = false">{{
+          release.isNew ? '稍后' : '关闭'
+        }}</NButton>
         <NButton
           v-if="release.isNew && release.isUpdateSupported"
+          data-enter-confirm
           :loading="isUpdating"
           :disabled="isUpdating"
           size="small"

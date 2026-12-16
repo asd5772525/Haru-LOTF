@@ -4,6 +4,9 @@ import { makeAutoObservable, observable } from 'mobx'
 
 /** 默认快捷键：Alt + Shift + T（Akari 快捷键写法：修饰键按读取顺序排列） */
 export const TFT_OVERLAY_DEFAULT_SHORTCUT = 'LeftShift+LeftAlt+T'
+/** 切换小窗阵容（收藏 + 我的阵容）：Alt + Shift + ← / → */
+export const TFT_OVERLAY_PREV_SHORTCUT = 'LeftShift+LeftAlt+LeftArrow'
+export const TFT_OVERLAY_NEXT_SHORTCUT = 'LeftShift+LeftAlt+RightArrow'
 
 export class TftOverlayWindowSettings {
   pinned: boolean = true
@@ -29,8 +32,15 @@ export class TftOverlayWindowSettings {
   /** 小窗显示的阵容快照（由主窗口「设为小窗阵容」写入） */
   lineup: OverlayLineup | null = null
 
+  /** 快捷键切换阵容 */
+  prevLineupShortcut: string | null = TFT_OVERLAY_PREV_SHORTCUT
+  nextLineupShortcut: string | null = TFT_OVERLAY_NEXT_SHORTCUT
+
+  /** 可切换的阵容（收藏 + 我的阵容，主窗口写入；不含图片） */
+  cycle: OverlayLineup[] = []
+
   constructor() {
-    makeAutoObservable(this, { lineup: observable.ref })
+    makeAutoObservable(this, { lineup: observable.ref, cycle: observable.ref })
   }
 }
 

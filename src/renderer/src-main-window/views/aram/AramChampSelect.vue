@@ -24,9 +24,15 @@
               <template v-else>{{ modeName }}</template>
             </div>
             <div class="verdicts">
-              <span v-if="myInfo?.verdict === 'recommended'" class="verdict good" title="国服海克斯大乱斗排名靠前，建议保留">荐 · 保留</span>
-              <span v-else-if="myInfo?.verdict === 'avoid'" class="verdict bad" title="国服海克斯大乱斗排名靠后，替补席有更好的就换">慎 · 能换就换</span>
+              <span v-if="myInfo?.verdict === 'recommended'" class="verdict good" v-tip="'国服海克斯大乱斗排名靠前，建议保留'">荐 · 保留</span>
+              <span v-else-if="myInfo?.verdict === 'avoid'" class="verdict bad" v-tip="'国服海克斯大乱斗排名靠后，替补席有更好的就换'">慎 · 能换就换</span>
               <span v-else-if="myInfo" class="verdict">中游</span>
+              <span
+                v-if="myChampionId && isInPool(myChampionId)"
+                v-tip="poolText(myChampionId)"
+                class="verdict pool"
+                >我的池</span
+              >
               <span v-for="w in teamWarnings" :key="w" class="verdict">{{ w }}</span>
               <span
                 v-if="myChange"
@@ -88,7 +94,7 @@
       <section class="la-card bench">
         <div class="eyebrow">
           替补席 · 点一下就换
-          <span class="dim" title="百分比 = 海克斯大乱斗国服胜率；荐 = 国服排名前 25%，慎 = 后 25%">（百分比为胜率 ⓘ）</span>
+          <span class="dim" v-tip="'百分比 = 海克斯大乱斗国服胜率；荐 = 国服排名前 25%，慎 = 后 25%'">（百分比为胜率 ⓘ）</span>
           <span v-if="!canUseBench" class="dim">（现在不能换）</span>
         </div>
         <div v-if="!benchChampions.length" class="dim mt-3">替补席是空的</div>
@@ -100,9 +106,10 @@
             :class="{
               rec: heroInfo(c.championId)?.verdict === 'recommended',
               warn: heroInfo(c.championId)?.verdict === 'avoid',
-              off: !canUseBench || !isChampionSwappable(c.championId)
+              off: !canUseBench || !isChampionSwappable(c.championId),
+              pool: isInPool(c.championId)
             }"
-            :title="championName(c.championId)"
+            v-tip="benchTip(c.championId)"
             @click="handleSwap(c.championId)"
           >
             <span v-if="heroInfo(c.championId)?.label" class="chip__badge">
@@ -115,11 +122,12 @@
                 up: changes.get(c.championId)!.tag === '增强',
                 down: changes.get(c.championId)!.tag === '削弱'
               }"
-              :title="`${changes.get(c.championId)!.version} 调整：${changes.get(c.championId)!.lines.join('；')}`"
+              v-tip="`${changes.get(c.championId)!.version} 调整：${changes.get(c.championId)!.lines.join('；')}`"
             >
               {{ changes.get(c.championId)!.tag === '增强' ? '↑' : changes.get(c.championId)!.tag === '削弱' ? '↓' : '±' }}
             </span>
             <ChampionIcon class="chip__icon" :champion-id="c.championId" />
+            <span v-if="isInPool(c.championId)" class="chip__pool">我的池</span>
             <small>{{ championName(c.championId) }}</small>
             <span v-if="heroInfo(c.championId)" class="chip__wr">
               {{ (heroInfo(c.championId)!.winRate * 100).toFixed(1) }}%
@@ -159,7 +167,7 @@
         <div class="eyebrow mb-1 flex items-center">
           队友
           <div class="flex-1" />
-          <button class="mate__more" title="在「我的 → 当前对局」看双方近期战绩" @click="goOngoing">
+          <button class="mate__more" v-tip="'在「我的 → 当前对局」看双方近期战绩'" @click="goOngoing">
             近期战绩 →
           </button>
         </div>
@@ -170,8 +178,8 @@
               <template #masked>{{ m.isSelf ? '你' : '队友' }}</template>
               <span>{{ m.name }}</span>
             </StreamerModeMaskedText>
-            <span v-if="m.tag" class="flag" :title="m.tag">你标记过：{{ m.tag }}</span>
-            <small v-if="heroInfo(m.championId)" title="这个英雄的海克斯大乱斗国服胜率">
+            <span v-if="m.tag" class="flag" v-tip="m.tag">你标记过：{{ m.tag }}</span>
+            <small v-if="heroInfo(m.championId)" v-tip="'这个英雄的海克斯大乱斗国服胜率'">
               英雄胜率 {{ (heroInfo(m.championId)!.winRate * 100).toFixed(1) }}%{{
                 heroInfo(m.championId)!.label ? `（${heroInfo(m.championId)!.label}）` : ''
               }}
@@ -184,6 +192,7 @@
 </template>
 
 <script setup lang="ts">
+import { vTip } from '@renderer-shared/components/haru-hints/tip'
 import StreamerModeMaskedText from '@renderer-shared/components/StreamerModeMaskedText.vue'
 import ChampionIcon from '@renderer-shared/components/widgets/ChampionIcon.vue'
 import { useHaruNews } from '@main-window/composables/useHaruNews'
@@ -196,6 +205,7 @@ import { useRouter } from 'vue-router'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import { useOpgg } from '../opgg/context'
+import { useChampionPool } from './use-champion-pool'
 import AramBuildSynergy from '../opgg/widgets/AramBuildSynergy.vue'
 import OpggChampionCoreItems from '../opgg/widgets/OpggChampionCoreItems.vue'
 import OpggChampionKiwiAugments from '../opgg/widgets/OpggChampionKiwiAugments.vue'
@@ -230,6 +240,16 @@ const {
 } = useAramBench()
 
 const myChampionId = computed(() => lcs.champSelect.currentChampion || null)
+// 我的大乱斗英雄池：替补席 / 重随里常玩、胜率高的英雄标出来
+const { pool: championPool, isInPool } = useChampionPool()
+const poolText = (id: number) => {
+  const c = championPool.value?.byId.get(id)
+  return c ? `你的大乱斗战绩：${c.games} 局 ${c.wins} 胜（胜率 ${(c.winRate * 100).toFixed(0)}%）` : ''
+}
+const benchTip = (id: number) => {
+  const t = poolText(id)
+  return t && isInPool(id) ? { title: `${championName(id)} · 我的池`, body: t } : championName(id)
+}
 const myInfo = computed(() => heroInfo(myChampionId.value))
 
 // 海克斯大乱斗版本调整（官网版本公告）
@@ -573,6 +593,29 @@ onUnmounted(() => window.clearInterval(resyncTimer))
 
 .chip.rec {
   border-color: rgba(63, 208, 194, 0.45);
+}
+
+.chip.pool {
+  border-color: rgba(212, 175, 55, 0.75);
+  box-shadow: 0 0 10px rgba(212, 175, 55, 0.25);
+}
+
+.chip__pool {
+  margin-top: -9px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 800;
+  color: #1a1408;
+  background: #d4af37;
+  white-space: nowrap;
+  z-index: 1;
+}
+
+.verdict.pool {
+  color: #f4dc8c;
+  border-color: rgba(212, 175, 55, 0.6);
 }
 
 .chip.off {

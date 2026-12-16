@@ -218,6 +218,24 @@
             @update:shortcut-id="(id) => wm.tftOverlayWindow.setShowShortcut(id)"
           />
         </SettingsRow>
+        <SettingsRow
+          label="上一个阵容"
+          label-description="在「收藏的阵容 + 我的阵容」里切换小窗显示的阵容（有阵容码会顺手复制），默认 Alt+Shift+←"
+          :label-width="400"
+        >
+          <ShortcutSelector
+            :target-id="AkariTftOverlayWindow.PREV_LINEUP_SHORTCUT_TARGET_ID"
+            :shortcut-id="tows.settings.prevLineupShortcut"
+            @update:shortcut-id="(id) => wm.tftOverlayWindow.setPrevLineupShortcut(id)"
+          />
+        </SettingsRow>
+        <SettingsRow label="下一个阵容" label-description="默认 Alt+Shift+→" :label-width="400">
+          <ShortcutSelector
+            :target-id="AkariTftOverlayWindow.NEXT_LINEUP_SHORTCUT_TARGET_ID"
+            :shortcut-id="tows.settings.nextLineupShortcut"
+            @update:shortcut-id="(id) => wm.tftOverlayWindow.setNextLineupShortcut(id)"
+          />
+        </SettingsRow>
         <SettingsRow label="不透明度" label-description="小窗整体的不透明度" :label-width="400">
           <NSlider
             class="w-48!"

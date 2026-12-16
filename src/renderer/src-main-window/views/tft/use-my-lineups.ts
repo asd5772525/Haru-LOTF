@@ -28,6 +28,10 @@ export interface MyLineup {
   articleKey?: string
   /** 来源档位，如「S级」 */
   tier?: string
+  /** 公众号文章导入：公众号名、文章地址、发布时间（ms） */
+  author?: string
+  articleUrl?: string
+  publishedAt?: number
 }
 
 /** IndexedDB 不能存 Vue 的响应式代理（报 could not be cloned），存之前转成普通对象 */
@@ -120,7 +124,9 @@ export function useMyLineups() {
 
   const save = async (
     item: Pick<MyLineup, 'name' | 'code' | 'images'> &
-      Partial<Pick<MyLineup, 'id' | 'source' | 'articleKey' | 'tier'>>
+      Partial<
+        Pick<MyLineup, 'id' | 'source' | 'articleKey' | 'tier' | 'author' | 'articleUrl' | 'publishedAt'>
+      >
   ) => {
     decodeTeamCode(item.code) // 格式不对直接抛错
     const old = item.id ? list.value.find((x) => x.id === item.id) : undefined
@@ -137,7 +143,10 @@ export function useMyLineups() {
       order: old?.order,
       source: item.source ?? old?.source,
       articleKey: item.articleKey ?? old?.articleKey,
-      tier: item.tier ?? old?.tier
+      tier: item.tier ?? old?.tier,
+      author: item.author ?? old?.author,
+      articleUrl: item.articleUrl ?? old?.articleUrl,
+      publishedAt: item.publishedAt ?? old?.publishedAt
     }
     await tx('readwrite', (s) => s.put(plain(record)))
     await reload()

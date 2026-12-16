@@ -159,6 +159,8 @@ export class AkariTftOverlayWindow extends BaseAkariWindowRenderer<
   ReturnType<typeof useTftOverlayWindowStore>['settings']
 > {
   static SHOW_WINDOW_SHORTCUT_TARGET_ID = `${MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW}/show`
+  static PREV_LINEUP_SHORTCUT_TARGET_ID = `${MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW}/prev-lineup`
+  static NEXT_LINEUP_SHORTCUT_TARGET_ID = `${MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW}/next-lineup`
 
   constructor(_context: WindowManagerRendererContext) {
     super(
@@ -212,6 +214,28 @@ export class AkariTftOverlayWindow extends BaseAkariWindowRenderer<
       'lineup',
       value ? JSON.parse(JSON.stringify(value)) : null
     )
+  }
+
+  setPrevLineupShortcut(value: string | null) {
+    return this._context.setting.set(MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW, 'prevLineupShortcut', value)
+  }
+
+  setNextLineupShortcut(value: string | null) {
+    return this._context.setting.set(MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW, 'nextLineupShortcut', value)
+  }
+
+  /** 写入可切换的阵容列表（收藏 + 我的阵容；不含图片） */
+  setCycle(value: OverlayLineup[]) {
+    return this._context.setting.set(
+      MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW,
+      'cycle',
+      JSON.parse(JSON.stringify(value))
+    )
+  }
+
+  /** 切到上一个 / 下一个阵容（与快捷键相同） */
+  cycleLineup(dir: 1 | -1) {
+    return this._context.ipc.call(MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW, 'cycleLineup', dir)
   }
 
   /** 打开 / 关闭小窗（与快捷键相同） */

@@ -3,14 +3,14 @@
   <div class="h-full w-full">
     <Transition name="tab-fade" mode="out-in">
       <div v-if="inAramChampSelect" key="cs" class="aram">
-        <nav class="aram__tabs">
-          <button class="aram__tab" :class="{ 'is-on': csTab === 'pick' }" @click="pickCsTab('pick')">
+        <nav class="haru-subnav">
+          <button class="haru-subnav__tab" :class="{ 'is-on': csTab === 'pick' }" @click="pickCsTab('pick')">
             选人 · 替补席胜率
           </button>
-          <button class="aram__tab" :class="{ 'is-on': csTab === 'build' }" @click="pickCsTab('build')">
+          <button class="haru-subnav__tab" :class="{ 'is-on': csTab === 'build' }" @click="pickCsTab('build')">
             英雄出装 · 海克斯搭配
           </button>
-          <span class="aram__hint">英雄定下来 2 秒后自动切到出装；换英雄可随时点回「选人」</span>
+          <span class="haru-subnav__hint">英雄定下来 2 秒后自动切到出装；换英雄可随时点回「选人」</span>
         </nav>
         <div class="aram__body">
           <NScrollbar v-if="csTab === 'pick'" class="h-full">
@@ -20,11 +20,11 @@
         </div>
       </div>
       <div v-else key="data" class="aram">
-        <nav class="aram__tabs">
+        <nav class="haru-subnav">
           <button
             v-for="t in TABS"
             :key="t.key"
-            class="aram__tab"
+            class="haru-subnav__tab"
             :class="{ 'is-on': tab === t.key }"
             @click="tab = t.key"
           >
@@ -33,7 +33,10 @@
         </nav>
         <div class="aram__body">
           <NScrollbar v-if="tab === 'rank'" class="h-full">
-            <AramMayhemRanking class="mx-auto max-w-[1100px] px-4" @pick="openChampion" />
+            <div class="mx-auto max-w-[1100px] px-4">
+              <AramChampionPool @pick="openChampion" />
+              <AramMayhemRanking @pick="openChampion" />
+            </div>
           </NScrollbar>
           <OpggView v-else class="mx-auto h-full max-w-[1100px]" />
         </div>
@@ -49,6 +52,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import OpggView from '../opgg/OpggView.vue'
 import { provideOpgg } from '../opgg/context'
+import AramChampionPool from './AramChampionPool.vue'
 import AramChampSelect from './AramChampSelect.vue'
 import AramMayhemRanking from './AramMayhemRanking.vue'
 import { ARAM_MODES } from './modes'
@@ -120,45 +124,10 @@ const openChampion = async (championId: number) => {
   width: 100%;
 }
 
-.aram__hint {
-  margin-left: auto;
-  align-self: center;
-  font-size: 11px;
-  color: var(--la-dim);
-}
 
-.aram__tabs {
-  display: flex;
-  gap: 4px;
-  flex-shrink: 0;
-  max-width: 1100px;
-  width: 100%;
-  margin: 0 auto;
-  padding: 12px 16px 8px;
-}
 
-.aram__tab {
-  padding: 6px 14px;
-  border: 1px solid transparent;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--la-dim);
-  font-weight: 700;
-  cursor: pointer;
-  transition:
-    background 0.15s,
-    color 0.15s;
-}
 
-.aram__tab:hover {
-  color: #fff;
-}
 
-.aram__tab.is-on {
-  border-color: rgba(214, 178, 94, 0.35);
-  background: rgba(214, 178, 94, 0.12);
-  color: var(--la-gold-2);
-}
 
 .aram__body {
   flex: 1;

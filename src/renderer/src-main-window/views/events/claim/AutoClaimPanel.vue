@@ -23,7 +23,7 @@
       </div>
     </SettingsRow>
     <div v-if="last" class="mt-1 text-xs leading-relaxed opacity-70">
-      上次{{ last.automated ? '自动' : '手动' }}领取于 {{ new Date(last.at).toLocaleString() }}：
+      上次{{ last.automated ? '自动' : '手动' }}领取于 {{ new Date(last.at).toLocaleString('zh-CN', { hour12: false }) }}：
       <template v-if="last.claimed.length">{{ last.claimed.join('，') }}</template>
       <template v-else>没有可领的</template>
       <template v-if="last.manual">；{{ last.manual }} 项需要你自己选</template>
