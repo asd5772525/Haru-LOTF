@@ -11,7 +11,7 @@
               v-model:value="wechatUrl"
               size="small"
               clearable
-              placeholder="粘贴任意内容：公众号单篇 / 合集链接，或阵容码，自动识别"
+              placeholder="粘贴任意内容：公众号单篇 / 汇总文章 / 合集（专辑）链接，或阵容码，自动识别"
               class="min-w-[280px] flex-1"
               @keyup.enter="importWechat()"
             />
@@ -27,7 +27,11 @@
           </div>
           <div v-if="!editingId" class="sources mb-3">
             <div class="sources__head">
-              <span class="text-xs font-bold">合集</span>
+              <span
+                class="text-xs font-bold"
+                title="可以加汇总文章或公众号合集（专辑）链接；汇总文章属于某个合集时会自动升级成合集，每次读最新文章。公众号主页不登录微信读不到，暂不支持。"
+                >合集</span
+              >
               <span class="la-meta text-xs">{{
                 autoSync
                   ? '自动更新：打开这里和每 3 小时读一次合集，新出的 S 级阵容码自动加入'
@@ -38,10 +42,10 @@
               <span v-else-if="lastAutoAt" class="la-meta text-xs" :title="new Date(lastAutoAt).toLocaleString('zh-CN', { hour12: false })">
                 {{ ago(lastAutoAt) }}检查
               </span>
-              <NButton size="tiny" quaternary :disabled="autoSyncing || !!job" @click="runAutoSync(true)">
+              <NButton size="tiny" quaternary :disabled="autoSyncing || !!job" @click="runAutoSyncNow">
                 立即更新
               </NButton>
-              <NSwitch v-model:value="autoSync" size="small" />
+              <NSwitch :value="autoSync" size="small" @update:value="setAutoSync" />
               <span class="text-xs">自动</span>
             </div>
 
@@ -75,6 +79,12 @@
                   <NButton size="tiny" quaternary @click="editingSource = null">取消</NButton>
                 </template>
                 <template v-else>
+                  <span
+                    v-if="isAlbumSource(src)"
+                    class="tier-mark"
+                    title="公众号合集（专辑）：每次读合集里最新的文章"
+                    >合集</span
+                  >
                   <span class="sources__name" :title="src.url" @click="toggleSource(src)">
                     {{ src.name || src.url }}
                   </span>
@@ -108,15 +118,21 @@
                           size="tiny"
                           :type="g.top ? 'primary' : 'default'"
                           secondary
-                          :disabled="!!job || g.items.every((it) => hasArticle(it.url))"
+                          :disabled="!!job || g.items.every((it) => !canFetch(it.url))"
                           @click="fetchGroup(src, g)"
                         >
-                          获取本档（{{ g.items.filter((it) => !hasArticle(it.url)).length }}）
+                          获取本档（{{ g.items.filter((it) => canFetch(it.url)).length }}）
                         </NButton>
                       </div>
                       <div v-for="(it, k) in g.items" :key="it.url" class="tier__item">
                         <span class="tier__name" :title="it.url">{{ it.label || `第 ${k + 1} 篇` }}</span>
                         <span v-if="hasArticle(it.url)" class="state state--ok">已加入</span>
+                        <span
+                          v-else-if="isKnownTooOld(articleKey(it.url))"
+                          class="state"
+                          :title="`只收近 ${lineupMaxAge} 天的阵容，可在设置→应用放宽`"
+                          >超过 {{ lineupMaxAge }} 天</span
+                        >
                         <span v-else-if="noCode.has(articleKey(it.url))" class="state">没有阵容码</span>
                         <span v-else-if="failed.has(articleKey(it.url))" class="state state--bad">失败</span>
                         <span class="flex-1" />
@@ -124,7 +140,7 @@
                         <NButton
                           size="tiny"
                           secondary
-                          :disabled="!!job || hasArticle(it.url)"
+                          :disabled="!!job || !canFetch(it.url)"
                           @click="fetchItems(src, g.label, [it])"
                         >
                           获取
@@ -196,12 +212,69 @@
 
         <NEmpty v-if="!list.length" description="还没有保存的阵容" class="py-10" />
 
+        <!-- 排序 + 批量：勾选删除 / 清空；手动排序时拖动卡片调整顺序 -->
+        <div v-if="list.length" class="batch-bar">
+          <NSelect
+            size="small"
+            class="!w-[170px]"
+            :value="sort"
+            :options="sortOptions"
+            @update:value="(v) => (sort = v)"
+          />
+          <span v-if="sort === 'manual' && !batch" class="la-meta text-xs">拖动卡片调整顺序</span>
+          <span class="flex-1" />
+          <template v-if="batch">
+            <NButton size="small" quaternary @click="selectAll">
+              {{ allSelected ? '取消全选' : '全选' }}
+            </NButton>
+            <span class="text-xs">已选 {{ selected.size }}</span>
+            <NButton
+              size="small"
+              secondary
+              type="error"
+              :disabled="!selected.size"
+              @click="askDelete('selected')"
+            >
+              删除所选
+            </NButton>
+            <NButton size="small" quaternary @click="askDelete('all')">清空全部</NButton>
+            <NButton size="small" @click="exitBatch">完成</NButton>
+          </template>
+          <NButton v-else size="small" secondary @click="batch = true">批量</NButton>
+        </div>
+
+        <template v-for="sec in sections" :key="sec.key">
+        <button v-if="sec.key === 'older'" class="older-head" @click="showOlder = !showOlder">
+          {{ showOlder ? '▾' : '▸' }} 较早（{{ sec.items.length }}）
+          <span class="la-meta text-xs">超过近 {{ lineupMaxAge }} 天的旧阵容，不自动删除</span>
+        </button>
         <TransitionGroup
+          v-if="sec.key !== 'older' || showOlder"
           name="la-list"
           tag="div"
           class="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3"
         >
-          <div v-for="item in list" :key="item.id" class="la-card la-card--hover overflow-hidden">
+          <div
+            v-for="item in sec.items"
+            :key="item.id"
+            class="la-card la-card--hover relative overflow-hidden"
+            :class="{
+              'is-picked': batch && selected.has(item.id),
+              'is-batch': batch,
+              'is-drag-over': dragOverId === item.id,
+              'is-dragging': dragId === item.id
+            }"
+            :draggable="canDrag"
+            @dragstart="onDragStart($event, item)"
+            @dragover="onDragOver($event, item)"
+            @dragleave="dragOverId === item.id && (dragOverId = null)"
+            @drop="onDrop($event, item)"
+            @dragend="onDragEnd"
+            @click.capture="onCardClickCapture($event, item)"
+          >
+            <span v-if="batch" class="pick" :class="{ 'is-on': selected.has(item.id) }">
+              {{ selected.has(item.id) ? '✓' : '' }}
+            </span>
             <div
               class="cover"
               :class="{ 'cover--empty': !item.images.length }"
@@ -267,8 +340,10 @@
                 <NButton size="tiny" quaternary :title="item.pinned ? '取消置顶' : '置顶'" @click="togglePin(item)">
                   {{ item.pinned ? '取消置顶' : '置顶' }}
                 </NButton>
-                <NButton size="tiny" quaternary title="上移" @click="move(item, -1)">↑</NButton>
-                <NButton size="tiny" quaternary title="下移" @click="move(item, 1)">↓</NButton>
+                <template v-if="sort === 'manual'">
+                  <NButton size="tiny" quaternary title="上移" @click="move(item, -1)">↑</NButton>
+                  <NButton size="tiny" quaternary title="下移" @click="move(item, 1)">↓</NButton>
+                </template>
                 <NButton size="tiny" quaternary @click="edit(item)">编辑</NButton>
                 <NPopconfirm @positive-click="remove(item.id)">
                   <template #trigger><NButton size="tiny" quaternary>删除</NButton></template>
@@ -278,8 +353,45 @@
             </div>
           </div>
         </TransitionGroup>
+        </template>
       </div>
     </NScrollbar>
+
+    <NModal
+      v-model:show="confirmShow"
+      preset="card"
+      style="width: 340px"
+      transform-origin="center"
+    >
+      <template #header>
+        <span class="text-sm font-bold">{{ confirmMode === 'all' ? '清空我的阵容' : '删除所选阵容' }}</span>
+      </template>
+      <div class="text-sm">
+        {{
+          confirmMode === 'all'
+            ? `清空全部 ${confirmCount} 套阵容？`
+            : `删除选中的 ${confirmCount} 套阵容？`
+        }}
+      </div>
+      <div class="la-meta mt-1 text-xs">
+        删掉的阵容码会记下来，合集自动更新不会再加回来；手动粘贴阵容码或在合集里点「获取」可以重新加入。
+      </div>
+      <NCheckbox v-if="confirmMode === 'all'" v-model:checked="stopAuto" class="mt-2" size="small">
+        同时停止合集自动导入（合集来源保留）
+      </NCheckbox>
+      <div class="mt-3 flex justify-end gap-1">
+        <NButton size="small" @click="confirmShow = false">取消</NButton>
+        <NButton
+          size="small"
+          type="primary"
+          data-enter-confirm
+          :loading="deleting"
+          @click="doDelete"
+        >
+          {{ confirmMode === 'all' ? '清空' : '删除' }}（{{ confirmCount }}）
+        </NButton>
+      </div>
+    </NModal>
 
     <ImageSlideshow
       v-model:show="viewerShow"
@@ -297,34 +409,43 @@
 import { decodeTeamCode, normalizeCharacterId } from '@shared/tft/team-code'
 import {
   NButton,
+  NCheckbox,
   NEmpty,
   NInput,
+  NModal,
   NPopconfirm,
   NScrollbar,
+  NSelect,
   NSwitch,
   useMessage
 } from 'naive-ui'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { MY_LINEUP_SORTS, moveInOrder, toggleAll } from '@shared/tft/my-lineups-batch'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 
 import CopyButton from './CopyButton.vue'
 import ImageSlideshow from './ImageSlideshow.vue'
 import LineupSourceLine from './LineupSourceLine.vue'
 import OverlayButton from './OverlayButton.vue'
-import { useInstance } from '@renderer-shared/shards'
-import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
-import { HARU_NEWS_NAMESPACE } from '@shared/haru/news'
-import {
-  type WechatArticle,
-  type WechatTierGroup,
-  findWechatUrl,
-  wechatArticleKey,
-  wechatTierGroups
-} from '@shared/haru/wechat'
+import { findWechatUrl, wechatTierGroups } from '@shared/haru/wechat'
+import { findWechatAlbumUrl } from '@shared/haru/wechat-album'
 
 import TftChampionAvatar from './TftChampionAvatar.vue'
-import { type MyLineup, compressImage, dataUrlToBlob, useMyLineups } from './use-my-lineups'
+import { type MyLineup, compressImage, undismissLineup, useMyLineups } from './use-my-lineups'
 import { useTeamCode } from './use-team-code'
 import { useTftData } from './use-tft-data'
+import {
+  type WechatSource,
+  articleKey,
+  articleMeta,
+  articleTooOld,
+  isNeedVerify,
+  srcKey,
+  toImages,
+  tooOldNote,
+  useWechatCollections
+} from './use-wechat-collections'
+import { lineupMaxAge } from './use-lineup-age'
+import { isWithinMaxAge } from '@shared/tft/lineup-freshness'
 
 const message = useMessage()
 const { chess, load, teamPlanner } = useTftData()
@@ -338,9 +459,107 @@ const {
   backfillHeroes,
   togglePin,
   move,
-  removeWhere,
-  decodeHeroes
+  decodeHeroes,
+  removeMany,
+  clearAll,
+  reorder,
+  sort
 } = useMyLineups()
+
+// ---- 批量 / 排序 / 拖动 ----
+const sortOptions = MY_LINEUP_SORTS.map((x) => ({ label: x.label, value: x.key }))
+const batch = ref(false)
+const selected = ref(new Set<string>())
+const visibleIds = computed(() =>
+  sections.value.flatMap((sec) => (sec.key !== 'older' || showOlder.value ? sec.items : [])).map((x) => x.id)
+)
+const allSelected = computed(
+  () => visibleIds.value.length > 0 && visibleIds.value.every((id) => selected.value.has(id))
+)
+const selectAll = () => (selected.value = toggleAll(selected.value, visibleIds.value))
+const toggleSel = (id: string) => {
+  const next = new Set(selected.value)
+  next.has(id) ? next.delete(id) : next.add(id)
+  selected.value = next
+}
+const exitBatch = () => {
+  batch.value = false
+  selected.value = new Set()
+}
+// 批量模式下点卡片任意位置 = 勾选（不触发卡片上的按钮）
+const onCardClickCapture = (e: MouseEvent, item: MyLineup) => {
+  if (!batch.value) return
+  e.stopPropagation()
+  e.preventDefault()
+  toggleSel(item.id)
+}
+// 删掉的阵容从选择里去掉
+watch(list, (l) => {
+  const ids = new Set(l.map((x) => x.id))
+  if ([...selected.value].some((id) => !ids.has(id)))
+    selected.value = new Set([...selected.value].filter((id) => ids.has(id)))
+})
+
+const confirmShow = ref(false)
+const confirmMode = ref<'selected' | 'all'>('selected')
+const stopAuto = ref(false)
+const deleting = ref(false)
+const confirmCount = computed(() =>
+  confirmMode.value === 'all' ? list.value.length : selected.value.size
+)
+const askDelete = (mode: 'selected' | 'all') => {
+  confirmMode.value = mode
+  stopAuto.value = false
+  confirmShow.value = true
+}
+const doDelete = async () => {
+  if (deleting.value) return
+  deleting.value = true
+  try {
+    const n =
+      confirmMode.value === 'all' ? await clearAll() : await removeMany([...selected.value])
+    if (confirmMode.value === 'all' && stopAuto.value) setAutoSync(false)
+    if (editingId.value && !list.value.some((x) => x.id === editingId.value)) resetForm()
+    message.success(
+      `已删除 ${n} 套` + (confirmMode.value === 'all' && stopAuto.value ? '，合集自动导入已停止' : '')
+    )
+    confirmShow.value = false
+    exitBatch()
+  } finally {
+    deleting.value = false
+  }
+}
+
+// HTML5 拖动排序（只在「手动排序」且不在批量模式时）
+const canDrag = computed(() => sort.value === 'manual' && !batch.value)
+const dragId = ref<string | null>(null)
+const dragOverId = ref<string | null>(null)
+const onDragStart = (e: DragEvent, item: MyLineup) => {
+  if (!canDrag.value) return
+  dragId.value = item.id
+  e.dataTransfer?.setData('text/x-haru-lineup', item.id)
+  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
+}
+const onDragOver = (e: DragEvent, item: MyLineup) => {
+  if (!dragId.value || dragId.value === item.id) return
+  e.preventDefault()
+  dragOverId.value = item.id
+}
+const onDrop = (e: DragEvent, item: MyLineup) => {
+  const from = dragId.value
+  if (!from || from === item.id) return
+  e.preventDefault()
+  // 放在目标前面还是后面：看鼠标在目标卡片的左半还是右半
+  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  const before = e.clientX < rect.left + rect.width / 2
+  const ids = list.value.map((x) => x.id)
+  if (moveInOrder(ids, from, item.id, before).join() !== ids.join()) reorder(from, item.id, before)
+  onDragEnd()
+}
+const onDragEnd = () => {
+  dragId.value = null
+  dragOverId.value = null
+}
 
 const looseChess = computed(
   () => new Map(chess.value.map((c) => [normalizeCharacterId(c.heroId), c]))
@@ -396,7 +615,7 @@ const onPaste = async (e: ClipboardEvent) => {
   const text = e.clipboardData?.getData('text')?.trim()
   const target = e.target as HTMLElement
   // 粘贴公众号文章链接（不在输入框里）：直接导入
-  const wx = text ? findWechatUrl(text) : null
+  const wx = text ? (findWechatAlbumUrl(text) ?? findWechatUrl(text)) : null
   if (wx && !['INPUT', 'TEXTAREA'].includes(target?.tagName)) {
     e.preventDefault()
     wechatUrl.value = wx
@@ -410,106 +629,79 @@ const onPaste = async (e: ClipboardEvent) => {
   }
 }
 
-// ---- 公众号文章导入 ----
-const ipc = useInstance(AkariIpcRenderer)
+// ---- 公众号文章导入 / 合集（逻辑在 use-wechat-collections.ts，阵容页「获取最新」共用） ----
 const wechatUrl = ref('')
 const importing = ref(false)
 const importedNote = ref('')
+const {
+  sources,
+  saveSources,
+  openedKey,
+  loadingSource,
+  sourceError,
+  sourceNeedVerify,
+  showAllTiers,
+  noCode,
+  failed,
+  job,
+  verifying,
+  autoSync,
+  autoSyncing,
+  lastAutoAt,
+  readArticle,
+  openExternal,
+  openVerify,
+  hasArticle,
+  isKnownTooOld,
+  isAlbumSource,
+  countFrom,
+  addSourceUrl,
+  removeSource,
+  loadSource,
+  toggleSource,
+  replaceSourceUrl,
+  verifySource,
+  fetchItems,
+  fetchGroup,
+  stopJob,
+  verifyAndResume,
+  runAutoSync,
+  setAutoSync,
+  isRetired
+} = useWechatCollections()
 
+const canFetch = (url: string) => !hasArticle(url) && !isKnownTooOld(articleKey(url))
 
-type ImportedArticle = WechatArticle & { images: string[]; failedImages: number }
-
-const readArticle = (url: string) =>
-  ipc.call<ImportedArticle>(HARU_NEWS_NAMESPACE, 'importWechatArticle', url)
-
-/** 公众号文章的来源信息（存进我的阵容，卡片上显示来源和日期） */
-const articleMeta = (a: ImportedArticle) => ({
-  author: a.author || undefined,
-  articleUrl: a.url || undefined,
-  publishedAt: a.publishedAt ?? undefined
+// 超出「只收近 N 天」的旧阵容放在折叠的「较早」里（不自动删除）
+const showOlder = ref(false)
+const sections = computed(() => {
+  const days = lineupMaxAge.value
+  const recent: MyLineup[] = []
+  const older: MyLineup[] = []
+  for (const x of list.value) {
+    ;(x.pinned || isWithinMaxAge(x.publishedAt ?? x.createdAt, days) ? recent : older).push(x)
+  }
+  return [
+    { key: 'recent', items: recent },
+    ...(older.length ? [{ key: 'older', items: older }] : [])
+  ]
 })
+
 /** 单篇导入：表单保存时带上来源 */
 const pendingMeta = ref<ReturnType<typeof articleMeta> | null>(null)
 
-const toImages = async (a: ImportedArticle) => {
-  const images: string[] = []
-  for (const d of a.images) {
-    try {
-      images.push(await compressImage(dataUrlToBlob(d), 2000, 0.9))
-    } catch {
-      // 跳过读不了的图
-    }
-  }
-  return images
+const ago = (t: number) => {
+  const m = Math.round((Date.now() - t) / 60_000)
+  return m < 1 ? '刚刚' : m < 60 ? `${m} 分钟前` : `${Math.round(m / 60)} 小时前`
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-const articleKey = wechatArticleKey
-const isNeedVerify = (e: any) => /NEED_VERIFY|验证/.test(e?.message ?? String(e))
-const openExternal = (url: string) => void ipc.call(HARU_NEWS_NAMESPACE, 'openExternal', url)
-const openVerify = (url: string) =>
-  ipc.call<boolean>(HARU_NEWS_NAMESPACE, 'openWechatVerify', url)
-
-// 合集里已经加过的文章（按文章 key 看我的阵容里有没有）
-const articleKeysInList = computed(
-  () => new Set(list.value.map((x) => x.articleKey).filter(Boolean) as string[])
-)
-const hasArticle = (url: string) => articleKeysInList.value.has(articleKey(url))
-const noCode = reactive(new Set<string>())
-const failed = reactive(new Set<string>())
-
-// ---- 合集（用户自己维护的汇总文章列表）----
-interface WechatSource {
-  url: string
-  name: string
-  lastAt?: number
-  /** 上次读到的档位分组（打开时先显示它，再后台刷新） */
-  groups?: WechatTierGroup[]
-}
-const SOURCES_KEY = 'haru-wechat-sources-v2'
-const DEFAULT_SOURCES: WechatSource[] = [
-  { url: 'https://mp.weixin.qq.com/s/p_1kHS7P7cdWWNrMK6_0dA', name: '云顶S19最强阵容一图汇总' },
-  { url: 'https://mp.weixin.qq.com/s/ZiUdfj2b5Q5DDC3FZbKaiA', name: '小鱼一图流 · S19铲榜' }
-]
-const sources = ref<WechatSource[]>(
-  (() => {
-    try {
-      const raw =
-        localStorage.getItem(SOURCES_KEY) ?? localStorage.getItem('haru-wechat-sources-v1')
-      return raw ? (JSON.parse(raw) as WechatSource[]) : DEFAULT_SOURCES.map((x) => ({ ...x }))
-    } catch {
-      return DEFAULT_SOURCES.map((x) => ({ ...x }))
-    }
-  })()
-)
-const saveSources = () => localStorage.setItem(SOURCES_KEY, JSON.stringify(sources.value))
-const srcKey = (src: WechatSource) => articleKey(src.url)
-const countFrom = (src: WechatSource) => list.value.filter((x) => x.source === srcKey(src)).length
-
-const addSourceUrl = (url: string, name = '') => {
-  let src = sources.value.find((x) => srcKey(x) === articleKey(url))
-  if (!src) {
-    sources.value.push({ url, name })
-    saveSources()
-    src = sources.value[sources.value.length - 1]
-  }
-  return src
+const runAutoSyncNow = async () => {
+  const r = await runAutoSync(true)
+  if (r.busy || r.added) return
+  message.info(r.needVerify ? '微信要求验证，打开合集点「去验证」' : '合集没有新阵容')
 }
 
-/** 删掉某个合集加进来的所有阵容 */
-const clearBatch = async (key: string) => {
-  const n = await removeWhere((x) => x.source === key)
-  if (n) message.info(`已移除旧合集的 ${n} 套阵容`)
-}
-
-const removeSource = async (src: WechatSource) => {
-  await clearBatch(srcKey(src))
-  sources.value = sources.value.filter((x) => x !== src)
-  if (openedKey.value === srcKey(src)) openedKey.value = null
-  saveSources()
-}
-
-// 换地址：新合集替换旧的，旧合集加进来的阵容自动批量移除
+// 换地址
 const editingSource = ref<string | null>(null)
 const editUrl = ref('')
 const startEditSource = (src: WechatSource) => {
@@ -517,265 +709,10 @@ const startEditSource = (src: WechatSource) => {
   editUrl.value = src.url
 }
 const saveSourceUrl = async (src: WechatSource) => {
-  const url = findWechatUrl(editUrl.value)
-  if (!url) {
-    message.warning('不是公众号文章链接')
-    return
-  }
   editingSource.value = null
-  if (articleKey(url) === srcKey(src)) return
-  if (job.value) stopJob()
-  const oldKey = srcKey(src)
-  await clearBatch(oldKey)
-  src.url = url
-  src.name = ''
-  src.groups = undefined
-  src.lastAt = undefined
-  saveSources()
-  if (openedKey.value === oldKey) openedKey.value = null
-  await toggleSource(src)
+  await replaceSourceUrl(src, editUrl.value)
 }
 
-// 打开合集：读汇总文章，按档位分组
-const openedKey = ref<string | null>(null)
-const loadingSource = ref(false)
-const sourceError = ref('')
-const sourceNeedVerify = ref(false)
-const showAllTiers = ref(false)
-
-const loadSource = async (src: WechatSource, force = false) => {
-  if (src.groups && !force) return
-  loadingSource.value = true
-  sourceError.value = ''
-  sourceNeedVerify.value = false
-  try {
-    const a = await readArticle(src.url)
-    if (a.code || !a.links.length) {
-      sourceError.value = '这篇是单篇阵容，不是合集，用上面「单篇阵容」导入'
-      return
-    }
-    src.name = a.title || src.name
-    src.groups = wechatTierGroups(a)
-    src.lastAt = Date.now()
-    saveSources()
-  } catch (e: any) {
-    sourceNeedVerify.value = isNeedVerify(e)
-    sourceError.value = sourceNeedVerify.value
-      ? '微信要求验证'
-      : `读取失败：${e?.message ?? e}`
-  } finally {
-    loadingSource.value = false
-  }
-}
-
-const toggleSource = async (src: WechatSource) => {
-  if (openedKey.value === srcKey(src)) {
-    openedKey.value = null
-    return
-  }
-  openedKey.value = srcKey(src)
-  showAllTiers.value = false
-  await loadSource(src)
-}
-
-const verifying = ref(false)
-const verifySource = async (src: WechatSource) => {
-  verifying.value = true
-  try {
-    if (await openVerify(src.url)) await loadSource(src, true)
-  } finally {
-    verifying.value = false
-  }
-}
-
-// ---- 获取任务：逐篇读取，可中断；遇到验证暂停，点「去验证」后接着来 ----
-interface FetchTask {
-  url: string
-  label: string
-  tier: string
-  source: string
-}
-const job = ref<{
-  tasks: FetchTask[]
-  done: number
-  total: number
-  current: string
-  needVerify: boolean
-  added: number
-  stopped: boolean
-} | null>(null)
-
-const runJob = async () => {
-  const j = job.value
-  if (!j) return
-  await ensureTeamPlanner()
-  const known = new Set(list.value.map((x) => x.code.trim()))
-  while (j.done < j.total) {
-    if (j.stopped || job.value !== j) return
-    const t = j.tasks[j.done]
-    const key = articleKey(t.url)
-    j.current = t.label || `第 ${j.done + 1} 篇`
-    if (!hasArticle(t.url)) {
-      try {
-        const a = await readArticle(t.url)
-        if (j.stopped) return
-        failed.delete(key)
-        if (!a.code) {
-          noCode.add(key)
-        } else if (known.has(a.code)) {
-          // 同一套阵容已经手动加过：补上来源，算作已加入
-          const same = list.value.find((x) => x.code.trim() === a.code)
-          if (same && !same.articleKey)
-            await save({ ...same, source: t.source, articleKey: key, tier: t.tier, ...articleMeta(a) })
-        } else {
-          const name = t.label && t.label.length >= 2 ? `${t.label}｜${a.title}` : a.title
-          await save({
-            name: name.slice(0, 40),
-            code: a.code,
-            images: await toImages(a),
-            source: t.source,
-            articleKey: key,
-            tier: t.tier,
-            ...articleMeta(a)
-          })
-          known.add(a.code)
-          j.added++
-        }
-      } catch (e: any) {
-        if (isNeedVerify(e)) {
-          j.needVerify = true
-          return // 等用户点「去验证」
-        }
-        failed.add(key)
-      }
-      if (j.done + 1 < j.total) await sleep(1200 + Math.random() * 800) // 别太快，免得被微信拦
-    }
-    j.done++
-  }
-  if (job.value === j) {
-    message.success(`获取完成，新增 ${j.added} 套阵容`)
-    job.value = null
-  }
-}
-
-const fetchItems = (src: WechatSource, tier: string, items: { url: string; label: string }[]) => {
-  if (job.value) return
-  const tasks = items
-    .filter((it) => !hasArticle(it.url))
-    .map((it) => ({ url: it.url, label: it.label, tier, source: srcKey(src) }))
-  if (!tasks.length) return
-  tasks.forEach((t) => noCode.delete(articleKey(t.url)))
-  job.value = {
-    tasks,
-    done: 0,
-    total: tasks.length,
-    current: '',
-    needVerify: false,
-    added: 0,
-    stopped: false
-  }
-  void runJob()
-}
-const fetchGroup = (src: WechatSource, g: WechatTierGroup) => fetchItems(src, g.label, g.items)
-
-const stopJob = () => {
-  if (!job.value) return
-  job.value.stopped = true
-  message.info(`已中断，新增 ${job.value.added} 套`)
-  job.value = null
-}
-
-const verifyAndResume = async () => {
-  const j = job.value
-  if (!j) return
-  verifying.value = true
-  try {
-    const ok = await openVerify(j.tasks[j.done].url)
-    if (!ok) {
-      message.warning('验证没有完成，可以再点「去验证」')
-      return
-    }
-    j.needVerify = false
-    void runJob()
-  } finally {
-    verifying.value = false
-  }
-}
-onBeforeUnmount(() => job.value && (job.value.stopped = true))
-
-// ---- 自动更新：打开「我的阵容」和之后每 3 小时，重读合集，把最高档位里新出的阵容码自动加进来 ----
-const AUTO_KEY = 'haru-wechat-auto-v1'
-const AUTO_AT_KEY = 'haru-wechat-auto-at-v1'
-const AUTO_EVERY = 3 * 3600_000
-const autoSync = ref(localStorage.getItem(AUTO_KEY) !== '0')
-watch(autoSync, (v) => {
-  localStorage.setItem(AUTO_KEY, v ? '1' : '0')
-  if (v) void runAutoSync()
-})
-const autoSyncing = ref(false)
-const lastAutoAt = ref(Number(localStorage.getItem(AUTO_AT_KEY) || 0))
-const ago = (t: number) => {
-  const m = Math.round((Date.now() - t) / 60_000)
-  return m < 1 ? '刚刚' : m < 60 ? `${m} 分钟前` : `${Math.round(m / 60)} 小时前`
-}
-
-const runAutoSync = async (force = false) => {
-  if ((!autoSync.value && !force) || autoSyncing.value || job.value) return
-  if (!force && Date.now() - lastAutoAt.value < AUTO_EVERY) return
-  autoSyncing.value = true
-  try {
-    const tasks: FetchTask[] = []
-    for (const src of sources.value) {
-      await loadSource(src, true)
-      if (sourceNeedVerify.value) break // 微信要验证：停下，等用户点「去验证」
-      const groups = src.groups ?? []
-      const tops = groups.some((g) => g.top) ? groups.filter((g) => g.top) : groups.slice(0, 1)
-      for (const g of tops) {
-        for (const it of g.items) {
-          if (hasArticle(it.url) || noCode.has(articleKey(it.url))) continue
-          if (tasks.some((t) => articleKey(t.url) === articleKey(it.url))) continue
-          tasks.push({ url: it.url, label: it.label, tier: g.label, source: srcKey(src) })
-        }
-      }
-      await sleep(800)
-    }
-    lastAutoAt.value = Date.now()
-    localStorage.setItem(AUTO_AT_KEY, String(lastAutoAt.value))
-    if (tasks.length && !job.value) {
-      job.value = {
-        tasks,
-        done: 0,
-        total: tasks.length,
-        current: '',
-        needVerify: false,
-        added: 0,
-        stopped: false
-      }
-      void runJob()
-    } else if (force) {
-      message.info(sourceNeedVerify.value ? '微信要求验证，打开合集点「去验证」' : '合集没有新阵容')
-    }
-  } finally {
-    autoSyncing.value = false
-  }
-}
-const autoInterval = window.setInterval(() => void runAutoSync(), 10 * 60_000)
-onBeforeUnmount(() => window.clearInterval(autoInterval))
-
-/** 合集里已经找不到的文章 = 作者撤下或换掉了 */
-const liveArticleKeys = computed(() => {
-  const m = new Map<string, Set<string>>()
-  for (const src of sources.value) {
-    if (!src.groups) continue
-    m.set(srcKey(src), new Set(src.groups.flatMap((g) => g.items.map((it) => articleKey(it.url)))))
-  }
-  return m
-})
-const isRetired = (item: MyLineup) => {
-  if (!item.source || !item.articleKey) return false
-  const live = liveArticleKeys.value.get(item.source)
-  return !!live && !live.has(item.articleKey)
-}
 
 // 一个输入框：单篇（一篇一套阵容）、合集（汇总文章，链着很多篇单篇）、阵容码，读到内容后自动分辨
 
@@ -784,6 +721,22 @@ const TEAM_CODE_RE = /0[0-9a-f]{20,}TFTSet\d+/i
 const importWechat = async () => {
   const raw = wechatUrl.value.trim()
   if (!raw || importing.value) return
+  // 公众号合集（专辑）链接：加进合集列表，读最新文章
+  const albumUrl = findWechatAlbumUrl(raw)
+  if (albumUrl) {
+    importing.value = true
+    try {
+      const src = addSourceUrl(albumUrl)
+      openedKey.value = srcKey(src)
+      showAllTiers.value = false
+      wechatUrl.value = ''
+      await loadSource(src, true)
+      if (!sourceError.value) message.info(`认出是公众号合集：${src.name || '已加进合集列表'}`)
+    } finally {
+      importing.value = false
+    }
+    return
+  }
   const wx = findWechatUrl(raw)
   // 不是公众号链接：看看是不是阵容码（可以夹在一段文字里）
   if (!wx) {
@@ -817,15 +770,27 @@ const importWechat = async () => {
     const a = await readArticle(url)
     const isCollection = !a.code && a.links.length > 1
     if (isCollection) {
-      message.info(`认出是合集：${a.title || '已加进合集列表'}`)
-      // 合集：加进列表并展开，由用户点「获取」
+      message.info(`认出是汇总文章：${a.title || '已加进合集列表'}`)
+      // 汇总文章：加进列表并展开，由用户点「获取」；它属于公众号合集（专辑）时升级成合集，读最新文章
       const src = addSourceUrl(url, a.title)
+      if (a.albums?.length) {
+        openedKey.value = srcKey(src)
+        showAllTiers.value = false
+        wechatUrl.value = ''
+        await loadSource(src, true)
+        return
+      }
       src.name = a.title || src.name
       src.groups = wechatTierGroups(a)
       src.lastAt = Date.now()
       saveSources()
       openedKey.value = srcKey(src)
       showAllTiers.value = false
+      wechatUrl.value = ''
+      return
+    }
+    if (articleTooOld(a.publishedAt)) {
+      importedNote.value = `${a.title}：${tooOldNote(a.publishedAt!)}`
       wechatUrl.value = ''
       return
     }
@@ -865,6 +830,7 @@ const submit = async () => {
   saving.value = true
   try {
     await ensureTeamPlanner()
+    undismissLineup({ code: form.code })
     await save({
       id: editingId.value ?? undefined,
       name: form.name,
@@ -1116,6 +1082,58 @@ onMounted(async () => {
 }
 .cover:hover .cover__play {
   opacity: 1;
+}
+.batch-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.is-batch {
+  cursor: pointer;
+}
+.is-picked {
+  outline: 1px solid var(--la-gold-2);
+  outline-offset: -1px;
+  box-shadow: 0 0 0 3px rgba(214, 178, 94, 0.15);
+}
+.is-drag-over {
+  outline: 1px dashed var(--la-gold-2);
+  outline-offset: 2px;
+}
+.is-dragging {
+  opacity: 0.45;
+}
+.pick {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+  width: 20px;
+  height: 20px;
+  border: 1px solid rgba(214, 178, 94, 0.7);
+  border-radius: 5px;
+  background: rgba(10, 12, 16, 0.75);
+  color: #1a1408;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+.pick.is-on {
+  background: var(--la-gold-2);
+}
+.older-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 16px 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--la-gold-1);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
 }
 .sources {
   display: flex;

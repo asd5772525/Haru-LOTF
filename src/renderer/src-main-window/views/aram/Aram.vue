@@ -30,6 +30,14 @@
           >
             {{ t.label }}
           </button>
+          <span class="flex-1" />
+          <button
+            class="haru-subnav__tab"
+            title="海克斯大乱斗本版本的英雄 / 海克斯 / 装备改动"
+            @click="openNews"
+          >
+            版本资讯 →
+          </button>
         </nav>
         <div class="aram__body">
           <NScrollbar v-if="tab === 'rank'" class="h-full">
@@ -49,6 +57,7 @@
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { NScrollbar } from 'naive-ui'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 import OpggView from '../opgg/OpggView.vue'
 import { provideOpgg } from '../opgg/context'
@@ -114,6 +123,10 @@ const openChampion = async (championId: number) => {
   }
   opgg.setTab('champion', championId)
 }
+
+const router = useRouter()
+const openNews = () =>
+  void router.push({ name: 'events', query: { tab: 'news', game: 'aram' } })
 </script>
 
 <style scoped>

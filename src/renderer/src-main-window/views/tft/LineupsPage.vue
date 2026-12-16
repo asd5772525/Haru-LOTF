@@ -14,7 +14,16 @@
           {{ v.name }}
         </button>
       </div>
-      <span class="la-meta text-xs">{{ VIEWS.find((v) => v.key === view)?.hint }}</span>
+      <span class="la-meta min-w-0 flex-1 truncate text-xs">{{
+        VIEWS.find((v) => v.key === view)?.hint
+      }}</span>
+      <button class="news-link" title="云顶之弈本版本的英雄 / 羁绊 / 装备 / 强化改动" @click="openNews">
+        版本改动 →
+      </button>
+      <LineupsRefresh />
+    </div>
+    <div v-if="view !== 'hand'" class="mx-auto mt-2 w-full max-w-[980px] px-6 empty:hidden">
+      <LineupAgeHint />
     </div>
     <div class="min-h-0 flex-1">
       <KeepAlive>
@@ -32,7 +41,9 @@ import { useRoute, useRouter } from 'vue-router'
 
 import CombinedRecommend from './CombinedRecommend.vue'
 import HeroPickRecommend from './HeroPickRecommend.vue'
+import LineupAgeHint from './LineupAgeHint.vue'
 import LineupRanking from './LineupRanking.vue'
+import LineupsRefresh from './LineupsRefresh.vue'
 
 defineOptions({ name: 'TftLineupsPage' })
 
@@ -55,8 +66,22 @@ watch(
   { immediate: true }
 )
 
+const openNews = () => void router.push({ name: 'events', query: { tab: 'news', game: 'tft' } })
+
 const setView = (v: View) => {
   view.value = v
   void router.replace({ name: 'tft', params: { section: 'lineups' }, query: { view: v } })
 }
 </script>
+
+<style scoped>
+.news-link {
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  color: var(--la-gold-2);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+</style>

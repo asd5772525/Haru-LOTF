@@ -1,8 +1,54 @@
 /**
- * 阵容的来源和时间：卡片上写「来源 · 2026-12-16」，太旧的标「可能过期」。
- * 过期规则：早于当前云顶版本上线时间，或超过 14 天。
+ * 阵容的来源和时间：卡片上写「来源 · 2026-12-16」。
+ * 1.6.33 起：超过「只收近 N 天」（默认 7，可选 3/7/14/不限）的阵容在获取 / 导入时直接丢掉，
+ * 不再用 14 天的「可能过期」灰标；只保留「早于当前云顶版本上线」这一个徽标。
  */
-export const STALE_DAYS = 14
+
+/** 只收近 N 天的阵容；0 = 不限 */
+export const LINEUP_MAX_AGE_OPTIONS = [3, 7, 14, 0] as const
+export type LineupMaxAgeDays = (typeof LINEUP_MAX_AGE_OPTIONS)[number]
+export const DEFAULT_LINEUP_MAX_AGE: LineupMaxAgeDays = 7
+
+export function normalizeMaxAge(v: unknown): LineupMaxAgeDays {
+  if (v === null || v === undefined || v === '') return DEFAULT_LINEUP_MAX_AGE
+  const n = Number(v)
+  return (LINEUP_MAX_AGE_OPTIONS as readonly number[]).includes(n)
+    ? (n as LineupMaxAgeDays)
+    : DEFAULT_LINEUP_MAX_AGE
+}
+
+export const maxAgeLabel = (days: number) => (days ? `近 ${days} 天` : '不限时间')
+
+/**
+ * 是否在时间窗口内。没有日期（手动粘贴的阵容码）算在窗口内；days=0 不限。
+ */
+export function isWithinMaxAge(
+  at: string | number | null | undefined,
+  days: number,
+  now = Date.now()
+): boolean {
+  if (!days) return true
+  const t = parseCstTime(at as any)
+  if (!t) return true
+  return now - t <= days * 86400_000
+}
+
+/** 按时间窗口过滤，返回留下的和丢掉的数量 */
+export function filterByMaxAge<T>(
+  items: T[],
+  at: (x: T) => string | number | null | undefined,
+  days: number,
+  now = Date.now()
+): { kept: T[]; dropped: number } {
+  const kept = items.filter((x) => isWithinMaxAge(at(x), days, now))
+  return { kept, dropped: items.length - kept.length }
+}
+
+/** 过滤后几乎没剩（≤2 套）时给的提示；不需要提示返回空串 */
+export function maxAgeEmptyHint(kept: number, total: number, days: number, who = '腾讯') {
+  if (!days || kept > 2 || total <= kept) return ''
+  return `${who}近 ${days} 天只更新了 ${kept} 套，可在设置放宽`
+}
 
 /** 腾讯数据里的时间是北京时间文本「2026-12-16 11:16:16」；也接受毫秒数 */
 export function parseCstTime(v: string | number | null | undefined): number | null {
@@ -45,10 +91,7 @@ export function lineupFreshness(
       reason: `更新于 ${date}，早于云顶 ${opts.patchVersion ?? '当前'} 版本上线（${formatCstDate(opts.patchStartAt)}），强度和装备可能已变`
     }
   }
-  const days = Math.floor((now - t) / 86400_000)
-  if (days > STALE_DAYS) {
-    return { at: t, date, stale: true, reason: `更新于 ${date}，已经 ${days} 天，可能不适合当前版本` }
-  }
+  void now
   return { at: t, date, stale: false, reason: '' }
 }
 

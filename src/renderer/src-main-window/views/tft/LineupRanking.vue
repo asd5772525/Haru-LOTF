@@ -36,23 +36,15 @@
                 class="!w-[190px]"
               />
               <NCheckbox v-model:checked="hideStaleLineups"
-                >隐藏可能过期（{{ staleCount }}）</NCheckbox
+                >隐藏版本更新前的（{{ staleCount }}）</NCheckbox
               >
               <NCheckbox v-model:checked="onlyFavorites"
                 >只看收藏（{{ snapshots.size }}）</NCheckbox
               >
-              <NButton size="small" secondary :loading="isLoading" @click="load(true)"
-                >刷新</NButton
-              >
               <span class="la-meta text-xs">
                 数据：腾讯官方阵容库
                 <template v-if="meta">· {{ meta.season }} · 版本 {{ meta.version }}</template>
-                <template v-if="remoteUpdatedAt">
-                  · 腾讯更新于 {{ new Date(remoteUpdatedAt).toLocaleString('zh-CN', { hour12: false }) }}</template
-                >
-                <template v-if="savedAt">
-                  · 获取于 {{ new Date(savedAt).toLocaleString('zh-CN', { hour12: false }) }}</template
-                >
+                · 右上角「获取最新」可立即重新下载
               </span>
             </div>
 
@@ -335,7 +327,6 @@ const {
   isLoading,
   error,
   fromCache,
-  remoteUpdatedAt,
   load
 } = useTftData()
 const { copyTeamCode, copyQuiet, lcs } = useTeamCode()

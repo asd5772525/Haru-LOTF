@@ -1,5 +1,17 @@
+import {
+  type DismissedState,
+  type MyLineupSort,
+  addDismissed,
+  isDismissed,
+  moveInOrder,
+  normalizeSort,
+  parseDismissed,
+  removeDismissed,
+  sortMyLineupsBy
+} from '@shared/tft/my-lineups-batch'
 import { decodeTeamCode, resolveTeamCode } from '@shared/tft/team-code'
-import { shallowRef, toRaw } from 'vue'
+import { useLocalStorage } from '@vueuse/core'
+import { computed, ref, shallowRef, toRaw } from 'vue'
 
 import { useTftData } from './use-tft-data'
 
@@ -75,12 +87,40 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
   })
 }
 
-const list = shallowRef<MyLineup[]>([])
+const all = shallowRef<MyLineup[]>([])
 let loaded = false
 
+/** 排序方式（我的阵容下拉框，记住上次选择）；manual = 拖动排序 */
+const sortRaw = useLocalStorage<string>('haru-my-lineups-sort-v1', 'manual')
+export const myLineupSort = computed<MyLineupSort>({
+  get: () => normalizeSort(sortRaw.value),
+  set: (v) => (sortRaw.value = v)
+})
+/** 拖动排序后的 id 顺序（localStorage） */
+const manualOrder = useLocalStorage<string[]>('haru-my-lineups-order-v1', [])
+
+/**
+ * 全部「我的阵容」，按当前排序；阵容页按英雄选、小窗阵容列表、按手上的牌都读这一份，
+ * 删除 / 清空 / 排序后各处同步变化
+ */
+const list = computed(() => sortMyLineupsBy(all.value, myLineupSort.value, manualOrder.value))
+
+/** 删除 / 清空过的阵容码和文章：合集自动更新时不再加回来 */
+const DISMISSED_KEY = 'haru-my-lineups-dismissed-v1'
+const dismissed = ref<DismissedState>(parseDismissed(localStorage.getItem(DISMISSED_KEY)))
+const saveDismissed = (s: DismissedState) => {
+  dismissed.value = s
+  localStorage.setItem(DISMISSED_KEY, JSON.stringify(s))
+}
+export const isDismissedLineup = (x: { code?: string; articleKey?: string }) =>
+  isDismissed(dismissed.value, x)
+/** 用户手动再加（粘贴阵容码 / 在合集里点「获取」）时撤销 */
+export const undismissLineup = (x: { code?: string; articleKey?: string }) => {
+  if (isDismissed(dismissed.value, x)) saveDismissed(removeDismissed(dismissed.value, x))
+}
+
 async function reload() {
-  const all = (await tx<MyLineup[]>('readonly', (s) => s.getAll())) ?? []
-  list.value = sortMyLineups(all)
+  all.value = (await tx<MyLineup[]>('readonly', (s) => s.getAll())) ?? []
   loaded = true
 }
 
@@ -153,9 +193,28 @@ export function useMyLineups() {
     return record
   }
 
-  const remove = async (id: string) => {
-    await tx('readwrite', (s) => s.delete(id))
+  /** 删除（记入不再自动导入） */
+  const remove = async (id: string) => removeMany([id])
+
+  /** 批量删除：dismiss=true 时记下阵容码和来源文章，合集自动更新不再加回 */
+  const removeMany = async (ids: string[], dismiss = true) => {
+    const set = new Set(ids)
+    const items = all.value.filter((x) => set.has(x.id))
+    if (dismiss && items.length) saveDismissed(addDismissed(dismissed.value, items))
+    for (const x of items) await tx('readwrite', (s) => s.delete(x.id))
+    if (items.length) manualOrder.value = manualOrder.value.filter((id) => !set.has(id))
     await reload()
+    return items.length
+  }
+
+  /** 清空全部（已有的都记入不再自动导入） */
+  const clearAll = async () => removeMany(all.value.map((x) => x.id), true)
+
+  /** 拖动排序：切到手动排序并保存新顺序 */
+  const reorder = (fromId: string, toId: string, before = true) => {
+    const ids = list.value.map((x) => x.id)
+    manualOrder.value = moveInOrder(ids, fromId, toId, before)
+    myLineupSort.value = 'manual'
   }
 
   const markUsed = async (item: MyLineup) => {
@@ -171,28 +230,21 @@ export function useMyLineups() {
     await reload()
   }
 
-  /** 上移 / 下移一位（只在同为置顶或同为非置顶的阵容之间换） */
+  /** 上移 / 下移一位（只在同为置顶或同为非置顶的阵容之间换；写进手动排序） */
   const move = async (item: MyLineup, dir: -1 | 1) => {
     const group = list.value.filter((x) => !!x.pinned === !!item.pinned)
     const i = group.findIndex((x) => x.id === item.id)
     const other = group[i + dir]
     if (i === -1 || !other) return
-    // 先把整组顺序写实，再交换，避免 createdAt 相同或 order 缺失时换不动
-    const orders = group.map((_, k) => k)
-    ;[orders[i], orders[i + dir]] = [orders[i + dir], orders[i]]
-    for (let k = 0; k < group.length; k++) {
-      if (orderOf(group[k]) !== orders[k]) await put({ ...group[k], order: orders[k] })
-    }
-    await reload()
+    reorder(item.id, other.id, dir === -1)
   }
 
   /** 批量删除（换合集地址时清掉旧合集导入的阵容） */
-  const removeWhere = async (pred: (x: MyLineup) => boolean) => {
-    const ids = list.value.filter(pred).map((x) => x.id)
-    for (const id of ids) await tx('readwrite', (s) => s.delete(id))
-    await reload()
-    return ids.length
-  }
+  const removeWhere = async (pred: (x: MyLineup) => boolean) =>
+    removeMany(
+      all.value.filter(pred).map((x) => x.id),
+      false
+    )
 
   /** 连接客户端后补全之前没解析出的英雄 */
   const backfillHeroes = async () => {
@@ -217,6 +269,11 @@ export function useMyLineups() {
     decodeHeroes,
     togglePin,
     move,
-    removeWhere
+    removeWhere,
+    removeMany,
+    clearAll,
+    reorder,
+    sort: myLineupSort,
+    dismissed
   }
 }

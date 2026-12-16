@@ -30,6 +30,19 @@
           </NRadioGroup>
         </SettingsRow>
         <SettingsRow
+          label="云顶阵容只收近几天"
+          label-description="腾讯阵容按更新时间、公众号文章按发布时间，超出的在获取和导入时直接丢掉；手动粘贴的阵容码不受影响"
+          :label-width="400"
+        >
+          <NSelect
+            class="w-40!"
+            size="small"
+            :value="lineupMaxAge"
+            :options="lineupMaxAgeOptions"
+            @update:value="(v) => (lineupMaxAge = v)"
+          />
+        </SettingsRow>
+        <SettingsRow
           label="语言 / Language"
           label-description="设置应用的主语言 / Set primary language"
           :label-width="400"
@@ -433,6 +446,7 @@
 
 <script setup lang="ts">
 import { openWhatsNew } from '@main-window/components/help/help-state'
+import { lineupMaxAge, lineupMaxAgeOptions } from '@main-window/views/tft/use-lineup-age'
 import SettingsRow from '@renderer-shared/components/SettingsRow.vue'
 import SettingsSection from '@renderer-shared/components/SettingsSection.vue'
 import { useInstance } from '@renderer-shared/shards'

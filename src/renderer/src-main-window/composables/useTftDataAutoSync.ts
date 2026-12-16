@@ -1,4 +1,5 @@
 import { toast } from '@renderer-shared/components/haru-hints/toast'
+import { hasLineupChanges, lineupRefreshMessage } from '@shared/tft/lineup-diff'
 import { onBeforeUnmount } from 'vue'
 
 import { startTftDataAutoSync, useTftData } from '@main-window/views/tft/use-tft-data'
@@ -25,7 +26,12 @@ export function useTftDataAutoSync() {
       kind: 'info',
       key: 'tft-data',
       title: `云顶数据已更新到 ${meta.value?.version ?? ''}`.trim(),
-      sub: t ? `数据时间 ${t}，阵容已刷新` : '阵容已刷新'
+      sub:
+        r.lineupDiff && hasLineupChanges(r.lineupDiff)
+          ? `阵容${lineupRefreshMessage(r.lineupDiff)}`
+          : t
+            ? `数据时间 ${t}，阵容已刷新`
+            : '阵容已刷新'
     })
   })
 

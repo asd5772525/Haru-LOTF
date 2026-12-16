@@ -47,7 +47,7 @@
               </div>
             </div>
             <div class="flex-1" />
-            <NCheckbox v-model:checked="hideStaleLineups" size="small">隐藏可能过期</NCheckbox>
+            <NCheckbox v-model:checked="hideStaleLineups" size="small">隐藏版本更新前的</NCheckbox>
             <div v-if="itemStats.items.length" class="flex items-center gap-1 text-xs">
               <span class="la-meta mr-1">常见出装</span>
               <img

@@ -27,6 +27,20 @@ export interface TftPatchChange {
   lines: string[]
   /** 设计师说明（可能为空） */
   note?: string
+  /** 弈子费用（公告「弈子：N费」小节；5费及以上记 5） */
+  cost?: number
+}
+
+/** 公告里弈子 / 羁绊以外的段落 */
+export type TftExtraSection = '系统改动' | '强化符文' | '装备' | '神器' | '小型改动' | 'BUG修复'
+
+export interface TftPatchExtra {
+  section: TftExtraSection
+  /** 【名字】或冒号前的名字；没有名字的系统说明为空 */
+  name: string
+  dir: TftPatchDir
+  lines: string[]
+  note?: string
 }
 
 export interface TftPatchNotes {
@@ -37,6 +51,8 @@ export interface TftPatchNotes {
   /** 版本上线时间（公告里的停机 / 发布时间，北京时间 ms）；读不到为 null */
   releaseAt?: number | null
   changes: TftPatchChange[]
+  /** 强化符文 / 装备 / 神器 / 系统 / 小型改动 / BUG 修复（1.6.33 起；旧缓存没有） */
+  extras?: TftPatchExtra[]
 }
 
 export interface TftPatchNotesResult {
@@ -108,6 +124,7 @@ export function parseTftPatchLines(lines: string[]): TftPatchChange[] {
   const notes: { head: string; text: string }[] = []
   let section: 'trait' | 'champion' | null = null
   let current: TftPatchChange | null = null
+  let cost: number | undefined
 
   const open = (name: string, kind: 'trait' | 'champion') => {
     const n = normalizePatchName(name)
@@ -115,6 +132,7 @@ export function parseTftPatchLines(lines: string[]): TftPatchChange[] {
     let c = out.get(key)
     if (!c) {
       c = { name: n, kind, dir: 'adjust', lines: [] }
+      if (kind === 'champion' && cost) c.cost = cost
       out.set(key, c)
     }
     current = c
@@ -132,6 +150,7 @@ export function parseTftPatchLines(lines: string[]): TftPatchChange[] {
     if (CHAMP_SECTION.test(line)) {
       section = 'champion'
       current = null
+      cost = Math.min(5, Number(/(\d)/.exec(line)?.[1]) || 0) || undefined
       continue
     }
     if (SECTION_END.test(line)) {
@@ -175,6 +194,114 @@ export function parseTftPatchLines(lines: string[]): TftPatchChange[] {
     c.dir = dir > 0 ? 'buff' : dir < 0 ? 'nerf' : 'adjust'
   }
   return [...out.values()].filter((c) => c.lines.length || c.note)
+}
+
+const EXTRA_HEAD: Record<string, TftExtraSection> = {
+  系统改动: '系统改动',
+  强化符文: '强化符文',
+  海克斯强化: '强化符文',
+  装备: '装备',
+  神器: '神器',
+  小型改动: '小型改动',
+  错误修复: 'BUG修复',
+  BUG修复: 'BUG修复'
+}
+/** 这些行结束「其它」段落（进入羁绊 / 弈子，或公告尾部的皮肤、棋盘、页脚） */
+const EXTRA_END = /^(羁绊|大型改动|弈子[：:]\s*\d.*|弈子皮肤|小小英雄|棋盘|新增内容|数据加载中.*|更新总览|.*个性化道具)$/
+
+function scoreDir(lines: string[], note?: string): TftPatchDir {
+  const score = lines.reduce((s, l) => s + lineDirection(l), 0)
+  let dir = score > 0 ? 1 : score < 0 ? -1 : 0
+  if (dir === 0 && note) dir = noteDirection(note)
+  return dir > 0 ? 'buff' : dir < 0 ? 'nerf' : 'adjust'
+}
+
+/**
+ * 强化符文 / 装备 / 神器 / 系统 / 小型改动 / BUG 修复 段落：
+ * - 「【名字】改动」或单独一行「【名字】」开一个条目，后面没有名字的行接在它下面
+ * - 「名字：一大段说明」（没有箭头）是设计师说明，挂到同名条目上
+ * - 装备段「适应性头盔双抗加成：30 → 35」这类：冒号前当名字
+ * - 系统 / 小型改动 / BUG 修复：每行一条
+ */
+export function parseTftPatchExtras(lines: string[]): TftPatchExtra[] {
+  const out: TftPatchExtra[] = []
+  const notes: { section: TftExtraSection; head: string; text: string }[] = []
+  let section: TftExtraSection | null = null
+  let current: TftPatchExtra | null = null
+  /** 当前条目是由一行短标题（如「开场奇遇」「3星4费盖伦」）开的：后面的数值行接在它下面 */
+  let titled = false
+  const push = (name: string, line: string, isTitle = false) => {
+    current = { section: section!, name: normalizePatchName(name), dir: 'adjust', lines: line ? [line] : [] }
+    titled = isTitle
+    out.push(current)
+  }
+  const isShortTitle = (line: string) =>
+    line.length <= 10 && !/[，。：:！!→>]/.test(line) && !/^[■•·]/.test(line)
+  for (const raw of lines) {
+    const line = raw.trim()
+    if (!line) continue
+    if (EXTRA_HEAD[line]) {
+      section = EXTRA_HEAD[line]
+      current = null
+      continue
+    }
+    if (EXTRA_END.test(line)) {
+      section = null
+      current = null
+      continue
+    }
+    if (!section) continue
+    const perLine = section === '系统改动' || section === '小型改动' || section === 'BUG修复'
+    const header = HEADER_ONLY.exec(line)
+    if (header && !perLine) {
+      push(header[1], '')
+      continue
+    }
+    const inline = HEADER_INLINE.exec(line)
+    if (inline && !perLine) {
+      push(inline[1], inline[2].trim())
+      continue
+    }
+    const note = NOTE_LINE.exec(line)
+    if (note && !ARROW.test(line) && !perLine) {
+      notes.push({ section, head: note[1], text: note[2] })
+      continue
+    }
+    if (perLine) {
+      // 短标题（「开场奇遇」「3星4费盖伦」「双人作战」）当名字：
+      // 系统段下一行说明接在它下面，其它段数值行（带箭头 / ■ 开头）接在它下面
+      if (section !== 'BUG修复' && isShortTitle(line)) {
+        push(line, '', true)
+        continue
+      }
+      const cur = current as TftPatchExtra | null
+      if (cur && titled && (section === '系统改动' ? !cur.lines.length : ARROW.test(line) || /^[■•·]/.test(line))) {
+        cur.lines.push(line.replace(/^[■•·]\s*/, ''))
+        continue
+      }
+      push(/^【([^【】]+)】/.exec(line)?.[1] ?? '', line)
+      continue
+    }
+    if (ARROW.test(line) && !current) {
+      const colon = line.search(/[：:]/)
+      push(colon > 0 ? line.slice(0, colon) : '', line)
+      continue
+    }
+    if (ARROW.test(line) && current && (current as TftPatchExtra).lines.length && /^[^\d(（]{2,}[：:]/.test(line) && ((current as TftPatchExtra).section === '装备' || (current as TftPatchExtra).section === '神器')) {
+      // 装备段：新的一件装备（名字在冒号前）
+      const colon = line.search(/[：:]/)
+      push(line.slice(0, colon), line)
+      continue
+    }
+    if (current) (current as TftPatchExtra).lines.push(line)
+    else push('', line)
+  }
+  for (const e of out) {
+    const note = notes.find((n) => n.section === e.section && e.name && normalizePatchName(n.head) === e.name)
+    if (note) e.note = note.text
+    e.dir = e.section === 'BUG修复' ? 'adjust' : scoreDir(e.lines, e.note)
+  }
+  return out.filter((e) => e.lines.length || e.note)
 }
 
 /** 公告里的名字 → 数据里的弈子：先全名，再去掉括号；重名时用括号里的羁绊区分 */

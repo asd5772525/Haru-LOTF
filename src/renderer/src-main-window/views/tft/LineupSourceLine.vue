@@ -1,5 +1,5 @@
 <template>
-  <!-- 阵容来源 + 日期 + 可能过期 + 原文 / 视频链接：一行，不换行，放不下就省略来源名 -->
+  <!-- 阵容来源 + 日期 + 版本前（早于当前云顶版本上线）+ 原文 / 视频链接：一行，不换行，放不下就省略来源名 -->
   <div class="src-line">
     <span
       class="src-line__author"
@@ -11,9 +11,9 @@
     <span v-if="f.date" class="src-line__date">{{ atLabel }}{{ f.date }}</span>
     <span
       v-if="checkStale && f.stale"
-      v-tip="{ title: '可能过期', body: f.reason }"
+      v-tip="{ title: '早于当前版本', body: f.reason }"
       class="src-line__stale"
-      >可能过期</span
+      >{{ patchVersion ? `${patchVersion} 前` : '版本前' }}</span
     >
     <button v-if="url" v-tip="'打开原文（浏览器）'" class="src-line__link" @click.stop="open(url)">
       原文
@@ -49,7 +49,7 @@ const props = withDefaults(
 defineEmits<{ author: [author: string] }>()
 
 const ipc = useInstance(AkariIpcRenderer)
-const { freshness } = useLineupFreshness()
+const { freshness, patchVersion } = useLineupFreshness()
 const f = computed(() => freshness(props.at))
 const shortAuthor = computed(() => props.author || '腾讯阵容库')
 const open = (u: string) => void ipc.call(HARU_NEWS_NAMESPACE, 'openExternal', u)

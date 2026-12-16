@@ -8,13 +8,13 @@
     <button class="haru-subnav__tab" :class="{ 'is-on': tab === 'claim' }" title="客户端里的任务、事件中心、奖励：一键领取或自动领取" @click="tab = 'claim'">
       客户端领取
     </button>
-    <button class="haru-subnav__tab" :class="{ 'is-on': tab === 'news' }" title="官网版本公告里的海克斯大乱斗改动" @click="tab = 'news'">
-      大乱斗版本资讯
+    <button class="haru-subnav__tab" :class="{ 'is-on': tab === 'news' }" title="官网版本公告：海克斯大乱斗 / 云顶之弈分开看" @click="tab = 'news'">
+      版本资讯
     </button>
   </nav>
   <ClaimTools v-if="tab === 'claim'" class="ev-body" />
   <NScrollbar v-else-if="tab === 'news'" class="ev-body">
-    <AramNewsPanel class="mx-auto max-w-[1100px] px-4 pt-3" />
+    <PatchNewsPanel class="mx-auto max-w-[1100px] px-4 pt-3" />
   </NScrollbar>
   <NScrollbar v-else class="ev-body">
     <div class="events mx-auto max-w-[1100px] px-4">
@@ -135,15 +135,25 @@ import { useIntervalFn } from '@vueuse/core'
 import dayjs from 'dayjs'
 import { NScrollbar } from 'naive-ui'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 
 import { useHaruNews } from '@main-window/composables/useHaruNews'
 
-import AramNewsPanel from '../aram/AramNewsPanel.vue'
+import PatchNewsPanel from './PatchNewsPanel.vue'
 import ClaimTools from './claim/ClaimTools.vue'
 
 defineOptions({ name: 'EventsPage' })
 
 const tab = ref<'events' | 'claim' | 'news'>('events')
+// 从大乱斗 / 云顶页的「版本资讯」入口进来：/events?tab=news&game=aram|tft
+const route = useRoute()
+watch(
+  () => route.query.tab,
+  (t) => {
+    if (t === 'news' || t === 'claim' || t === 'events') tab.value = t
+  },
+  { immediate: true }
+)
 
 const { activities, activitiesLoading, loadActivities } = useHaruNews()
 

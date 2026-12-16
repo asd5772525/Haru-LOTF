@@ -37,9 +37,22 @@ import {
   parseWechatArticle
 } from '@shared/haru/wechat'
 import {
+  type WechatAlbum,
+  albumJsonUrl,
+  albumPageUrl,
+  mergeAlbumPages,
+  parseAlbumJson,
+  parseAlbumUrl,
+  shouldLoadMore
+} from '@shared/haru/wechat-album'
+
+/** 合集网页加载完（验证通过）的判断 */
+const ALBUM_READY_JS = `!!document.querySelector('.album__list, .album_list, [data-link], .album__item')`
+import {
   type TftPatchNotes,
   type TftPatchNotesResult,
   findTftPatchNotes,
+  parseTftPatchExtras,
   parseTftPatchLines
 } from '@shared/haru/tft-patch'
 import { parsePatchReleaseAt } from '@shared/tft/lineup-freshness'
@@ -109,10 +122,12 @@ export class HaruNewsMain implements IAkariShardInitDispose {
       this.getActivities(!!force)
     )
     this._ipc.onCall(HaruNewsMain.id, 'openWechatVerify', async (_, rawUrl: string) => {
-      const url = unwrapWechatUrl(rawUrl) ?? rawUrl
-      if (!isWechatArticleUrl(url)) return false
+      const album = parseAlbumUrl(String(rawUrl))
+      const url = album ? albumPageUrl(album) : (unwrapWechatUrl(rawUrl) ?? rawUrl)
+      if (!album && !isWechatArticleUrl(url)) return false
       try {
-        await this._loadInWindow(url.trim(), true, 3 * 60 * 1000)
+        // 只打开窗口让用户自己完成验证（不绕过），完成后窗口自动关闭
+        await this._loadInWindow(url.trim(), true, 3 * 60 * 1000, album ? ALBUM_READY_JS : undefined)
         return true
       } catch {
         return false
@@ -123,6 +138,9 @@ export class HaruNewsMain implements IAkariShardInitDispose {
     })
     this._ipc.onCall(HaruNewsMain.id, 'importWechatArticle', (_, url: string) =>
       this.importWechatArticle(url)
+    )
+    this._ipc.onCall(HaruNewsMain.id, 'readWechatAlbum', (_, url: string, maxAgeDays?: number) =>
+      this.readWechatAlbum(url, Number(maxAgeDays) || 0)
     )
   }
 
@@ -326,7 +344,8 @@ export class HaruNewsMain implements IAkariShardInitDispose {
         prev?.patch &&
         prev.patch.docId === c.item.docId &&
         prev.patch.changes.length &&
-        prev.patch.releaseAt !== undefined
+        prev.patch.releaseAt !== undefined &&
+        prev.patch.extras !== undefined
       ) {
         const result = { ...prev, fetchedAt: Date.now(), stale: false, error: undefined }
         this._disk.tftPatch = result
@@ -335,7 +354,8 @@ export class HaruNewsMain implements IAkariShardInitDispose {
       }
       const { html, redirect } = await this._content(c.item.docId)
       const text = htmlToText(html)
-      const changes = parseTftPatchLines(text.split('\n'))
+      const lines = text.split('\n')
+      const changes = parseTftPatchLines(lines)
       if (!changes.length) throw new Error(`${c.version} 云顶公告里没有解析出弈子 / 羁绊改动`)
       const patch: TftPatchNotes = {
         version: c.version,
@@ -343,7 +363,8 @@ export class HaruNewsMain implements IAkariShardInitDispose {
         url: redirect ?? TENCENT_NEWS_DETAIL_URL(c.item.docId),
         publishedAt: c.item.time,
         releaseAt: parsePatchReleaseAt(text, c.item.time),
-        changes
+        changes,
+        extras: parseTftPatchExtras(lines)
       }
       const result: TftPatchNotesResult = { patch, fetchedAt: Date.now(), stale: false }
       this._disk.tftPatch = result
@@ -487,7 +508,12 @@ export class HaruNewsMain implements IAkariShardInitDispose {
    * 用浏览器窗口打开文章，等正文出来后读取页面并关闭窗口。
    * visible=false：后台隐藏窗口，超时就放弃；visible=true：验证窗口，用户完成验证后自动关闭。
    */
-  private _loadInWindow(url: string, visible: boolean, timeoutMs: number) {
+  private _loadInWindow(
+    url: string,
+    visible: boolean,
+    timeoutMs: number,
+    readyJs = `!!document.getElementById('js_content')`
+  ) {
     if (visible && this._verifying) return this._verifying.then(() => this._fetchWechatHtml(url))
     const job = new Promise<string>((resolve, reject) => {
       const win = new BrowserWindow({
@@ -519,9 +545,7 @@ export class HaruNewsMain implements IAkariShardInitDispose {
       const poll = setInterval(async () => {
         if (win.isDestroyed()) return
         try {
-          const ready = await win.webContents.executeJavaScript(
-            `!!document.getElementById('js_content')`
-          )
+          const ready = await win.webContents.executeJavaScript(readyJs)
           if (ready) {
             const html = await win.webContents.executeJavaScript(
               'document.documentElement.outerHTML'
@@ -544,6 +568,38 @@ export class HaruNewsMain implements IAkariShardInitDispose {
       return this._verifying
     }
     return job
+  }
+
+  /**
+   * 读公众号合集（专辑）的文章列表，最新在前。时间窗口内的文章翻页最多 3 页（每页 20 篇，间隔 800ms）。
+   * 微信返回验证页时抛 NEED_VERIFY（界面显示「去验证」，用户自己完成，不绕过）。
+   */
+  async readWechatAlbum(rawUrl: string, maxAgeDays: number): Promise<WechatAlbum> {
+    const ref = parseAlbumUrl(rawUrl)
+    if (!ref) throw new Error('不是公众号合集链接（mp.weixin.qq.com/mp/appmsgalbum?…album_id=…）')
+    const pages: WechatAlbum[] = []
+    let begin: { beginMsgid?: string; beginItemidx?: string } = {}
+    for (let i = 0; i < 3; i++) {
+      if (i > 0) await new Promise((r) => setTimeout(r, 800))
+      const text = await this._fetchWechatHtml(albumJsonUrl(ref, { count: 20, ...begin }))
+      let data: any
+      try {
+        data = JSON.parse(text)
+      } catch {
+        if (isWechatBlockedPage(text) || /验证|captcha/i.test(text)) throw new Error('NEED_VERIFY:微信要求验证')
+        throw new Error('微信合集返回的不是 JSON')
+      }
+      const page = parseAlbumJson(data, ref)
+      pages.push(page)
+      const last = page.articles[page.articles.length - 1]
+      if (!last || !shouldLoadMore(page, maxAgeDays)) break
+      begin = { beginMsgid: last.msgid, beginItemidx: last.itemidx }
+    }
+    const album = mergeAlbumPages(pages)!
+    this._logger.info(
+      `Wechat album read: ${album.title} (${album.articles.length}/${album.articleCount}, newest ${album.articles[0]?.title ?? '-'})`
+    )
+    return album
   }
 
   async importWechatArticle(

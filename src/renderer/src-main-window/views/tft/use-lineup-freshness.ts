@@ -7,7 +7,7 @@ import { useTftPatch } from './use-tft-patch'
 /** 「隐藏可能过期」开关（阵容页、按英雄选共用） */
 export const hideStaleLineups = useLocalStorage('haru-hide-stale-lineups-v1', false)
 
-/** 阵容来源时间 + 是否可能过期（以云顶版本上线时间为界，或超过 14 天） */
+/** 阵容来源时间 + 是否早于当前云顶版本上线（超过「只收近 N 天」的在获取时已丢掉） */
 export function useLineupFreshness() {
   const { result } = useTftPatch()
   const now = useNow({ interval: 60_000 })

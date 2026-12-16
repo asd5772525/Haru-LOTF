@@ -4,6 +4,7 @@
  */
 
 import { decodeEntities, htmlToText } from './news'
+import { type WechatAlbumRef, findArticleAlbums } from './wechat-album'
 
 export interface WechatArticle {
   url: string
@@ -25,6 +26,8 @@ export interface WechatArticle {
   linkTiers: string[]
   /** 文章发布时间（ms）；读不到为 null */
   publishedAt: number | null
+  /** 文章所属的公众号合集（专辑）；用来把固定文章来源升级成合集，自动拿最新文章 */
+  albums?: WechatAlbumRef[]
 }
 
 /** 汇总文章里一档阵容 */
@@ -196,7 +199,8 @@ export function parseWechatArticle(html: string, url: string): WechatArticle {
     code,
     mobileCode,
     imageUrls,
-    text: text.slice(0, 2000)
+    text: text.slice(0, 2000),
+    albums: findArticleAlbums(html)
   }
 }
 
