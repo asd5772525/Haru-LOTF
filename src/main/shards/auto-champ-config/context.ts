@@ -11,6 +11,8 @@ export const GAME_MODE_TYPE_MAP: Record<string, string> = {
   CLASSIC: 'normal',
   URF: 'urf',
   ARAM: 'aram',
+  // 海克斯大乱斗沿用大乱斗的按英雄配置（1.6.35 起和 Haru 自动换符文合并到设置 → 大乱斗）
+  KIWI: 'aram',
   NEXUSBLITZ: 'nexusblitz',
   ULTBOOK: 'ultbook'
 }

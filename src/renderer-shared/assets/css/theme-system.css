@@ -13,7 +13,8 @@
   --la-line: rgba(212, 175, 55, 0.18);
   --la-dim: #8c8778;
   --la-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  /* 海克斯金 · 精修版：间距 4/8/12/16/24，圆角 6/10，字号 标题 15 / 正文 13 / 辅助 11.5 */
+  /* 海克斯金 · 精修版：间距 4/8/12/16/24，圆角 6/10
+     字号 5 级（1.6.36）：12 辅助 / 13 正文 / 15 区块标题 / 18 页面重点 / 22 数字；主窗口最小 12px */
   --la-space-1: 4px;
   --la-space-2: 8px;
   --la-space-3: 12px;
@@ -21,10 +22,30 @@
   --la-space-5: 24px;
   --la-radius-s: 6px;
   --la-radius-m: 10px;
-  --la-fs-title: 15px;
+  --la-fs-xs: 12px;
   --la-fs-body: 13px;
-  --la-fs-meta: 11.5px;
-  --la-meta-color: #8c8778;
+  --la-fs-title: 15px;
+  --la-fs-lg: 18px;
+  --la-fs-num: 22px;
+  --la-fs-meta: 12px;
+  /* 文字 3 级（在 #0b0b0d 上：t1 15:1、t2 6.5:1、t3 5.4:1，都过 AA 4.5:1）。弱化用 t2 / t3，不用 opacity */
+  --la-text-1: #ece6d6;
+  --la-text-2: #9a9480;
+  --la-text-3: #8c8778;
+  --la-meta-color: var(--la-text-3);
+  /* 金色一族：gold-1 文字强调，gold-2 线条与选中，gold-fill 只给主按钮（每屏最多一个） */
+  --la-gold-fill: linear-gradient(180deg, #e7c45d, #b38a1c);
+  --la-gold-soft: rgba(212, 175, 55, 0.14);
+  /* 状态色：ok = 已连接 / 成功（全站唯一的「已连接」绿），warn，bad；teal 只表示「开关开着 / 进行中」 */
+  --la-ok: #4fd1a5;
+  --la-warn: #e8b64a;
+  --la-bad: #e85a5a;
+  /* 热区：主窗口可点区域最小 28px，小窗 24px */
+  --la-hit: 28px;
+  --la-hit-aux: 24px;
+  /* 页面容器：左右 24，最大 1440，左对齐 */
+  --la-page-pad: 24px;
+  --la-page-max: 1440px;
   --la-hairline: rgba(212, 175, 55, 0.18);
   --la-gold-grad: linear-gradient(180deg, #e7c45d, #b38a1c);
   --la-tier-grad: linear-gradient(180deg, #f3d27a, #b8901f);
@@ -139,10 +160,11 @@
   border: 0;
   background: transparent;
   cursor: pointer;
-  padding: 4px 14px;
+  min-height: 26px;
+  padding: 3px 14px;
   border-radius: 7px;
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--la-text-2);
   transition:
     color 0.2s,
     background 0.2s,
@@ -158,10 +180,11 @@
 }
 
 .la-segmented__item.is-active {
-  color: #1a1408;
+  /* 三级（视图 / 分段）：浅金底 + 金字 + 细金线，不用实心金（实心金只留给主按钮） */
+  color: var(--la-gold-1);
   font-weight: 600;
-  background: var(--la-gold-grad);
-  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.2);
+  background: var(--la-gold-soft);
+  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.45);
 }
 
 /* ---------- 按钮点击反馈（全局） ---------- */
@@ -352,7 +375,8 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 8px 12px 9px;
+  height: 40px;
+  padding: 0 12px;
   font-size: var(--la-fs-body);
   font-weight: 600;
   color: #9a9480;
@@ -369,6 +393,37 @@
 .haru-subnav__tab.is-on {
   color: #f1dc9a;
   border-bottom-color: #d4af37;
+}
+.haru-subnav__actions {
+  margin-left: auto;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: var(--la-space-2);
+  flex-shrink: 0;
+}
+.haru-subnav__action {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--la-hit);
+  padding: 0 8px;
+  border-radius: var(--la-radius-s);
+  font-size: var(--la-fs-body);
+  color: var(--la-text-2);
+  white-space: nowrap;
+}
+.haru-subnav__action:hover {
+  color: var(--la-gold-1);
+  background: rgba(255, 255, 255, 0.04);
+}
+.haru-subnav__action b {
+  color: var(--la-gold-1);
+  font-weight: 600;
 }
 .haru-subnav__hint {
   margin-left: auto;
@@ -418,6 +473,8 @@
 /* 键盘焦点：统一金色描边 */
 .n-button:focus-visible,
 .la-segmented__item:focus-visible,
+.haru-subnav__action:focus-visible,
+.la-chip:focus-visible,
 .haru-subnav__tab:focus-visible {
   outline: 2px solid rgba(212, 175, 55, 0.6);
   outline-offset: 2px;
@@ -465,4 +522,81 @@
 }
 .settings-section-body {
   box-sizing: border-box;
+}
+
+/* ---------- 1.6.36：页面容器、胶囊筛选、热区 ---------- */
+/* 统一页面容器：左右 24，最大 1440，左对齐；标题、工具条、内容共用一条左边线 */
+.la-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--la-page-max);
+  padding-left: var(--la-page-pad);
+  padding-right: var(--la-page-pad);
+}
+/* 工具条里的小胶囊（评级、收藏、隐藏旧版本、数据状态） */
+.la-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: var(--la-hit);
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--la-hairline);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--la-text-2);
+  font-size: var(--la-fs-xs);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    border-color 0.15s,
+    background 0.15s;
+}
+.la-chip:hover {
+  color: var(--la-gold-1);
+  border-color: rgba(212, 175, 55, 0.4);
+}
+.la-chip.is-on {
+  color: var(--la-gold-1);
+  border-color: rgba(212, 175, 55, 0.55);
+  background: var(--la-gold-soft);
+}
+.la-chip--round {
+  width: var(--la-hit);
+  padding: 0;
+  justify-content: center;
+  font-weight: 700;
+}
+/* tiny 按钮：视觉高度 22，热区扩到 28（主窗口） */
+.n-button.n-button--tiny-type {
+  position: relative;
+}
+.n-button.n-button--tiny-type::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -3px;
+  bottom: -3px;
+}
+.la-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #666;
+}
+.la-dot.is-ok {
+  background: var(--la-ok);
+  box-shadow: 0 0 6px var(--la-ok);
+}
+.la-dot.is-warn {
+  background: var(--la-warn);
+  box-shadow: 0 0 6px var(--la-warn);
+}
+.la-dot.is-bad {
+  background: var(--la-bad);
+  box-shadow: 0 0 6px var(--la-bad);
 }

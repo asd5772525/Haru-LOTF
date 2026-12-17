@@ -511,7 +511,7 @@ const { summonerName } = useStreamerModeMaskedText()
   }
 
   .sgp-server {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: bold;
     margin-right: 4px;
     color: rgba(111, 151, 136, 0.9);
@@ -547,7 +547,7 @@ const { summonerName } = useStreamerModeMaskedText()
   }
 
   .tag-line {
-    font-size: 11px;
+    font-size: 12px;
     color: rgba(0, 0, 0, 0.8);
 
     [data-theme='dark'] & {

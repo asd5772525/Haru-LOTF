@@ -1,5 +1,5 @@
 /**
- * 主窗口的两个「世界」与对局阶段轨
+ * 主窗口的两个「世界」：记住上次的世界、启动页、对局时自动切换
  */
 export type World = 'aram' | 'tft'
 
@@ -29,36 +29,30 @@ export const ME_ROUTE_NAMES = new Set([
   'toolkit'
 ])
 
-const ARAM_STEPS = ['大厅', '匹配', '选人', '对局中', '结算']
-const TFT_STEPS = ['大厅 · 选阵容', '匹配', '对局中', '结算']
-
-export function worldSteps(world: World): string[] {
-  return world === 'tft' ? TFT_STEPS : ARAM_STEPS
+/** 只读存下来的世界；从没切过世界（新装）时返回 null */
+export function savedWorld(raw?: string | null): World | null {
+  let v = raw
+  if (v === undefined) {
+    try {
+      v = localStorage.getItem(WORLD_KEY)
+    } catch {
+      v = null
+    }
+  }
+  return v === 'tft' || v === 'aram' ? v : null
 }
 
 /**
- * 客户端 gameflow 阶段 → 阶段轨上的位置
- * 云顶没有选人页（ChampSelect 一闪而过），算作「匹配」
+ * 打开软件时进哪一页：上次用的世界（云顶 → 阵容 · 全部阵容，大乱斗 → 胜率榜）；
+ * 从没用过两个世界时进「我的 › 战绩」。
  */
-export function gameflowStepIndex(phase: string | null | undefined, world: World): number {
-  const tft = world === 'tft'
-  switch (phase) {
-    case 'Matchmaking':
-    case 'ReadyCheck':
-      return 1
-    case 'ChampSelect':
-      return tft ? 1 : 2
-    case 'GameStart':
-    case 'InProgress':
-    case 'Reconnect':
-      return tft ? 2 : 3
-    case 'WaitingForStats':
-    case 'PreEndOfGame':
-    case 'EndOfGame':
-      return tft ? 3 : 4
-    default:
-      return 0
-  }
+export function startRoute(world: World | null):
+  | { name: 'tft'; params: { section: string } }
+  | { name: 'aram' }
+  | { name: 'player-tabs' } {
+  if (world === 'tft') return { name: 'tft', params: { section: 'lineups' } }
+  if (world === 'aram') return { name: 'aram' }
+  return { name: 'player-tabs' }
 }
 
 /**

@@ -20,6 +20,12 @@
       </div>
       <div v-else class="settings-row-label-main">
         {{ label }}
+        <span
+          v-if="topbar"
+          class="settings-row-topbar"
+          title="顶栏上的同名开关改的就是这一项（同一个设置，不是另一份）"
+          >顶栏</span
+        >
       </div>
       <div v-if="$slots.labelDescription" class="settings-row-label-description">
         <slot name="labelDescription" :disabled="disabled"></slot>
@@ -45,6 +51,8 @@ const { align = 'center' } = defineProps<{
   controlFullLine?: boolean
   align?: 'center' | 'start'
   disabled?: boolean
+  /** 顶栏上有同一个开关：在名称后面加「顶栏」小标签 */
+  topbar?: boolean
 }>()
 </script>
 
@@ -121,6 +129,33 @@ const { align = 'center' } = defineProps<{
 
   .settings-row-control > * {
     @apply max-w-full;
+  }
+
+  .settings-row-topbar {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 6px;
+    font-size: 11px;
+    line-height: 17px;
+    vertical-align: 1px;
+    color: #3fd0c2;
+    border: 1px solid rgba(63, 208, 194, 0.45);
+    background: rgba(63, 208, 194, 0.08);
+  }
+
+  .settings-row.settings-flash {
+    animation: settings-row-flash 1.6s ease;
+  }
+
+  @keyframes settings-row-flash {
+    0%,
+    40% {
+      background: rgba(212, 175, 55, 0.18);
+    }
+    100% {
+      background: transparent;
+    }
   }
 }
 </style>

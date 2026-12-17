@@ -150,13 +150,13 @@ const tipOf = (c: PoolChampion) => ({
 .pool__name {
   margin-top: 3px;
   max-width: 58px;
-  font-size: 11px;
+  font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .pool__item small {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--la-dim);
   white-space: nowrap;
 }

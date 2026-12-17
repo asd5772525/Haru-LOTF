@@ -1,5 +1,5 @@
 <template>
-  <!-- 大乱斗：选人时是一屏决策面板；其余时候是 胜率榜（默认）/ 英雄出装；版本资讯在「资讯活动」 -->
+  <!-- 大乱斗：选人时是一屏决策面板；其余时候是 胜率榜（默认）/ 英雄出装；版本改动从页签行右侧的抽屉打开 -->
   <div class="h-full w-full">
     <Transition name="tab-fade" mode="out-in">
       <div v-if="inAramChampSelect" key="cs" class="aram">
@@ -14,9 +14,9 @@
         </nav>
         <div class="aram__body">
           <NScrollbar v-if="csTab === 'pick'" class="h-full">
-            <AramChampSelect />
+            <AramChampSelect @open-build="pickCsTab('build')" />
           </NScrollbar>
-          <OpggView v-else class="mx-auto h-full max-w-[1100px]" />
+          <OpggView v-else class="h-full max-w-[1488px] px-4" />
         </div>
       </div>
       <div v-else key="data" class="aram">
@@ -30,26 +30,29 @@
           >
             {{ t.label }}
           </button>
-          <span class="flex-1" />
-          <button
-            class="haru-subnav__tab"
-            title="海克斯大乱斗本版本的英雄 / 海克斯 / 装备改动"
-            @click="openNews"
-          >
-            版本资讯 →
-          </button>
+          <div class="haru-subnav__actions">
+            <button
+              type="button"
+              class="haru-subnav__action"
+              v-tip="'海克斯大乱斗本版本的英雄 / 海克斯 / 装备改动'"
+              @click="showNews = true"
+            >
+              版本改动 ›
+            </button>
+          </div>
         </nav>
         <div class="aram__body">
           <NScrollbar v-if="tab === 'rank'" class="h-full">
-            <div class="mx-auto max-w-[1100px] px-4">
+            <div class="la-page">
               <AramChampionPool @pick="openChampion" />
               <AramMayhemRanking @pick="openChampion" />
             </div>
           </NScrollbar>
-          <OpggView v-else class="mx-auto h-full max-w-[1100px]" />
+          <OpggView v-else class="h-full max-w-[1488px] px-4" />
         </div>
       </div>
     </Transition>
+    <PatchNewsDrawer v-model:show="showNews" game="aram" />
   </div>
 </template>
 
@@ -57,7 +60,9 @@
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { NScrollbar } from 'naive-ui'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { vTip } from '@renderer-shared/components/haru-hints/tip'
+
+import PatchNewsDrawer from '@main-window/views/events/PatchNewsDrawer.vue'
 
 import OpggView from '../opgg/OpggView.vue'
 import { provideOpgg } from '../opgg/context'
@@ -69,11 +74,11 @@ import { ARAM_MODES } from './modes'
 defineOptions({ name: 'AramPage' })
 
 const TABS = [
-  { key: 'rank', label: '海克斯大乱斗胜率榜' },
+  { key: 'rank', label: '胜率榜' },
   { key: 'opgg', label: '英雄出装' }
 ] as const
 
-// 每次打开默认显示海克斯大乱斗胜率榜
+// 每次打开默认显示胜率榜
 const tab = ref<(typeof TABS)[number]['key']>('rank')
 
 const opgg = provideOpgg()
@@ -124,9 +129,8 @@ const openChampion = async (championId: number) => {
   opgg.setTab('champion', championId)
 }
 
-const router = useRouter()
-const openNews = () =>
-  void router.push({ name: 'events', query: { tab: 'news', game: 'aram' } })
+// 版本改动：右侧抽屉，不跳出大乱斗
+const showNews = ref(false)
 </script>
 
 <style scoped>

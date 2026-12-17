@@ -1,7 +1,7 @@
 <template>
   <div class="h-full w-full">
     <NScrollbar class="relative h-full max-w-full">
-      <div class="mx-auto flex max-w-[800px] flex-col gap-6 p-6">
+      <div class="flex max-w-[800px] flex-col gap-6 p-6">
         <AutoClaimPanel />
         <RewardClaimTool />
         <MissionClaimTool />

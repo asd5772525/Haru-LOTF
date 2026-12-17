@@ -1,10 +1,34 @@
 <template>
   <header ref="barEl" class="topbar" :class="{ 'is-mac': as.isMacOS }">
-    <button v-tip="'设置\n外观、自动化、快捷键等全部设置'" class="brand" @click="openSettingsModal()">
+    <button
+      ref="brandEl"
+      v-tip="menuOpen ? null : 'Haru 菜单\n设置（Ctrl+,）、检查更新、自检与诊断、重新连接客户端'"
+      class="brand"
+      :class="{ 'is-open': menuOpen }"
+      aria-haspopup="menu"
+      :aria-expanded="menuOpen"
+      @click.stop="menuOpen = !menuOpen"
+    >
       <img :src="logo" alt="" />
-      <i class="brand__gear" aria-hidden="true">⚙</i>
+      <i v-if="hasNewVersion || selfCheckFailed" class="brand__dot" :class="{ 'is-red': !hasNewVersion }" aria-hidden="true" />
       <span>HARU</span>
+      <svg class="brand__chev" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
     </button>
+    <HaruMenu
+      v-if="menuOpen"
+      ref="menuEl"
+      :version="as.version"
+      :new-version="hasNewVersion ? (sus.releaseInfo?.version ?? null) : null"
+      :lcu="lcuState"
+      :tft="tftState"
+      :auto-accept="autoAcceptMenu"
+      :checking="sus.isCheckingUpdates"
+      :exporting="exporting"
+      :self-check-failed="selfCheckFailed"
+      @close="menuOpen = false"
+      @action="onMenuAction"
+    />
+    <SelfCheckModal v-model:show="showSelfCheck" />
 
     <!-- 两个世界 -->
     <nav class="worlds">
@@ -59,33 +83,45 @@
         <svg viewBox="0 0 10 6" width="10" height="6"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
       </button>
     </div>
-    <template v-if="currentWorld === 'tft' || liveWorld === 'tft'">
+    <!-- 小窗（1.6.36 合成一个拆分按钮）：主按钮开 / 收小窗，▾ 里勾选「进入云顶对局时自动打开」 -->
+    <div v-if="currentWorld === 'tft' || liveWorld === 'tft'" class="aa">
       <button
-        class="pill"
-        :class="{ 'is-on': tows.settings.autoShowInTft }"
-        v-tip="{ title: '自动小窗', body: '进入云顶对局时自动打开置顶小窗（游戏需用无边框模式）' }"
-        @click="wm.tftOverlayWindow.setAutoShowInTft(!tows.settings.autoShowInTft)"
-      >
-        <b class="switch" />自动小窗
-      </button>
-      <button
-        class="pill pill--action"
+        class="pill aa__pill"
         :class="{ 'is-on': tows.show }"
         v-tip="{
           title: tows.show ? '收起小窗' : '打开小窗',
-          body: '在游戏上方置顶显示当前阵容和拿牌提醒，只显示、不点击。',
+          body:
+            '在游戏上方置顶显示当前阵容和拿牌提醒，只显示、不点击。' +
+            (tows.settings.autoShowInTft ? '\n进入云顶对局时会自动打开。' : ''),
           kbd: 'Alt+Shift+T'
         }"
         @click="wm.tftOverlayWindow.toggle()"
       >
-        {{ tows.show ? '收起小窗' : '打开小窗' }}
+        <b class="switch" />小窗<small v-if="tows.settings.autoShowInTft" class="pill__sub">自动</small>
       </button>
-    </template>
+      <NPopover trigger="click" placement="bottom-end" :show-arrow="false">
+        <template #trigger>
+          <button v-tip="'小窗选项'" class="aa__caret">
+            <svg viewBox="0 0 10 6" width="10" height="6"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+          </button>
+        </template>
+        <div class="ov-menu">
+          <NCheckbox
+            :checked="tows.settings.autoShowInTft"
+            @update:checked="(v: boolean) => wm.tftOverlayWindow.setAutoShowInTft(v)"
+          >
+            进入云顶对局时自动打开
+          </NCheckbox>
+          <div class="ov-menu__hint">游戏需用无边框模式。不透明度、鼠标穿透在「设置 › 云顶」。</div>
+          <button type="button" class="haru-subnav__action" @click="openSettingsModal('tft')">小窗设置 ›</button>
+        </div>
+      </NPopover>
+    </div>
     <button
       v-else-if="currentWorld === 'aram'"
       class="pill"
       :class="{ 'is-on': !ass.temporarilyDisabled }"
-      v-tip="{ title: '自动选人', body: '按「设置 → 自动化 → 自动选择」里的配置自动选英雄 / 换替补席' }"
+      v-tip="{ title: '自动选人', body: '按「设置 → 大乱斗 → 自动选人」里的配置自动选英雄 / 换替补席；关掉只暂停这一局' }"
       @click="autoSelect.setTemporarilyDisabled(!ass.temporarilyDisabled)"
     >
       <b class="switch" />自动选人
@@ -167,6 +203,16 @@ import { worldOfGameMode } from '@main-window/views/aram/modes'
 import CommonButtons from '../titlebar/CommonButtons.vue'
 import TrafficButtons from '../titlebar/TrafficButtons.vue'
 import AutoAcceptDiagCard from './AutoAcceptDiagCard.vue'
+import HaruMenu, { type HaruMenuAction } from './HaruMenu.vue'
+import SelfCheckModal from '../SelfCheckModal.vue'
+import { openWhatsNew } from '../help/help-state'
+import { useUpdateActions } from '@main-window/composables/useUpdateActions'
+import { SimpleNotificationsRenderer } from '@main-window/shards/simple-notifications'
+import { LeagueClientRenderer } from '@renderer-shared/shards/league-client'
+import { useLeagueClientUxStore } from '@renderer-shared/shards/league-client-ux/store'
+import { useSelfUpdateStore } from '@renderer-shared/shards/self-update/store'
+import { HARU_DIAGNOSTICS_NAMESPACE, type SelfCheckReport } from '@shared/shards/haru-diagnostics'
+import { NCheckbox, NPopover, useMessage } from 'naive-ui'
 import { explainAcceptFailure, hms, lcuLight, tftLight } from './hint-status'
 import { ME_ROUTE_NAMES, type World, emptyLiveWorldNav, liveWorldNav, rememberWorld } from './world'
 
@@ -338,11 +384,103 @@ const toggleDiag = (from: 'strip' | 'aa') => {
 useEventListener(window, 'resize', () => diagFrom.value && placeDiag())
 onClickOutside(barEl, () => (diagFrom.value = null))
 useEventListener(window, 'keydown', (e: KeyboardEvent) => {
-  if (e.key === 'Escape') diagFrom.value = null
+  if (e.key === 'Escape') {
+    diagFrom.value = null
+    menuOpen.value = false
+  }
 })
 const openAutomationSettings = () => {
   diagFrom.value = null
-  openSettingsModal('automation')
+  openSettingsModal('auto.accept')
+}
+
+// ===== Haru 菜单（左上角图标）=====
+const sus = useSelfUpdateStore()
+const lcuxs = useLeagueClientUxStore()
+const lc = useInstance(LeagueClientRenderer)
+const sn = useInstance(SimpleNotificationsRenderer)
+const message = useMessage()
+const { checkUpdates } = useUpdateActions()
+const brandEl = ref<HTMLElement>()
+const menuEl = ref<{ $el: HTMLElement } | null>(null)
+const menuOpen = ref(false)
+const exporting = ref(false)
+const showSelfCheck = ref(false)
+const hasNewVersion = computed(() => !!sus.releaseInfo?.isNew)
+const autoAcceptMenu = computed(() => {
+  const on = ags.settings.autoAcceptEnabled
+  const d = ags.settings.autoAcceptDelaySeconds
+  return { on, text: on ? `开 · ${d > 0 ? `延时 ${d} 秒` : '立即接受'}` : '关' }
+})
+onClickOutside(() => menuEl.value?.$el, () => (menuOpen.value = false), { ignore: [brandEl] })
+watch(diagFrom, (v) => v && (menuOpen.value = false))
+watch(menuOpen, (v) => v && (diagFrom.value = null))
+
+// 启动后静默自检一次，有数据源不可用时在图标和菜单「自检与诊断」上显示红点（原来在「我的」底栏）
+const selfCheckFailed = ref(false)
+setTimeout(async () => {
+  try {
+    const r = await ipc.call<SelfCheckReport>(HARU_DIAGNOSTICS_NAMESPACE, 'runSelfCheck')
+    selfCheckFailed.value = r.items.some((i) => i.status === 'fail')
+  } catch {
+    // ignore
+  }
+}, 20_000)
+watch(showSelfCheck, (v) => v && (selfCheckFailed.value = false))
+
+const reconnectClient = () => {
+  const list = lcuxs.launchedClients
+  const target = list.find((c) => c.pid === lcs.auth?.pid) ?? (list.length === 1 ? list[0] : null)
+  if (!target) {
+    message.warning(
+      list.length ? '开着多个客户端：在「我的」底部的连接状态里选一个连接' : '没有找到正在运行的英雄联盟客户端'
+    )
+    return
+  }
+  lc.connect({ ...target, force: true } as any)
+  message.info('正在重新连接英雄联盟客户端…')
+}
+
+const onMenuAction = async (a: HaruMenuAction) => {
+  if (a !== 'check' && a !== 'export') menuOpen.value = false
+  switch (a) {
+    case 'settings':
+      openSettingsModal()
+      break
+    case 'about':
+      openSettingsModal('about')
+      break
+    case 'check':
+      await checkUpdates()
+      break
+    case 'release':
+      sn.showNewReleaseModal()
+      break
+    case 'whats-new':
+      openWhatsNew('all')
+      break
+    case 'self-check':
+      showSelfCheck.value = true
+      break
+    case 'export':
+      exporting.value = true
+      try {
+        const r = await ipc.call<{ saved: boolean; filePath?: string }>(
+          HARU_DIAGNOSTICS_NAMESPACE,
+          'exportDiagnostics'
+        )
+        if (r.saved) message.success(`已导出到 ${r.filePath}`)
+      } catch (e: any) {
+        message.warning(`导出失败：${e?.message ?? e}`)
+      } finally {
+        exporting.value = false
+        menuOpen.value = false
+      }
+      break
+    case 'reconnect':
+      reconnectClient()
+      break
+  }
 }
 
 // 云顶自动接受后右下角轻提示（成功绿 / 失败红，点失败提示打开诊断卡）
@@ -456,21 +594,42 @@ const goMe = () => {
 .brand {
   position: relative;
 }
-/* 悬停时在图标右下角露出小齿轮，提示「点这里进设置」 */
-.brand__gear {
-  position: absolute;
-  left: 22px;
-  top: 18px;
-  font-style: normal;
-  font-size: 11px;
-  line-height: 1;
-  color: var(--la-gold-1);
-  opacity: 0;
-  transition: opacity 0.15s;
-  text-shadow: 0 0 3px #000;
+/* 悬停 / 打开时金色描边 + 小箭头，提示「这里是 Haru 菜单」 */
+.brand {
+  border: 1px solid transparent;
 }
-.brand:hover .brand__gear {
+.brand:hover,
+.brand.is-open {
+  border-color: rgba(212, 175, 55, 0.5);
+}
+.brand__chev {
+  color: var(--la-gold-1);
+  opacity: 0.55;
+  transition:
+    transform 0.15s,
+    opacity 0.15s;
+}
+.brand:hover .brand__chev,
+.brand.is-open .brand__chev {
   opacity: 1;
+}
+.brand.is-open .brand__chev {
+  transform: rotate(180deg);
+}
+/* 有新版本：图标右上角小金点（自检失败时为红点） */
+.brand__dot {
+  position: absolute;
+  left: 26px;
+  top: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f3d98b;
+  box-shadow: 0 0 6px rgba(243, 217, 139, 0.8);
+}
+.brand__dot.is-red {
+  background: #f05252;
+  box-shadow: 0 0 6px rgba(240, 82, 82, 0.7);
 }
 
 .brand img {
@@ -484,19 +643,20 @@ const goMe = () => {
   gap: var(--la-space-1);
 }
 
-/* 海克斯金·精修版：金色字 + 2px 金色下划线（贴顶栏底线） */
+/* 一级（世界，1.6.36）：14px 600，选中 = 浅金底胶囊 + 金下划线，和二级页签（只有下划线）区分开 */
 .worlds__item {
   position: relative;
   display: flex;
   align-items: center;
-  padding: 0 12px;
-  margin-bottom: -1px;
+  align-self: center;
+  height: 34px;
+  padding: 0 14px;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-radius: 8px;
   background: transparent;
-  color: #9a9480;
+  color: var(--la-text-2);
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -509,20 +669,31 @@ const goMe = () => {
 }
 
 .worlds__item:focus-visible {
-  outline: none;
+  outline: 2px solid rgba(212, 175, 55, 0.6);
+  outline-offset: 1px;
   color: #f1dc9a;
-  border-bottom-color: rgba(212, 175, 55, 0.5);
 }
 
 .worlds__item.is-on {
   color: #f1dc9a;
-  border-bottom-color: #d4af37;
+  background: var(--la-gold-soft);
+  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.4);
+}
+.worlds__item.is-on::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: -11px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--la-gold-2);
 }
 
 .worlds__live {
   position: absolute;
-  top: 14px;
-  right: 3px;
+  top: 5px;
+  right: 4px;
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -568,19 +739,19 @@ const goMe = () => {
   flex-shrink: 0;
 }
 .dot.ok {
-  background: #4fd1a5;
-  box-shadow: 0 0 6px #4fd1a5;
+  background: var(--la-ok);
+  box-shadow: 0 0 6px var(--la-ok);
 }
 .dot.warn {
-  background: #e8b64a;
-  box-shadow: 0 0 6px #e8b64a;
+  background: var(--la-warn);
+  box-shadow: 0 0 6px var(--la-warn);
 }
 .dot.off {
   background: #666;
 }
 .dot.bad {
-  background: #e85a5a;
-  box-shadow: 0 0 6px #e85a5a;
+  background: var(--la-bad);
+  box-shadow: 0 0 6px var(--la-bad);
 }
 
 .aa {
@@ -634,6 +805,23 @@ const goMe = () => {
   font-size: 12px;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.pill__sub {
+  font-size: 12px;
+  color: var(--la-teal);
+}
+
+.ov-menu {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 240px;
+}
+.ov-menu__hint {
+  font-size: 12px;
+  color: var(--la-text-3);
 }
 
 .pill--warn {
@@ -728,7 +916,7 @@ const goMe = () => {
 
 .me__text small {
   color: var(--la-dim);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .me__dot {
@@ -736,8 +924,8 @@ const goMe = () => {
   height: 7px;
   border-radius: 50%;
   flex-shrink: 0;
-  background: #3cc17a;
-  box-shadow: 0 0 6px #3cc17a;
+  background: var(--la-ok);
+  box-shadow: 0 0 6px var(--la-ok);
 }
 
 .me__dot.is-off {
@@ -778,7 +966,11 @@ const goMe = () => {
     display: inline;
   }
   .worlds__item {
-    padding: 0 8px;
+    padding: 0 9px;
+  }
+  .worlds__item.is-on::after {
+    left: 9px;
+    right: 9px;
   }
   .brand span {
     display: none;

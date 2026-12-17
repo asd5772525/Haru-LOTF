@@ -1,9 +1,7 @@
 <template>
-  <div class="h-full w-full">
-    <NScrollbar class="relative h-full max-w-full">
-      <div class="mx-auto flex max-w-200 flex-col gap-6 p-6">
+  <div class="flex flex-col gap-6">
         <SettingsSection :title="t('automation.misc.autoReply.title')">
-          <SettingsRow :label="t('automation.misc.autoReply.enabled.label')" :label-width="260">
+          <SettingsRow data-sid="auto.reply" label="自动回复" :label-width="260">
             <div class="flex flex-col items-end gap-1">
               <NSwitch
                 @update:value="(v) => am.setAutoReplyEnabled(v)"
@@ -64,6 +62,7 @@
         </SettingsSection>
 
         <SettingsSection
+          data-sid="auto.inviteFriends"
           :title="t('automation.misc.autoInvitation.title')"
           :footer="t('automation.misc.autoInvitation.description')"
         >
@@ -147,8 +146,6 @@
             </div>
           </div>
         </SettingsSection>
-      </div>
-    </NScrollbar>
   </div>
 </template>
 

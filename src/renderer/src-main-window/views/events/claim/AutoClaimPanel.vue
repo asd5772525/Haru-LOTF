@@ -22,7 +22,7 @@
         />
       </div>
     </SettingsRow>
-    <div v-if="last" class="mt-1 text-xs leading-relaxed opacity-70">
+    <div v-if="last" class="mt-1 text-xs leading-relaxed la-meta">
       上次{{ last.automated ? '自动' : '手动' }}领取于 {{ new Date(last.at).toLocaleString('zh-CN', { hour12: false }) }}：
       <template v-if="last.claimed.length">{{ last.claimed.join('，') }}</template>
       <template v-else>没有可领的</template>

@@ -2,7 +2,7 @@
   <!-- 版本资讯：海克斯大乱斗 | 云顶之弈 分开看（腾讯国服官网版本公告） -->
   <div class="pn">
     <div class="pn__top">
-      <div class="la-segmented">
+      <div v-if="!fixedGame" class="la-segmented">
         <button
           v-for="g in GAMES"
           :key="g.key"
@@ -139,6 +139,8 @@ import { useTftData } from '@main-window/views/tft/use-tft-data'
 import { useTftPatch } from '@main-window/views/tft/use-tft-patch'
 
 type Game = 'aram' | 'tft'
+// fixedGame：在云顶 / 大乱斗页的「版本改动」抽屉里只看当前游戏（不切换、不改记住的选择）
+const props = defineProps<{ fixedGame?: Game }>()
 const GAMES = [
   { key: 'aram', name: '海克斯大乱斗' },
   { key: 'tft', name: '云顶之弈' }
@@ -150,7 +152,8 @@ const queryGame = (): Game | null =>
   route.query.game === 'aram' || route.query.game === 'tft' ? route.query.game : null
 // 打开时：链接指定的 > 上次看的 > 当前所在的游戏
 const game = ref<Game>(
-  queryGame() ??
+  props.fixedGame ??
+    queryGame() ??
     ((localStorage.getItem(GAME_KEY) as Game | null) === 'tft' ||
     (localStorage.getItem(GAME_KEY) as Game | null) === 'aram'
       ? (localStorage.getItem(GAME_KEY) as Game)
@@ -163,6 +166,7 @@ const setGame = (g: Game) => {
 watch(
   () => route.query.game,
   () => {
+    if (props.fixedGame) return
     const g = queryGame()
     if (g) setGame(g)
   }
@@ -241,7 +245,7 @@ onMounted(() => {
   flex-wrap: wrap;
 }
 .pn__meta {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--la-dim);
 }
 .pn__meta b {
@@ -273,7 +277,7 @@ onMounted(() => {
 .versions__item small {
   margin-left: 3px;
   font-weight: 400;
-  font-size: 10.5px;
+  font-size: 12px;
 }
 .versions__item.is-on {
   background: rgba(214, 178, 94, 0.16);
@@ -339,7 +343,7 @@ onMounted(() => {
   border-radius: 999px;
   background: rgba(214, 178, 94, 0.16);
   color: var(--la-gold-2);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 18px;
   text-align: center;
 }
@@ -353,7 +357,7 @@ onMounted(() => {
   margin: 2px 0 4px;
   padding-bottom: 3px;
   border-bottom: 1px solid rgba(214, 178, 94, 0.12);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   color: rgba(255, 255, 255, 0.8);
 }
@@ -402,11 +406,11 @@ onMounted(() => {
 .row__more {
   flex-shrink: 0;
   color: var(--la-dim);
-  font-size: 11px;
+  font-size: 12px;
 }
 .row__full {
   margin: 4px 0 4px 52px;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.7;
   color: rgba(255, 255, 255, 0.85);
   cursor: auto;
@@ -424,7 +428,7 @@ onMounted(() => {
   width: 34px;
   padding: 1px 0;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   text-align: center;
 }

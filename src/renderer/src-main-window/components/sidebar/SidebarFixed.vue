@@ -83,36 +83,6 @@
       <ClientConnection ref="client-connection-body" />
     </NPopover>
 
-    <!-- self check -->
-    <NTooltip placement="right" :disabled="!isCollapsed">
-      <template #trigger>
-        <div class="menu-item" @click="showSelfCheck = true">
-          <div class="menu-item__inner">
-            <NBadge dot :show="selfCheckFailed" :offset="[-6, 8]">
-              <NIcon class="menu-item__icon"><Stethoscope24FilledIcon /></NIcon>
-            </NBadge>
-            <div class="menu-item__label">自检</div>
-          </div>
-        </div>
-      </template>
-      <span class="menu-item-popover">自检与诊断</span>
-    </NTooltip>
-    <SelfCheckModal v-model:show="showSelfCheck" />
-
-    <!-- settings -->
-    <NTooltip placement="right" :disabled="!isCollapsed">
-      <template #trigger>
-        <div class="menu-item" @click="() => openSettingsModal()">
-          <div class="menu-item__inner">
-            <NIcon class="menu-item__icon"><Settings28FilledIcon /></NIcon>
-            <div class="menu-item__label">{{ t('navigation.sidebar.status.settings') }}</div>
-          </div>
-        </div>
-      </template>
-      <span class="menu-item-popover">
-        {{ t('navigation.sidebar.status.settings') }}
-      </span>
-    </NTooltip>
   </div>
 </template>
 
@@ -128,21 +98,13 @@ import { SelfUpdateRenderer } from '@renderer-shared/shards/self-update'
 import { useSelfUpdateStore } from '@renderer-shared/shards/self-update/store'
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import { useMainWindowStore } from '@renderer-shared/shards/window-manager/store'
-import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
-import { HARU_DIAGNOSTICS_NAMESPACE, type SelfCheckReport } from '@shared/shards/haru-diagnostics'
 import { SummonerInfo } from '@shared/types/league-client/summoner'
-import {
-  PlugDisconnected20Filled as PlugDisconnected20FilledIcon,
-  Settings28Filled as Settings28FilledIcon,
-  Stethoscope24Filled as Stethoscope24FilledIcon
-} from '@vicons/fluent'
+import { PlugDisconnected20Filled as PlugDisconnected20FilledIcon } from '@vicons/fluent'
 import { useElementSize } from '@vueuse/core'
 import { useTranslation } from 'i18next-vue'
-import { NBadge, NIcon, NPopover, NProgress, NTooltip, useNotification } from 'naive-ui'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { NBadge, NIcon, NPopover, NProgress, useNotification } from 'naive-ui'
+import { computed, useTemplateRef, watch } from 'vue'
 
-import SelfCheckModal from '@main-window/components/SelfCheckModal.vue'
-import { useMainWindowAppContext } from '@main-window/context'
 import { PlayerTabsRenderer } from '@main-window/shards/player-tabs'
 
 import ClientConnection from './ClientConnection.vue'
@@ -164,7 +126,6 @@ const sus = useSelfUpdateStore()
 const pt = useInstance(PlayerTabsRenderer)
 const su = useInstance(SelfUpdateRenderer)
 const wm = useInstance(WindowManagerRenderer)
-const ipc = useInstance(AkariIpcRenderer)
 
 const updateStatus = computed(() =>
   resolveUpdateStatusDisplay(sus.releaseInfo, sus.updateProgressInfo, sus.settings.ignoreVersion)
@@ -207,19 +168,7 @@ const handleSummonerClick = (summoner: SummonerInfo) => {
   navigateToTabByPuuid(summoner.puuid)
 }
 
-const { openSettingsModal } = useMainWindowAppContext()
-const showSelfCheck = ref(false)
-// 启动后静默自检一次，有数据源不可用时在「自检」上显示红点
-const selfCheckFailed = ref(false)
-setTimeout(async () => {
-  try {
-    const r = await ipc.call<SelfCheckReport>(HARU_DIAGNOSTICS_NAMESPACE, 'runSelfCheck')
-    selfCheckFailed.value = r.items.some((i) => i.status === 'fail')
-  } catch {
-    // ignore
-  }
-}, 20_000)
-watch(showSelfCheck, (v) => v && (selfCheckFailed.value = false))
+// 1.6.35：设置和自检搬进左上角 Haru 菜单，这里只留连接状态、更新状态、复活倒计时
 
 const otherClients = computed(() => {
   return lcuxs.launchedClients.filter((c) => c.pid !== lcs.auth?.pid)
@@ -447,7 +396,7 @@ watch(
   }
 
   .pid {
-    font-size: 10px;
+    font-size: 12px;
   }
 
   &:not(:last-child) {

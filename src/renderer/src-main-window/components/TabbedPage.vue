@@ -1,53 +1,27 @@
 <template>
   <div class="flex h-full flex-col">
-    <div class="tabbed-header flex items-end px-6">
-      <div v-if="!hideTitle" class="tabbed-title mr-6 mb-1 flex shrink-0 items-center gap-2">
-        <NIcon class="text-2xl" :component="icon" />
-        <span class="text-base font-bold">{{ title }}</span>
+    <!-- 1.6.36：统一页头。variant=subnav 是二级导航（云顶 / 我的），segmented 是嵌在别的页里的三级（工具） -->
+    <PageHeader
+      v-if="variant !== 'segmented'"
+      v-model="currentTab"
+      :tabs="headerTabs"
+    >
+      <template v-if="$slots.extra" #actions><slot name="extra" /></template>
+    </PageHeader>
+    <div v-else class="la-page tabbed-seg">
+      <div class="la-segmented">
+        <button
+          v-for="tab in tabs"
+          :key="tab.key"
+          type="button"
+          class="la-segmented__item"
+          :class="{ 'is-active': currentTab === tab.key }"
+          @click="currentTab = tab.key"
+        >
+          {{ tab.name }}
+        </button>
       </div>
-      <!-- 分组标签：组名 + 组内标签，组之间有分隔 -->
-      <div v-if="groups" class="tab-groups">
-        <div v-for="(g, gi) in groups" :key="g.name" class="tab-group">
-          <span v-if="gi" class="tab-group__sep" />
-          <span class="tab-group__name">{{ g.name }}</span>
-          <button
-            v-for="tab in g.tabs"
-            :key="tab.key"
-            class="tab-group__tab"
-            :class="{ 'is-active': currentTab === tab.key }"
-            @click="currentTab = tab.key"
-          >
-            <NIcon class="text-base" :component="tab.icon" />
-            <span>{{ tab.name }}</span>
-          </button>
-        </div>
-      </div>
-      <NTabs
-        v-else
-        v-model:value="currentTab"
-        :theme-overrides="{
-          tabGapMediumBar: '16px',
-          tabFontWeight: '600',
-          tabFontWeightActive: '600',
-          tabFontSizeMedium: '13px',
-          tabTextColorBar: '#9a9480',
-          tabTextColorHoverBar: '#e9d39a',
-          tabTextColorActiveBar: '#f1dc9a',
-          barColor: '#d4af37',
-          tabBorderColor: 'transparent'
-        }"
-        size="medium"
-      >
-        <NTab v-for="tab in tabs" :key="tab.key" :name="tab.key" :tab="tab.name">
-          <div class="flex items-center gap-1">
-            <NIcon class="text-base" :component="tab.icon" />
-            <span>{{ tab.name }}</span>
-          </div>
-        </NTab>
-      </NTabs>
-      <div v-if="$slots.extra" class="mb-1 ml-auto flex shrink-0 items-center gap-2">
-        <slot name="extra" />
-      </div>
+      <div v-if="$slots.extra" class="ml-auto flex shrink-0 items-center gap-2"><slot name="extra" /></div>
     </div>
     <div class="relative h-0 flex-1">
       <KeepAlive v-if="disableTransition">
@@ -63,7 +37,7 @@
 </template>
 
 <script setup lang="ts">
-import { NIcon, NTab, NTabs } from 'naive-ui'
+import PageHeader, { type PageHeaderTab } from './PageHeader.vue'
 import {
   Component as ComponentC,
   FunctionalComponent,
@@ -79,8 +53,10 @@ export interface TabConfig {
   name: string
   icon: ComponentC | FunctionalComponent
   component: ComponentC
-  /** 可选分组名；有任一标签带分组时，标题栏按组显示 */
+  /** 可选分组名（1.6.36 起页头不再分组显示，保留字段兼容） */
   group?: string
+  /** 标签后的小数字 */
+  badge?: string | number | null
 }
 
 const props = defineProps<{
@@ -88,8 +64,10 @@ const props = defineProps<{
   title: string
   tabs: TabConfig[]
   disableTransition?: boolean
-  /** 顶栏已经写了页名时隐藏左侧标题 */
+  /** 顶栏已经写了页名时隐藏左侧标题（1.6.36 起页头不显示标题，保留兼容） */
   hideTitle?: boolean
+  /** subnav（默认）= 二级导航；segmented = 嵌在其他页里的三级分段 */
+  variant?: 'subnav' | 'segmented'
 
   /**
    * 暂时强制要求路由必须提供 route name
@@ -100,17 +78,9 @@ const props = defineProps<{
 
 const currentTab = ref(props.defaultTab ?? props.tabs[0]?.key ?? '')
 
-const groups = computed(() => {
-  if (!props.tabs.some((t) => t.group)) return null
-  const list: { name: string; tabs: TabConfig[] }[] = []
-  for (const t of props.tabs) {
-    const name = t.group ?? ''
-    let g = list.find((x) => x.name === name)
-    if (!g) list.push((g = { name, tabs: [] }))
-    g.tabs.push(t)
-  }
-  return list
-})
+const headerTabs = computed<PageHeaderTab[]>(() =>
+  props.tabs.map((t) => ({ key: t.key, name: t.name, badge: t.badge }))
+)
 
 const currentTabComponent = computed(() => {
   const tab = props.tabs.find((t) => t.key === currentTab.value)
@@ -168,59 +138,12 @@ watch(
 .tab-fade-leave-to {
   opacity: 0;
 }
-.tab-groups {
-  display: flex;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.tab-group {
+.tabbed-seg {
   display: flex;
   align-items: center;
-  gap: 2px;
-}
-.tab-group__sep {
-  width: 1px;
-  height: 18px;
-  margin: 0 10px;
-  background: rgba(212, 175, 55, 0.3);
-}
-.tab-group__name {
-  margin-right: 4px;
-  font-size: var(--la-fs-meta);
-  color: var(--la-meta-color);
-}
-.tab-group__tab {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 8px 12px 9px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #9a9480;
-  border-bottom: 2px solid transparent;
-  transition:
-    color 0.15s,
-    border-color 0.15s;
-}
-.tab-group__tab:hover {
-  color: #e9d39a;
-}
-.tab-group__tab.is-active {
-  color: #f1dc9a;
-  border-bottom-color: #d4af37;
-}
-.tabbed-header {
-  border-bottom: 1px solid var(--la-hairline);
-  background: transparent;
-}
-.tabbed-title {
-  color: var(--la-gold-1);
-  text-shadow: 0 0 12px rgba(212, 175, 55, 0.25);
+  gap: 12px;
+  padding-top: 12px;
+  padding-bottom: 4px;
 }
 
 .move-from-left-fade-enter-active {

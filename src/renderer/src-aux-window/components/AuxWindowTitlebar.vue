@@ -13,7 +13,7 @@
       :class="{ 'brightness-80': aws.focus === 'blurred' }"
     >
       <span class="text-xs text-black/90 dark:text-white/90"
-        >{{ t('appName', { ns: 'common' }) }} - Mini</span
+        >{{ t('appName', { ns: 'common' }) }} · 大厅助手</span
       >
     </div>
     <div

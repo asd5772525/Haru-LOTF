@@ -39,16 +39,11 @@ import {
 import { OpggRenderer } from '@main-window/shards/opgg'
 import { useOpggStore } from '@main-window/shards/opgg/store'
 
+import { type AutoChampOverrideQuery, resolveAutoChampOverride } from './utils/auto-champ-override'
 import { hasItemsSets, useLoadout } from './utils/loadout'
-
-// 对齐 auto champ config (暂定)
-const AUTO_CHAMP_CONFIG_GAME_MODE_MAP: Record<string, string> = {
-  CLASSIC: 'normal',
-  URF: 'urf',
-  ARAM: 'aram',
-  NEXUSBLITZ: 'nexusblitz',
-  ULTBOOK: 'ultbook'
-}
+import { type AramLoadoutStatus } from '@main-window/views/aram/use-aram-auto-loadout'
+import { type AramBuildView, type BuildSource, buildItemGroups } from '@shared/haru/aram-build'
+import { useLocalStorage } from '@vueuse/core'
 
 export const OpggContextKey: InjectionKey<OpggContext> = Symbol('OpggContext')
 
@@ -83,6 +78,24 @@ export type OpggContext = {
 
   isLoading: Ref<boolean>
 
+  /** 1.6.35 出装区：用户选的来源（国服掌盟 / OP.GG），一次只显示一个；没有数据时自动用另一个 */
+  preferredBuildSource: Ref<BuildSource>
+  /** OP.GG 的海克斯强化（国服有数据时不会自动取，切到 OP.GG 来源时按需取） */
+  opggKiwiAugments: Ref<OpggAramMayhemChampionAugmentsResponse | null>
+  opggKiwiAugmentsLoading: Ref<boolean>
+  ensureOpggAugments: () => Promise<void>
+  /** 最近一次加载失败的原因（成功后清空） */
+  loadError: Ref<string | null>
+  /** 选人阶段 Haru 自动换符文 / 技能的结果 */
+  loadoutStatus: Ref<AramLoadoutStatus | null>
+  /** 当前选人里自己的英雄（不在选人时为 null） */
+  champSelectChampionId: ComputedRef<number | null>
+  /** 出装区「重新应用 / 换一套」：按第 runeIndex 套符文 + 第一套技能重新写入 */
+  reapplyLoadout: (runeIndex: number) => Promise<void>
+  checkLoadoutManualChange: () => Promise<void>
+  /** 把出装写成客户端装备页 */
+  writeBuildItemSets: (view: AramBuildView) => Promise<void>
+
   setFlashPosition: (flashPosition: 'auto' | 'd' | 'f') => void
 
   changeMode: (mode: ModeType) => Promise<void>
@@ -97,61 +110,9 @@ export type OpggContext = {
   cancel: () => void
 }
 
-type AutoChampConfigCheckOptions = {
-  championId: number | null
-  gameMode: string
-  queueType: string
-  assignedPosition?: string | null
-}
-
-type AutoChampConfigCheckResult = {
-  hasRunesConfig: boolean
-  hasSummonerSpellsConfig: boolean
-}
-
-type AutoChampConfigCheckFn = (options: AutoChampConfigCheckOptions) => AutoChampConfigCheckResult
-
-function useHasAutoChampConfig(): AutoChampConfigCheckFn {
+function useHasAutoChampConfig() {
   const acs = useAutoChampConfigStore()
-
-  const resolveConfigKeys = (options: AutoChampConfigCheckOptions): string[] => {
-    if (options.gameMode === 'CLASSIC') {
-      if (options.queueType.startsWith('RANKED_')) {
-        const rankedKey = `ranked-${options.assignedPosition ?? 'undefined'}`
-        return [rankedKey, 'ranked-default']
-      }
-
-      return ['normal']
-    }
-
-    const mappedKey = AUTO_CHAMP_CONFIG_GAME_MODE_MAP[options.gameMode]
-    return mappedKey ? [mappedKey] : []
-  }
-
-  return (options) => {
-    if (!options.championId) {
-      return {
-        hasRunesConfig: false,
-        hasSummonerSpellsConfig: false
-      }
-    }
-
-    const configKeys = resolveConfigKeys(options)
-    if (configKeys.length === 0) {
-      return {
-        hasRunesConfig: false,
-        hasSummonerSpellsConfig: false
-      }
-    }
-
-    const runesConfig = acs.settings.runesV2[options.championId]
-    const spellsConfig = acs.settings.summonerSpells[options.championId]
-
-    return {
-      hasRunesConfig: configKeys.some((key) => Boolean(runesConfig?.[key])),
-      hasSummonerSpellsConfig: configKeys.some((key) => Boolean(spellsConfig?.[key]))
-    }
-  }
+  return (options: AutoChampOverrideQuery) => resolveAutoChampOverride(acs.settings, options)
 }
 
 export function provideOpgg() {
@@ -163,7 +124,7 @@ export function provideOpgg() {
 
   const message = useMessage()
 
-  const { setSummonerSpells, setRunes, writeItemSets } = useLoadout()
+  const { setSummonerSpells, setRunes, writeItemSets, writeItemGroups } = useLoadout()
   const aramAutoLoadout = useAramAutoLoadout()
 
   const { t } = useTranslation()
@@ -175,6 +136,13 @@ export function provideOpgg() {
   const setFlashPosition = (flashPosition0: 'auto' | 'd' | 'f') => {
     flashPosition.value = flashPosition0
   }
+  // 设置 → 大乱斗 → 闪现放 D / F 改的是保存的偏好，这里跟着变
+  watch(
+    () => ogs.savedPreferences.flashPosition,
+    (v) => {
+      if (v && v !== flashPosition.value) flashPosition.value = v
+    }
+  )
 
   // 只做海克斯大乱斗 / 极地大乱斗：OP.GG 固定 aram 模式
   const mode = ref<ModeType>('aram')
@@ -198,6 +166,11 @@ export function provideOpgg() {
   const queueKeeper = new QueueKeeper([{ id: 'default' }])
 
   const isLoading = ref(false)
+  const loadError = ref<string | null>(null)
+  const preferredBuildSource = useLocalStorage<BuildSource>('haru-aram-build-source-v1', 'tencent')
+  const opggKiwiAugments = shallowRef<OpggAramMayhemChampionAugmentsResponse | null>(null)
+  const opggKiwiAugmentsFor = ref<number | null>(null)
+  const opggKiwiAugmentsLoading = ref(false)
 
   const ensureVersionFor = async (
     region0: RegionType,
@@ -388,6 +361,8 @@ export function provideOpgg() {
 
           updatedKiwiAugmentsData = kiwiAugmentsData
           updatedKiwiAugmentsSource = 'opgg'
+          opggKiwiAugments.value = kiwiAugmentsData
+          opggKiwiAugmentsFor.value = targetChampionId
         }
       }
 
@@ -409,6 +384,7 @@ export function provideOpgg() {
         champion.value = updatedChampionData
       }
 
+      loadError.value = null
       // 会在模式不匹配时主动清空
       kiwiAugments.value = updatedKiwiAugmentsData
       kiwiAugmentsSource.value = updatedKiwiAugmentsSource
@@ -420,7 +396,9 @@ export function provideOpgg() {
       }
 
       const err = error as Error
-      message.error(err.message || String(error))
+      loadError.value = err.message || String(error)
+      // 国服有数据时出装区照常显示，不再弹错误；两边都没有时出装区自己显示失败状态
+      if (!tencentAram.value) message.warning(`OP.GG 数据获取失败：${loadError.value}`)
       // OP.GG 出错时仍显示腾讯国服的强化
       await applyTencentOnly()
     } finally {
@@ -603,7 +581,7 @@ export function provideOpgg() {
         const summonerSpells = champion.value?.data.summoner_spells
         const runes = champion.value?.data.runes
 
-        // Haru：大乱斗 / 海克斯大乱斗英雄确定后自动换符文和技能（默认开，设置 → 自动化 → 英雄配置）
+        // Haru：大乱斗 / 海克斯大乱斗英雄确定后自动换符文和技能（默认开，设置 → 大乱斗 → 符文与技能）
         const haruAuto = aramAutoLoadoutEnabled.value
         if (haruAuto && champion.value?.data.summary?.id === active.championId) {
           void aramAutoLoadout.apply({
@@ -657,6 +635,69 @@ export function provideOpgg() {
     return !!b && (b.cores.length > 0 || b.items.length > 0 || b.shoes.length > 0)
   })
 
+  /** 切到 OP.GG 来源时按需取 OP.GG 的海克斯强化（国服有数据时 update 不会取） */
+  const ensureOpggAugments = async () => {
+    const id = championId.value
+    if (!id || opggKiwiAugmentsFor.value === id || opggKiwiAugmentsLoading.value) return
+    opggKiwiAugmentsLoading.value = true
+    try {
+      const { data } = await og.api.getAramMayhemChampionAugments(id)
+      if (championId.value !== id) return
+      opggKiwiAugments.value = data
+      opggKiwiAugmentsFor.value = id
+    } catch {
+      if (championId.value === id) {
+        opggKiwiAugments.value = null
+        opggKiwiAugmentsFor.value = id
+      }
+    } finally {
+      opggKiwiAugmentsLoading.value = false
+    }
+  }
+  watch(championId, (id) => {
+    if (id !== opggKiwiAugmentsFor.value) opggKiwiAugments.value = null
+  })
+
+  const champSelectChampionId = computed(() => activeSession.value?.championId ?? null)
+
+  const reapplyLoadout = async (runeIndex: number) => {
+    const active = activeSession.value
+    const data = champion.value?.data
+    if (!active || !data || data.summary?.id !== active.championId) return
+    await aramAutoLoadout.reapply({
+      session: lcs.gameflow.session?.gameData?.gameId ?? null,
+      championId: active.championId,
+      spells: data.summoner_spells?.[0]?.ids ?? null,
+      runes: data.runes?.[runeIndex] ?? data.runes?.[0] ?? null,
+      flashPosition: flashPosition.value,
+      silent: true
+    })
+  }
+
+  const checkLoadoutManualChange = async () => {
+    const id = activeSession.value?.championId
+    if (id) await aramAutoLoadout.checkManualChange(id)
+  }
+
+  const writeBuildItemSets = async (view: AramBuildView) => {
+    const id = championId.value
+    if (!id) return
+    if (view.source === 'opgg' && champion.value) {
+      await writeItemSets(champion.value, {
+        position: position.value,
+        mode: mode.value,
+        region: region.value,
+        tier: tier.value
+      })
+      return
+    }
+    await writeItemGroups(id, buildItemGroups(view), {
+      uidSuffix: `tencent-${tencentAram.value?.statDate ?? ''}`,
+      position: 'none',
+      mode: 'aram'
+    })
+  }
+
   const context: OpggContext = {
     currentTab,
 
@@ -684,6 +725,17 @@ export function provideOpgg() {
     hasTencentBuild,
 
     isLoading,
+
+    preferredBuildSource,
+    opggKiwiAugments,
+    opggKiwiAugmentsLoading,
+    ensureOpggAugments,
+    loadError,
+    loadoutStatus: aramAutoLoadout.status,
+    champSelectChampionId,
+    reapplyLoadout,
+    checkLoadoutManualChange,
+    writeBuildItemSets,
 
     changeMode,
     changePosition,

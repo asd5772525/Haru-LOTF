@@ -218,7 +218,7 @@ onMounted(() => {
   color: var(--la-gold-1, #e9cf7f);
 }
 .th__arrow {
-  font-size: 10px;
+  font-size: 12px;
   opacity: 0.7;
 }
 .rank {
@@ -379,7 +379,7 @@ onMounted(() => {
 .tag {
   padding: 1px 7px;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 

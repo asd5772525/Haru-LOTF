@@ -190,7 +190,7 @@ const costText = computed(() => {
 }
 .diag__sub {
   margin: 4px 0 12px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: #8c8778;
 }
 .diag__btn {
@@ -227,7 +227,7 @@ const costText = computed(() => {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   border: 1px solid rgba(255, 255, 255, 0.25);
 }
@@ -287,7 +287,7 @@ const costText = computed(() => {
 .r {
   flex-shrink: 0;
   max-width: 170px;
-  font-size: 11px;
+  font-size: 12px;
   color: #8c8778;
   white-space: nowrap;
   overflow: hidden;

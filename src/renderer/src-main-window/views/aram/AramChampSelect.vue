@@ -38,6 +38,7 @@
                 v-if="myChange"
                 class="verdict"
                 :class="{ good: myChange.tag === '增强', bad: myChange.tag === '削弱' }"
+                v-tip="{ title: `海克斯大乱斗 ${myChange.version} 调整`, body: myChange.lines.join('\n') }"
               >
                 {{ myChange.version }} {{ myChange.tag ?? '调整' }}
               </span>
@@ -53,10 +54,7 @@
           </div>
         </div>
 
-        <div v-if="myChange" class="patch">
-          <span class="patch__title">海克斯大乱斗 {{ myChange.version }} 调整</span>
-          <span v-for="(l, i) in myChange.lines" :key="i">{{ l }}</span>
-        </div>
+        <!-- 1.6.35：版本调整文字只在上面的徽标悬停里看（原来这里重复显示一遍） -->
 
         <div class="eyebrow mt-5">我方阵容</div>
         <div class="comp">
@@ -112,54 +110,49 @@
             v-tip="benchTip(c.championId)"
             @click="handleSwap(c.championId)"
           >
-            <span v-if="heroInfo(c.championId)?.label" class="chip__badge">
-              {{ heroInfo(c.championId)!.label }}
-            </span>
-            <span
-              v-if="changes.get(c.championId)"
-              class="chip__patch"
-              :class="{
-                up: changes.get(c.championId)!.tag === '增强',
-                down: changes.get(c.championId)!.tag === '削弱'
-              }"
-              v-tip="`${changes.get(c.championId)!.version} 调整：${changes.get(c.championId)!.lines.join('；')}`"
-            >
-              {{ changes.get(c.championId)!.tag === '增强' ? '↑' : changes.get(c.championId)!.tag === '削弱' ? '↓' : '±' }}
-            </span>
-            <ChampionIcon class="chip__icon" :champion-id="c.championId" />
+            <!-- 1.6.35：「我的池」挪到卡片顶边的小牌；荐/慎 = 图标描边 + 胜率前的文字；强弱 = 图标右上角圆点 -->
             <span v-if="isInPool(c.championId)" class="chip__pool">我的池</span>
+            <span class="chip__icw">
+              <ChampionIcon class="chip__icon" :champion-id="c.championId" />
+              <span
+                v-if="changes.get(c.championId)"
+                class="chip__pd"
+                :class="patchDotClass(changes.get(c.championId)!.tag)"
+                :aria-label="changes.get(c.championId)!.tag ?? '调整'"
+                >{{ patchDotGlyph(changes.get(c.championId)!.tag) }}</span
+              >
+            </span>
             <small>{{ championName(c.championId) }}</small>
-            <span v-if="heroInfo(c.championId)" class="chip__wr">
+            <span v-if="heroInfo(c.championId)" class="chip__meta">
+              <b
+                v-if="heroInfo(c.championId)!.label"
+                class="chip__vt"
+                :class="heroInfo(c.championId)!.verdict === 'recommended' ? 'rec' : 'warn'"
+                >{{ heroInfo(c.championId)!.label }}</b
+              >
               {{ (heroInfo(c.championId)!.winRate * 100).toFixed(1) }}%
             </span>
           </button>
         </div>
       </section>
 
-      <!-- 出装 / 符文：沿用英雄数据页的组件 -->
-      <section v-if="myChampionId" class="la-card build">
-        <div class="eyebrow mb-2">{{ championName(myChampionId) }} · 出装与符文</div>
-        <template v-if="buildSynced">
-          <AramBuildSynergy />
-          <OpggChampionRunes />
-          <OpggChampionCoreItems v-if="!hasTencentBuild" />
-        </template>
-        <div v-else class="dim">{{ isLoading ? '正在读取这个英雄的出装和符文…' : '这个英雄的出装数据没取到，稍后会自动重试' }}</div>
-      </section>
+
     </div>
 
     <div class="cs__side">
-      <section class="la-card side">
-        <div class="eyebrow mb-2">
-          {{ championName(myChampionId) || '英雄' }} · 海克斯强化优先级
-        </div>
-        <template v-if="myChampionId && buildSynced">
-          <OpggChampionKiwiAugments />
-          <div v-if="!kiwiAugments" class="dim">
-            {{ isLoading ? '正在读取强化数据…' : '暂时没有这个英雄的强化数据' }}
+      <!-- 出装 / 符文 / 海克斯强化：都在「英雄出装 · 海克斯搭配」页签（同一套布局），这里只留入口 -->
+      <section class="la-card side buildlink">
+        <div class="eyebrow mb-2">出装与海克斯</div>
+        <template v-if="myChampionId">
+          <div class="buildlink__row">
+            <ChampionIcon class="buildlink__icon" :champion-id="myChampionId" />
+            <div class="min-w-0 flex-1">
+              <div class="buildlink__name">{{ championName(myChampionId) }}</div>
+              <div class="dim">推荐出装、符文 · 召唤师技能、海克斯强化和搭配建议</div>
+            </div>
           </div>
+          <button class="buildlink__btn" @click="emit('open-build')">查看出装与海克斯 →</button>
         </template>
-        <div v-else-if="myChampionId" class="dim">正在读取强化数据…</div>
         <div v-else class="dim">选好英雄后显示</div>
       </section>
 
@@ -206,20 +199,15 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import { useOpgg } from '../opgg/context'
 import { useChampionPool } from './use-champion-pool'
-import AramBuildSynergy from '../opgg/widgets/AramBuildSynergy.vue'
-import OpggChampionCoreItems from '../opgg/widgets/OpggChampionCoreItems.vue'
-import OpggChampionKiwiAugments from '../opgg/widgets/OpggChampionKiwiAugments.vue'
-import OpggChampionRunes from '../opgg/widgets/OpggChampionRunes.vue'
 
 defineOptions({ name: 'AramChampSelect' })
+const emit = defineEmits<{ 'open-build': [] }>()
 
 const lcs = useLeagueClientStore()
 const ogs = useOngoingGameStore()
 const message = useMessage()
 const {
-  kiwiAugments,
   isLoading,
-  hasTencentBuild,
   championId: opggChampionId,
   changeChampion
 } = useOpgg()
@@ -247,9 +235,19 @@ const poolText = (id: number) => {
   return c ? `你的大乱斗战绩：${c.games} 局 ${c.wins} 胜（胜率 ${(c.winRate * 100).toFixed(0)}%）` : ''
 }
 const benchTip = (id: number) => {
+  const lines: string[] = []
+  const info = heroInfo(id)
+  if (info?.label) lines.push(info.verdict === 'recommended' ? '荐：国服排名前 25%' : '慎：国服排名后 25%')
+  const ch = changes.value.get(id)
+  if (ch) lines.push(`${ch.version} ${ch.tag ?? '调整'}：${ch.lines.join('；')}`)
   const t = poolText(id)
-  return t && isInPool(id) ? { title: `${championName(id)} · 我的池`, body: t } : championName(id)
+  if (t && isInPool(id)) lines.push(`我的池 · ${t}`)
+  return lines.length ? { title: championName(id), body: lines.join('\n') } : championName(id)
 }
+const patchDotClass = (tag: string | null | undefined) =>
+  tag === '增强' ? 'buff' : tag === '削弱' ? 'nerf' : 'mid'
+const patchDotGlyph = (tag: string | null | undefined) =>
+  tag === '增强' ? '▲' : tag === '削弱' ? '▼' : ''
 const myInfo = computed(() => heroInfo(myChampionId.value))
 
 // 海克斯大乱斗版本调整（官网版本公告）
@@ -562,14 +560,14 @@ onUnmounted(() => window.clearInterval(resyncTimer))
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 12px;
+  gap: 12px 10px;
+  margin-top: 14px;
 }
 
 .chip {
   position: relative;
   width: 88px;
-  padding: 8px 0 6px;
+  padding: 10px 0 7px;
   border-radius: 10px;
   background: var(--la-panel-2);
   border: 1px solid var(--la-line);
@@ -591,22 +589,101 @@ onUnmounted(() => window.clearInterval(resyncTimer))
   transform: scale(0.97);
 }
 
+
+
+
+/* 荐 / 慎：卡片描边 + 图标描边（青 / 红），不再在角上压实心标 */
 .chip.rec {
-  border-color: rgba(63, 208, 194, 0.45);
+  border-color: rgba(63, 208, 194, 0.55);
+  background: linear-gradient(180deg, rgba(63, 208, 194, 0.1), var(--la-panel-2) 60%);
 }
-
+.chip.warn {
+  border-color: rgba(255, 107, 107, 0.45);
+  background: linear-gradient(180deg, rgba(255, 107, 107, 0.08), var(--la-panel-2) 60%);
+}
 .chip.pool {
-  border-color: rgba(212, 175, 55, 0.75);
-  box-shadow: 0 0 10px rgba(212, 175, 55, 0.25);
+  box-shadow: inset 0 2px 0 #d4af37;
 }
-
+.chip__icw {
+  position: relative;
+  display: block;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 6px;
+}
+.chip__icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1.5px var(--vc, transparent);
+}
+.chip.rec .chip__icon {
+  --vc: rgba(63, 208, 194, 0.85);
+}
+.chip.warn .chip__icon {
+  --vc: rgba(255, 107, 107, 0.8);
+}
+/* 本版本强弱：图标右上角圆点 */
+.chip__pd {
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 7px;
+  font-weight: 900;
+  color: #0b0b0d;
+  box-shadow: 0 0 0 1.5px #16181f;
+  z-index: 2;
+}
+.chip__pd.buff {
+  background: var(--la-teal);
+}
+.chip__pd.nerf {
+  background: var(--la-red);
+  color: #2a0507;
+}
+.chip__pd.mid {
+  background: var(--la-gold-1);
+}
+.chip__meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--la-dim);
+}
+.chip__vt {
+  font-size: 12px;
+  line-height: 13px;
+  font-weight: 800;
+  padding: 0 4px;
+  border-radius: 3px;
+}
+.chip__vt.rec {
+  color: #06201d;
+  background: var(--la-teal);
+}
+.chip__vt.warn {
+  color: #2a0507;
+  background: var(--la-red);
+}
+/* 我的池：卡片顶边中间的金色小牌 */
 .chip__pool {
-  margin-top: -9px;
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  transform: translate(-50%, -55%);
+  font-size: 12px;
+  line-height: 13px;
+  font-weight: 800;
   padding: 0 5px;
   border-radius: 4px;
-  font-size: 10px;
-  line-height: 14px;
-  font-weight: 800;
   color: #1a1408;
   background: #d4af37;
   white-space: nowrap;
@@ -624,13 +701,6 @@ onUnmounted(() => window.clearInterval(resyncTimer))
   opacity: 0.7;
 }
 
-.chip__icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 10px;
-  overflow: hidden;
-  margin-bottom: 5px;
-}
 
 .chip small {
   font-size: 12px;
@@ -640,31 +710,9 @@ onUnmounted(() => window.clearInterval(resyncTimer))
   white-space: nowrap;
 }
 
-.chip__wr {
-  font-size: 11px;
-  color: var(--la-dim);
-}
 
-.chip__badge {
-  position: absolute;
-  top: -6px;
-  right: -4px;
-  padding: 0 6px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 800;
-  z-index: 1;
-}
 
-.chip.rec .chip__badge {
-  background: var(--la-teal);
-  color: #06201d;
-}
 
-.chip.warn .chip__badge {
-  background: var(--la-red);
-  color: #2a0507;
-}
 
 .side {
   padding: 16px 18px;
@@ -704,7 +752,7 @@ onUnmounted(() => window.clearInterval(resyncTimer))
   margin-left: 6px;
   padding: 0 6px;
   border-radius: 5px;
-  font-size: 11px;
+  font-size: 12px;
   background: rgba(255, 107, 107, 0.16);
   color: var(--la-red);
 }
@@ -713,44 +761,42 @@ onUnmounted(() => window.clearInterval(resyncTimer))
   border: 0;
   background: transparent;
   padding: 0;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--la-gold-2, #c8aa6e);
   cursor: pointer;
 }
 
-.patch {
+.buildlink__row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-top: 10px;
-  padding: 8px 10px;
+  align-items: center;
+  gap: 12px;
+}
+.buildlink__icon {
+  width: 40px;
+  height: 40px;
   border-radius: 8px;
-  border: 1px dashed var(--la-line);
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.8);
+  overflow: hidden;
+  flex-shrink: 0;
 }
-
-.patch__title {
-  width: 100%;
+.buildlink__name {
+  font-size: 14px;
   font-weight: 700;
-  color: var(--la-gold-2);
+}
+.buildlink__btn {
+  margin-top: 12px;
+  width: 100%;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  background: rgba(212, 175, 55, 0.06);
+  color: var(--la-gold-1);
+  font-size: 13px;
+  cursor: pointer;
+}
+.buildlink__btn:hover {
+  border-color: rgba(212, 175, 55, 0.6);
 }
 
-.chip__patch {
-  position: absolute;
-  top: 2px;
-  left: 4px;
-  z-index: 1;
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--la-gold-2);
-}
 
-.chip__patch.up {
-  color: var(--la-teal);
-}
 
-.chip__patch.down {
-  color: var(--la-red);
-}
 </style>

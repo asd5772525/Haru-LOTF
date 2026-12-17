@@ -1,51 +1,37 @@
 <template>
-  <!-- 「我的」：两个模式之外的东西都在这里。左边导航，右边内容 -->
+  <!--
+    「我的」（1.6.36）：和两个世界一样用顶部二级导航（战绩 · 云顶战绩 · 当前对局 · 工具），去掉 240px 侧栏。
+    头像信息块在页头左边；连接（多客户端选择）、更新进度留在页头右边；自检、设置在 Haru 菜单。
+  -->
   <div class="me-page">
-    <aside class="me-nav">
-      <div class="profile">
-        <LcuImage
-          v-if="lcs.summoner.me"
-          class="profile__avatar"
-          :src="profileIconUri(lcs.summoner.me.profileIconId)"
-        />
-        <img v-else class="profile__avatar profile__avatar--empty" :src="logo" alt="" />
-        <div class="min-w-0">
-          <StreamerModeMaskedText>
-            <template #masked><div class="profile__name">召唤师</div></template>
-            <div class="profile__name">{{ lcs.summoner.me?.gameName ?? '未连接' }}</div>
-          </StreamerModeMaskedText>
-          <div class="profile__sub">
-            <template v-if="lcs.summoner.me">#{{ lcs.summoner.me.tagLine }}</template>
-            <template v-else>打开游戏客户端后自动连接</template>
+    <PageHeader :model-value="activeName" :tabs="headerTabs" @update:model-value="go">
+      <template #lead>
+        <div class="profile">
+          <LcuImage
+            v-if="lcs.summoner.me"
+            class="profile__avatar"
+            :src="profileIconUri(lcs.summoner.me.profileIconId)"
+          />
+          <img v-else class="profile__avatar profile__avatar--empty" :src="logo" alt="" />
+          <div class="min-w-0">
+            <StreamerModeMaskedText>
+              <template #masked><div class="profile__name">召唤师</div></template>
+              <div class="profile__name">
+                {{ lcs.summoner.me?.gameName ?? '未连接' }}
+                <span v-if="lcs.summoner.me" class="profile__tag">#{{ lcs.summoner.me.tagLine }}</span>
+              </div>
+            </StreamerModeMaskedText>
+            <div class="profile__sub">
+              <template v-if="lcs.isConnected"><i class="la-dot is-ok" /> 已连接</template>
+              <template v-else>打开游戏客户端后自动连接</template>
+            </div>
           </div>
         </div>
-      </div>
-
-      <div class="nav">
-        <button
-          v-for="item in NAV"
-          :key="item.name"
-          class="nav__item"
-          :class="{
-            'is-on': $route.name === item.name,
-            'is-disabled': item.needClient && !lcs.isConnected
-          }"
-          :disabled="item.needClient && !lcs.isConnected"
-          @click="go(item.name)"
-        >
-          <span>{{ item.label }}</span>
-          <em v-if="item.name === 'ongoing-game' && inGame" class="live">进行中</em>
-          <em v-else>{{ item.hint }}</em>
-        </button>
-      </div>
-
-      <div class="flex-1" />
-
-      <!-- 连接、自检、设置、更新、复活：沿用原底栏 -->
-      <div class="fixed-area">
-        <SidebarFixed />
-      </div>
-    </aside>
+      </template>
+      <template #actions>
+        <div class="me-fixed"><SidebarFixed is-collapsed /></div>
+      </template>
+    </PageHeader>
 
     <main class="me-content">
       <div v-if="subTitle" class="subbar">
@@ -75,6 +61,8 @@ import { profileIconUri } from '@renderer-shared/shards/league-client/game-data-
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { useOngoingGameStore } from '@renderer-shared/shards/ongoing-game/store'
 import { computed, watch } from 'vue'
+
+import PageHeader, { type PageHeaderTab } from '@main-window/components/PageHeader.vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import SidebarFixed from '@main-window/components/sidebar/SidebarFixed.vue'
@@ -105,6 +93,18 @@ const subTitle = computed(() => {
   return null
 })
 
+const activeName = computed(() => (route.name as string) ?? 'player-tabs')
+const headerTabs = computed<PageHeaderTab[]>(() =>
+  NAV.map((n) => ({
+    key: n.name,
+    name: n.label,
+    tip: n.needClient && !lcs.isConnected ? `${n.hint}（需要连接客户端）` : n.hint,
+    disabled: n.needClient && !lcs.isConnected,
+    badge: n.name === 'ongoing-game' && inGame.value ? '进行中' : null,
+    live: true
+  }))
+)
+
 const go = (name: string) => {
   if (route.name !== name) void router.replace({ name })
 }
@@ -123,36 +123,22 @@ watch(
   box-sizing: border-box;
   height: 100%;
   display: flex;
-  gap: 16px;
-  padding: 16px 18px;
-}
-
-.me-nav {
-  width: 240px;
-  flex-shrink: 0;
-  display: flex;
   flex-direction: column;
-  border-radius: 12px;
-  border: 1px solid var(--la-gold-border);
-  background: rgba(16, 16, 19, 0.82);
-  padding: 16px 12px 8px;
-  min-height: 0;
-  overflow-y: auto;
 }
 
 .profile {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 6px 14px;
-  border-bottom: 1px solid var(--la-line);
+  gap: 10px;
+  min-width: 0;
+  max-width: 260px;
 }
 
 .profile__avatar {
-  width: 52px;
-  height: 52px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  border: 2px solid var(--la-gold-2);
+  border: 1px solid var(--la-gold-2);
   flex-shrink: 0;
 }
 
@@ -162,92 +148,55 @@ watch(
 }
 
 .profile__name {
-  font-size: 17px;
-  font-weight: 800;
-  color: #fff;
+  font-size: var(--la-fs-body);
+  font-weight: 700;
+  color: var(--la-text-1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 1.3;
+}
+
+.profile__tag {
+  font-weight: 400;
+  color: var(--la-text-2);
 }
 
 .profile__sub {
-  font-size: 12px;
-  color: var(--la-dim);
-}
-
-.nav {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 12px;
-}
-
-.nav__item {
-  display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--la-dim);
-  font-weight: 600;
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background 0.2s,
-    color 0.2s;
+  gap: 4px;
+  font-size: var(--la-fs-xs);
+  color: var(--la-text-3);
+  line-height: 1.3;
 }
 
-.nav__item:hover {
-  color: var(--la-color-text-primary);
-  background: rgba(255, 255, 255, 0.04);
+/* 连接 / 更新：原侧栏底部的那几项，横排、只留图标 */
+.me-fixed :deep(.sidebar-fixed) {
+  flex-direction: row;
+  align-items: center;
+  gap: 2px;
 }
-
-.nav__item.is-on {
-  color: var(--la-gold-1);
-  background: var(--la-panel-2);
+.me-fixed :deep(.menu-item) {
+  width: auto;
+  padding: 0;
 }
-
-.nav__item.is-disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.nav__item em {
-  font-style: normal;
-  font-weight: 400;
-  font-size: 11px;
-  color: var(--la-dim);
-  white-space: nowrap;
-}
-
-.nav__item em.live {
-  color: var(--la-teal);
-}
-
-.fixed-area {
-  border-top: 1px solid var(--la-line);
-  padding-top: 6px;
+.me-fixed :deep(.menu-item__label) {
+  display: none;
 }
 
 .me-content {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  border-radius: 12px;
-  border: 1px solid var(--la-line);
-  background: rgba(12, 12, 15, 0.55);
-  overflow: hidden;
 }
 
 .subbar {
   height: var(--la-titlebar-height);
   flex-shrink: 0;
-  padding-left: 8px;
+  padding-left: 16px;
   border-bottom: 1px solid var(--la-line);
 }
 

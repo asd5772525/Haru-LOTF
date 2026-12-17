@@ -19,17 +19,6 @@
         </template>
       </NButton>
 
-      <!-- settings -->
-      <NButton
-        secondary
-        class="size-8!"
-        :title="t('opgg.filters.settings.button')"
-        @click="isSettingsShow = true"
-      >
-        <template #icon>
-          <NIcon><Settings /></NIcon>
-        </template>
-      </NButton>
 
       <NTabs class="tabs" :value="currentTab" type="segment" size="small" @update:value="setTab">
         <NTab name="champions" :tab="t('opgg.filters.champions')" />
@@ -43,8 +32,8 @@
       </NTabs>
     </div>
 
-    <!-- filters -->
-    <div class="flex gap-1">
+    <!-- filters：只影响 OP.GG 的数据；英雄出装页用国服来源时收起（1.6.35） -->
+    <div v-if="currentTab === 'champions' || preferredBuildSource === 'opgg'" class="flex gap-1">
       <span class="self-center px-1 text-xs opacity-70" title="只看海克斯大乱斗 / 极地大乱斗">大乱斗</span>
       <NSelect
         size="small"
@@ -80,13 +69,6 @@
         :disabled="isLoading"
       />
     </div>
-
-    <!-- settings modal -->
-    <NModal v-model:show="isSettingsShow" transform-origin="center">
-      <div class="w-125 max-w-[90vw]">
-        <SettingsPane @close="isSettingsShow = false" />
-      </div>
-    </NModal>
   </div>
 </template>
 
@@ -98,13 +80,12 @@ import {
 import OpggIcon from '@renderer-shared/assets/icon/OpggIcon.vue'
 import ChampionIcon from '@renderer-shared/components/widgets/ChampionIcon.vue'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
-import { RefreshSharp, Settings } from '@vicons/ionicons5'
+import { RefreshSharp } from '@vicons/ionicons5'
 import { useTranslation } from 'i18next-vue'
-import { NButton, NIcon, NModal, NSelect, NTab, NTabs, SelectRenderLabel } from 'naive-ui'
-import { computed, ref } from 'vue'
+import { NButton, NIcon, NSelect, NTab, NTabs, SelectRenderLabel } from 'naive-ui'
+import { computed } from 'vue'
 
 import { useOpgg } from './context'
-import SettingsPane from './widgets/Settings.vue'
 
 const { t } = useTranslation()
 const lcs = useLeagueClientStore()
@@ -121,10 +102,9 @@ const {
   changeTier,
   changeVersion,
   refresh,
-  setTab
+  setTab,
+  preferredBuildSource
 } = useOpgg()
-
-const isSettingsShow = ref(false)
 
 const { regionOptions } = useRegionOptions()
 const { tierOptions } = useTierOptions()

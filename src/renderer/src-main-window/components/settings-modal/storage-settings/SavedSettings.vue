@@ -1,8 +1,8 @@
 <template>
-  <NScrollbar class="h-full">
-    <SettingsSection :title="t('settings.savedSettings.title')">
+  <SettingsSection :title="t('settings.savedSettings.title')">
       <SettingsRow
-        :label="t('settings.savedSettings.export.label')"
+        data-sid="about.export"
+        label="导出设置"
         :label-description="t('settings.savedSettings.export.description')"
         :label-width="400"
       >
@@ -11,7 +11,8 @@
         </NButton>
       </SettingsRow>
       <SettingsRow
-        :label="t('settings.savedSettings.import.label')"
+        data-sid="about.import"
+        label="导入设置"
         :label-description="t('settings.savedSettings.import.description')"
         :label-width="400"
       >
@@ -20,7 +21,6 @@
         }}</NButton>
       </SettingsRow>
     </SettingsSection>
-  </NScrollbar>
 </template>
 
 <script setup lang="ts">
@@ -31,7 +31,7 @@ import { useInstance } from '@renderer-shared/shards'
 import { LoggerRenderer } from '@renderer-shared/shards/logger'
 import { SettingUtilsRenderer } from '@renderer-shared/shards/setting-utils'
 import { useTranslation } from 'i18next-vue'
-import { NButton, NScrollbar, useDialog, useMessage } from 'naive-ui'
+import { NButton, useDialog, useMessage } from 'naive-ui'
 
 const { t } = useTranslation()
 const componentName = useComponentName()

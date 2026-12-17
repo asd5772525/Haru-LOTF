@@ -39,12 +39,12 @@
 
               <StreamerModeMaskedText>
                 <template #masked>
-                  <div class="text-[10px] text-black/60 dark:text-white/85">
+                  <div class="text-xs text-black/60 dark:text-white/85">
                     {{ t('region', { ns: 'common' }) }}
                   </div>
                 </template>
 
-                <div class="text-[10px] text-black/60 dark:text-white/85">
+                <div class="text-xs text-black/60 dark:text-white/85">
                   {{
                     sgps.leagueServers.serverNames[as.settings.locale]?.[
                       sgps.availability.sgpServerId
@@ -152,7 +152,7 @@
                   {{ $t('leagueClient.connection.noData') }}
                 </div>
 
-                <div class="text-[10px] text-black/60 dark:text-white/85">
+                <div class="text-xs text-black/60 dark:text-white/85">
                   {{
                     sgps.leagueServers.serverNames[as.settings.locale]?.[
                       getSgpServerId(cmd.region, cmd.rsoPlatformId)
@@ -167,7 +167,7 @@
                 class="absolute right-2 bottom-2 flex gap-1"
               >
                 <NSpin :size="10" />
-                <span class="text-[10px]">
+                <span class="text-xs">
                   {{ $t('leagueClient.connection.connecting') }}
                 </span>
               </div>

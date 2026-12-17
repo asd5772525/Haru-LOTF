@@ -3,7 +3,7 @@
     <template #trigger>
       <div class="flex w-16 flex-col gap-1">
         <LcuImage class="aspect-square w-8 self-center object-cover" :src="iconUrl" />
-        <div class="line-clamp-2 overflow-hidden text-center text-[10px]">{{ name }}</div>
+        <div class="line-clamp-2 overflow-hidden text-center text-xs">{{ name }}</div>
       </div>
     </template>
     <div>

@@ -64,7 +64,7 @@ import { AppCommonRenderer } from '@renderer-shared/shards/app-common'
 import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
 import { SetupInAppScope } from '@renderer-shared/shards/setup-in-app-scope/setup-in-app-scope-component'
 import { greeting } from '@renderer-shared/utils/greeting'
-import { useElementSize } from '@vueuse/core'
+import { useElementSize, useEventListener } from '@vueuse/core'
 import { useTranslation } from 'i18next-vue'
 import { computed, onBeforeUnmount, ref, useTemplateRef, watchEffect } from 'vue'
 
@@ -115,7 +115,7 @@ provideMainWindowAppContext({
 })
 
 const isShowingSettingModal = ref(false)
-const settingModelTab = ref('basic')
+const settingModelTab = ref('general')
 
 const preferMica = useMicaAvailability()
 const profileBackgroundUrl = mui.usePreferredBackgroundImageUrl()
@@ -144,7 +144,15 @@ app.onApplicationMenuAboutClick(() => {
 
 app.onApplicationMenuSettingsClick(() => {
   isShowingSettingModal.value = true
-  settingModelTab.value = 'basic'
+  settingModelTab.value = 'general'
+})
+
+// Ctrl + ,（macOS 上 ⌘ + ,）随时打开设置
+useEventListener(window, 'keydown', (e: KeyboardEvent) => {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === ',') {
+    e.preventDefault()
+    isShowingSettingModal.value = true
+  }
 })
 </script>
 

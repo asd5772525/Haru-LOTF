@@ -1,8 +1,9 @@
 <template>
-  <NScrollbar class="h-full">
-    <div class="flex flex-col gap-6">
-      <SettingsSection :title="t('settings.ongoingGame.titleCommon')">
+  <!-- 1.6.35：设置 → 大乱斗 → 战绩与对局。part=main 常用项，part=advanced 不常用项（折叠在「高级」里） -->
+  <div class="flex flex-col gap-6">
+      <SettingsSection v-if="part === 'main'" title="对局分析">
         <SettingsRow
+          data-sid="aram.ogEnabled"
           :label="t('settings.ongoingGame.enabled.label')"
           :label-description="t('settings.ongoingGame.enabled.description')"
           :label-width="400"
@@ -15,6 +16,7 @@
         </SettingsRow>
 
         <SettingsRow
+          data-sid="aram.ogAutoRoute"
           :label="t('settings.ongoingGame.autoRouteWhenGameStarts.label')"
           :label-description="t('settings.ongoingGame.autoRouteWhenGameStarts.description')"
           :label-width="400"
@@ -27,6 +29,7 @@
         </SettingsRow>
 
         <SettingsRow
+          data-sid="aram.ogMatchCount"
           :label="t('settings.ongoingGame.matchHistoryLoadCount.label')"
           :label-description="t('settings.ongoingGame.matchHistoryLoadCount.description')"
           :label-width="400"
@@ -42,61 +45,14 @@
           />
         </SettingsRow>
 
-        <SettingsRow
-          :label="t('settings.ongoingGame.concurrency.label')"
-          :label-description="t('settings.ongoingGame.concurrency.description')"
-          :label-width="400"
-        >
-          <NInputNumber
-            class="w-25!"
-            size="small"
-            :min="1"
-            :value="ogs.settings.concurrency"
-            @update:value="(val) => og.setConcurrency(val || 10)"
-          />
-        </SettingsRow>
+        
+
+        
+
+        
 
         <SettingsRow
-          :label="t('settings.ongoingGame.gameDetailsLoadCount.label')"
-          :label-description="
-            t('settings.ongoingGame.gameDetailsLoadCount.description', {
-              count: ogs.settings.gameDetailsLoadCount
-            })
-          "
-          :label-width="400"
-        >
-          <NInputNumber
-            class="w-25!"
-            size="small"
-            :min="0"
-            :value="ogs.settings.gameDetailsLoadCount"
-            @update:value="(val) => og.setGameDetailsLoadCount(val || 0)"
-          />
-        </SettingsRow>
-
-        <SettingsRow
-          :label="t('settings.ongoingGame.matchHistoryTagPreference.label')"
-          :label-description="t('settings.ongoingGame.matchHistoryTagPreference.description')"
-          :label-width="400"
-          :disabled="as.settings.preferredLolSource !== 'sgp'"
-        >
-          <NRadioGroup
-            :value="ogs.settings.matchHistoryTagPreference"
-            @update:value="(val) => og.setMatchHistoryTagPreference(val)"
-            :disabled="as.settings.preferredLolSource !== 'sgp'"
-          >
-            <div class="flex flex-wrap justify-end gap-x-3 gap-y-1">
-              <NRadio value="all">
-                {{ t('settings.ongoingGame.matchHistoryTagPreference.options.all') }}</NRadio
-              >
-              <NRadio value="current">{{
-                t('settings.ongoingGame.matchHistoryTagPreference.options.current')
-              }}</NRadio>
-            </div>
-          </NRadioGroup>
-        </SettingsRow>
-
-        <SettingsRow
+          data-sid="aram.ogLobby"
           :label="t('settings.ongoingGame.queryInLobbyPhase.label')"
           :label-description="t('settings.ongoingGame.queryInLobbyPhase.description')"
           :label-width="400"
@@ -109,6 +65,7 @@
         </SettingsRow>
 
         <SettingsRow
+          data-sid="aram.ogPremade"
           :label="t('settings.ongoingGame.premadeTeamInferMatchCountThreshold.label')"
           :label-description="
             t('settings.ongoingGame.premadeTeamInferMatchCountThreshold.description')
@@ -125,8 +82,9 @@
         </SettingsRow>
       </SettingsSection>
 
-      <SettingsSection :title="t('settings.ongoingGame.titlePlayerCard')">
+      <SettingsSection v-if="part === 'main'" :title="t('settings.ongoingGame.titlePlayerCard')">
         <SettingsRow
+          data-sid="aram.ogChampUsage"
           :label-width="400"
           :label="t('settings.ongoingGame.showChampionUsage.label')"
           :label-description="t('settings.ongoingGame.showChampionUsage.description')"
@@ -149,31 +107,12 @@
           </NRadioGroup>
         </SettingsRow>
 
-        <SettingsRow
-          :label-width="400"
-          :label="t('settings.ongoingGame.showMatchHistoryItemBorder.label')"
-          :label-description="t('settings.ongoingGame.showMatchHistoryItemBorder.description')"
-        >
-          <NSwitch
-            size="small"
-            :value="ogs.settings.showMatchHistoryItemBorder"
-            @update:value="(val) => og.setShowMatchHistoryItemBorder(val)"
-          />
-        </SettingsRow>
+        
+
+        
 
         <SettingsRow
-          :label-width="400"
-          :label="t('settings.ongoingGame.showJunglePathing.label')"
-          :label-description="t('settings.ongoingGame.showJunglePathing.description')"
-        >
-          <NSwitch
-            size="small"
-            :value="ogs.settings.showJunglePathing"
-            @update:value="(val) => og.setShowJunglePathing(val)"
-          />
-        </SettingsRow>
-
-        <SettingsRow
+          data-sid="aram.ogTags"
           :label-width="400"
           :label="t('settings.ongoingGame.playerCardTags.label')"
           align="start"
@@ -418,8 +357,63 @@
           </div>
         </SettingsRow>
       </SettingsSection>
-    </div>
-  </NScrollbar>
+      <SettingsSection v-if="part === 'advanced'" title="对局分析 · 高级">
+        <SettingsRow
+          data-sid="aram.ogConcurrency"
+          :label="t('settings.ongoingGame.concurrency.label')"
+          :label-description="t('settings.ongoingGame.concurrency.description')"
+          :label-width="400"
+        >
+          <NInputNumber
+            class="w-25!"
+            size="small"
+            :min="1"
+            :value="ogs.settings.concurrency"
+            @update:value="(val) => og.setConcurrency(val || 10)"
+          />
+        </SettingsRow>
+        <SettingsRow
+          data-sid="aram.ogDetails"
+          :label="t('settings.ongoingGame.gameDetailsLoadCount.label')"
+          :label-description="
+            t('settings.ongoingGame.gameDetailsLoadCount.description', {
+              count: ogs.settings.gameDetailsLoadCount
+            })
+          "
+          :label-width="400"
+        >
+          <NInputNumber
+            class="w-25!"
+            size="small"
+            :min="0"
+            :value="ogs.settings.gameDetailsLoadCount"
+            @update:value="(val) => og.setGameDetailsLoadCount(val || 0)"
+          />
+        </SettingsRow>
+        <SettingsRow
+          data-sid="aram.ogTagPref"
+          :label="t('settings.ongoingGame.matchHistoryTagPreference.label')"
+          :label-description="t('settings.ongoingGame.matchHistoryTagPreference.description')"
+          :label-width="400"
+          :disabled="as.settings.preferredLolSource !== 'sgp'"
+        >
+          <NRadioGroup
+            :value="ogs.settings.matchHistoryTagPreference"
+            @update:value="(val) => og.setMatchHistoryTagPreference(val)"
+            :disabled="as.settings.preferredLolSource !== 'sgp'"
+          >
+            <div class="flex flex-wrap justify-end gap-x-3 gap-y-1">
+              <NRadio value="all">
+                {{ t('settings.ongoingGame.matchHistoryTagPreference.options.all') }}</NRadio
+              >
+              <NRadio value="current">{{
+                t('settings.ongoingGame.matchHistoryTagPreference.options.current')
+              }}</NRadio>
+            </div>
+          </NRadioGroup>
+        </SettingsRow>
+      </SettingsSection>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -430,9 +424,11 @@ import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
 import { OngoingGameRenderer } from '@renderer-shared/shards/ongoing-game'
 import { useOngoingGameStore } from '@renderer-shared/shards/ongoing-game/store'
 import { useTranslation } from 'i18next-vue'
-import { NCheckbox, NInputNumber, NRadio, NRadioGroup, NScrollbar, NSwitch } from 'naive-ui'
+import { NCheckbox, NInputNumber, NRadio, NRadioGroup, NSwitch } from 'naive-ui'
 
 const { t } = useTranslation()
+
+const { part = 'main' } = defineProps<{ part?: 'main' | 'advanced' }>()
 
 const as = useAppCommonStore()
 const ogs = useOngoingGameStore()

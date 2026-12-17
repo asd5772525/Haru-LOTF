@@ -1,5 +1,5 @@
 <template>
-  <NScrollbar class="h-full">
+  <div>
     <NModal preset="card" size="small" v-model:show="editRuleModalShow" class="max-w-125">
       <template #header>{{ t('settings.debug.lcuEvent.modal.title') }}</template>
       <template #footer>
@@ -226,7 +226,7 @@
         </div>
       </SettingsSection>
     </div>
-  </NScrollbar>
+  </div>
 </template>
 
 <script setup lang="tsx">
@@ -257,7 +257,6 @@ import {
   NFlex,
   NModal,
   NPopover,
-  NScrollbar,
   NTable
 } from 'naive-ui'
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'

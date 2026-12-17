@@ -121,7 +121,7 @@ const progressRailColor = 'color-mix(in oklch, var(--respawn-timer-accent) 24%, 
 
 .respawn-timer-item__countdown {
   color: var(--respawn-timer-accent);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;

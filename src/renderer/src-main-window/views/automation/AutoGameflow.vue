@@ -1,13 +1,15 @@
 <template>
-  <div class="h-full w-full">
-    <NScrollbar class="relative h-full max-w-full" ref="el">
-      <div class="mx-auto flex max-w-[800px] flex-col gap-6 p-6">
+  <!-- 1.6.35：只作为设置页里的分组用，sections 决定显示哪几组（不传 = 全部） -->
+  <div class="flex flex-col gap-6">
         <SettingsSection
+          v-if="show('readyCheck')"
           :title="t('automation.gameflow.sections.readyCheck')"
           :footer="`${t('automation.gameflow.autoAcceptEnabled.footer')} 云顶之弈（独立客户端）也生效：识别到「对局已找到」后替你接受，需要英雄联盟客户端保持登录；云顶确认只有约 10 秒，延迟最多按 6 秒算。接受后主窗口会弹提示。`"
         >
           <SettingsRow
-            :label="t('automation.gameflow.common.enabled')"
+            data-sid="auto.accept"
+            label="自动接受对局"
+            topbar
             :label-description="t('automation.gameflow.autoAcceptEnabled.description')"
             :label-width="260"
           >
@@ -18,6 +20,7 @@
             />
           </SettingsRow>
           <SettingsRow
+            data-sid="auto.acceptDelay"
             :label="t('automation.gameflow.autoAcceptDelaySeconds.label')"
             :label-description="t('automation.gameflow.autoAcceptDelaySeconds.description')"
             :label-width="260"
@@ -33,9 +36,11 @@
           </SettingsRow>
         </SettingsSection>
 
-        <SettingsSection :title="t('automation.gameflow.sections.autoHonor')">
+        <SettingsSection v-if="show('autoHonor')"
+          :title="t('automation.gameflow.sections.autoHonor')">
           <SettingsRow
-            :label="t('automation.gameflow.common.enabled')"
+            data-sid="auto.honor"
+            label="自动点赞"
             :label-description="t('automation.gameflow.autoHonorEnabled.description')"
             :label-width="260"
           >
@@ -47,8 +52,9 @@
           </SettingsRow>
         </SettingsSection>
 
-        <SettingsSection :title="t('automation.gameflow.sections.playAgain')">
-          <SettingsRow :label="t('automation.gameflow.common.enabled')" :label-width="260">
+        <SettingsSection v-if="show('playAgain')"
+          :title="t('automation.gameflow.sections.playAgain')">
+          <SettingsRow data-sid="auto.playAgain" label="自动返回房间" :label-width="260">
             <template #labelDescription>
               <TranslationComponent
                 :translation="t('automation.gameflow.playAgainEnabled.description.full')"
@@ -73,9 +79,11 @@
           </SettingsRow>
         </SettingsSection>
 
-        <SettingsSection :title="t('automation.gameflow.sections.autoMatchmaking')">
+        <SettingsSection v-if="show('autoMatchmaking')"
+          :title="t('automation.gameflow.sections.autoMatchmaking')">
           <SettingsRow
-            :label="t('automation.gameflow.common.enabled')"
+            data-sid="auto.matchmaking"
+            label="自动匹配"
             :label-description="t('automation.gameflow.autoMatchmakingEnabled.description')"
             :label-width="260"
           >
@@ -177,9 +185,11 @@
           </SettingsRow>
         </SettingsSection>
 
-        <SettingsSection :title="t('automation.gameflow.sections.autoReconnect')">
+        <SettingsSection v-if="show('autoReconnect')"
+          :title="t('automation.gameflow.sections.autoReconnect')">
           <SettingsRow
-            :label="t('automation.gameflow.common.enabled')"
+            data-sid="auto.reconnect"
+            label="断线自动重连"
             :label-description="t('automation.gameflow.autoReconnectEnabled.description')"
             :label-width="260"
           >
@@ -191,9 +201,11 @@
           </SettingsRow>
         </SettingsSection>
 
-        <SettingsSection :title="t('automation.gameflow.sections.leader')">
+        <SettingsSection v-if="show('leader')"
+          :title="t('automation.gameflow.sections.leader')">
           <SettingsRow
-            :label="t('automation.gameflow.common.enabled')"
+            data-sid="auto.leader"
+            label="不当房主（自动转交）"
             :label-description="t('automation.gameflow.autoSkipLeaderEnabled.description')"
             :label-width="260"
           >
@@ -205,9 +217,11 @@
           </SettingsRow>
         </SettingsSection>
 
-        <SettingsSection :title="t('automation.gameflow.sections.invitations')">
+        <SettingsSection v-if="show('invitations')"
+          :title="t('automation.gameflow.sections.invitations')">
           <SettingsRow
-            :label="t('automation.gameflow.common.enabled')"
+            data-sid="auto.invitations"
+            label="自动处理房间邀请"
             :label-description="t('automation.gameflow.autoHandleInvitationsEnabled.description')"
             :label-width="260"
           >
@@ -280,7 +294,7 @@
           </SettingsRow>
         </SettingsSection>
 
-        <SettingsSection>
+        <SettingsSection v-if="show('aramTeamSide')">
           <template #header>
             <TooltipWithIcon>
               <span class="text-sm leading-5 font-bold text-black/80 dark:text-white/90">
@@ -299,7 +313,8 @@
             </TooltipWithIcon>
           </template>
           <SettingsRow
-            :label="t('automation.gameflow.common.enabled')"
+            data-sid="aram.teamSide"
+            label="告知队友红蓝方"
             :label-description="t('automation.gameflow.autoSendARAMTeamSideEnabled.description')"
             :label-width="260"
           >
@@ -321,8 +336,6 @@
             </div>
           </SettingsRow>
         </SettingsSection>
-      </div>
-    </NScrollbar>
   </div>
 </template>
 
@@ -343,10 +356,15 @@ import {
   NPopselect,
   NRadio,
   NRadioGroup,
-  NScrollbar,
   NSwitch
 } from 'naive-ui'
 import { computed } from 'vue'
+
+const props = defineProps<{
+  /** 只显示这几组：readyCheck / autoHonor / playAgain / autoMatchmaking / autoReconnect / leader / invitations / aramTeamSide */
+  sections?: string[]
+}>()
+const show = (key: string) => !props.sections || props.sections.includes(key)
 
 const store = useAutoGameflowStore()
 const shard = useInstance(AutoGameflowRenderer)

@@ -8,6 +8,7 @@ import PlayerTabs from '@main-window/views/player-tabs/PlayerTabs.vue'
 import Tft from '@main-window/views/tft/Tft.vue'
 import TftMatchHistory from '@main-window/views/tft/MatchHistory.vue'
 import Toolkit from '@main-window/views/toolkit/Toolkit.vue'
+import { savedWorld, startRoute } from '@main-window/components/topbar/world'
 
 // console.log(import.meta.env.BASE_URL)
 const router = createRouter({
@@ -18,8 +19,8 @@ const router = createRouter({
     {
       path: '/',
       name: 'root',
-      // 打开软件默认进「我的」；进入大乱斗 / 云顶房间时顶栏会自动切过去
-      redirect: { name: 'player-tabs' }
+      // 打开软件进上次用的世界（云顶 → 阵容）；从没用过时进「我的」。进入大乱斗 / 云顶房间时顶栏会自动切过去
+      redirect: () => startRoute(savedWorld())
     },
     {
       name: 'events',

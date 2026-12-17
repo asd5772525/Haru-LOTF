@@ -351,10 +351,44 @@ export function useLoadout() {
     }
   }
 
+  /** 国服掌盟出装写成装备页（1.6.35：出装区「导入装备页」在国服来源时用这个） */
+  const writeItemGroups = async (
+    championId: number,
+    groups: { title: string; items: number[] }[],
+    meta: { uidSuffix: string; position: string; mode: string }
+  ) => {
+    if (!groups.length) return
+    try {
+      const championName = lcs.gameData.championName(championId)
+      await lc.writeItemSetsToDisk([
+        {
+          uid: toItemSetsUid({ championId, mode: meta.mode, region: 'tencent', version: meta.uidSuffix }),
+          title: `[国服] ${championName} - 大乱斗`,
+          sortrank: 0,
+          type: 'global',
+          map: 'any',
+          mode: 'any',
+          blocks: groups.map((g) => ({
+            type: g.title,
+            items: g.items.map((i) => ({ id: restoreRecipe(i).toString(), count: 1 }))
+          })),
+          associatedChampions: [],
+          associatedMaps: [],
+          preferredItemSlots: []
+        }
+      ])
+      message.success(t('opgg.champion.writtenToDisk'))
+    } catch (error) {
+      log.warn(componentName, 'write tencent item sets failed', error)
+      message.warning(t('opgg.champion.writeFileFailedMessage', { error: (error as any).message }))
+    }
+  }
+
   return {
     setSummonerSpells,
     setRunes,
-    writeItemSets
+    writeItemSets,
+    writeItemGroups
   }
 }
 

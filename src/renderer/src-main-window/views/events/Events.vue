@@ -14,10 +14,10 @@
   </nav>
   <ClaimTools v-if="tab === 'claim'" class="ev-body" />
   <NScrollbar v-else-if="tab === 'news'" class="ev-body">
-    <PatchNewsPanel class="mx-auto max-w-[1100px] px-4 pt-3" />
+    <PatchNewsPanel class="la-page pt-3" />
   </NScrollbar>
   <NScrollbar v-else class="ev-body">
-    <div class="events mx-auto max-w-[1100px] px-4">
+    <div class="events la-page">
       <div class="events__head">
         <h2>热点活动</h2>
         <span class="dim small">
@@ -230,7 +230,7 @@ onMounted(() => loadActivities())
 .ev-tab__n {
   padding: 0 5px;
   border-radius: 8px;
-  font-size: 11px;
+  font-size: 12px;
   color: #1a1408;
   background: #7fe0b8;
 }
@@ -250,7 +250,7 @@ onMounted(() => loadActivities())
 .filter__n {
   padding: 0 5px;
   border-radius: 8px;
-  font-size: 11px;
+  font-size: 12px;
   color: #1a1408;
   background: #7fe0b8;
 }
@@ -365,7 +365,7 @@ onMounted(() => loadActivities())
   padding: 1px 7px;
   border-radius: 6px;
   background: rgba(0, 0, 0, 0.7);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--la-gold-2);
 }
@@ -383,7 +383,7 @@ onMounted(() => loadActivities())
 }
 
 .card__title {
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.4;
   color: #fff;
 }
@@ -423,7 +423,7 @@ onMounted(() => loadActivities())
 .claimed-badge {
   padding: 0 6px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 18px;
   white-space: nowrap;
 }
@@ -445,7 +445,7 @@ onMounted(() => loadActivities())
   align-items: center;
   gap: 6px;
   margin-top: 6px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--la-dim);
 }
 .card__src {
@@ -462,7 +462,7 @@ onMounted(() => loadActivities())
   border-radius: 10px;
   background: transparent;
   color: var(--la-gold-2);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
   cursor: pointer;
 }

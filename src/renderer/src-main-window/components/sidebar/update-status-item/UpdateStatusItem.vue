@@ -340,7 +340,7 @@ const progressRailColor = 'color-mix(in oklch, var(--update-status-accent) 24%, 
   gap: 6px;
   margin-top: 6px;
   color: rgba(0, 0, 0, 0.68);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -354,7 +354,7 @@ const progressRailColor = 'color-mix(in oklch, var(--update-status-accent) 24%, 
   gap: 12px;
   margin-top: 6px;
   color: rgba(0, 0, 0, 0.72);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 

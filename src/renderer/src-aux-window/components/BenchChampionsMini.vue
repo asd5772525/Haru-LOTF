@@ -11,20 +11,22 @@
           :disabled="!hasTooltip(lcs.champSelect.currentChampion || -1)"
         >
           <template #trigger>
-            <div class="relative">
+            <div
+              class="mi mi--cur"
+              :class="heroInfo(lcs.champSelect.currentChampion || -1)?.verdict"
+            >
               <ChampionIcon
-                class="size-9 cursor-default rounded-full border border-black/10 dark:border-white/10"
-                :class="
-                  getChampionImageClass(
-                    championAdjustment(lcs.champSelect.currentChampion || -1)?.overallEffect
-                  )
-                "
+                class="mi__img size-9 cursor-default rounded-full"
                 :champion-id="lcs.champSelect.currentChampion || -1"
               />
               <span
+                v-if="patchDot(lcs.champSelect.currentChampion || -1)"
+                class="mi__pd"
+                :class="patchDot(lcs.champSelect.currentChampion || -1)"
+              />
+              <span
                 v-if="heroInfo(lcs.champSelect.currentChampion || -1)?.label"
-                class="verdict-badge"
-                :class="heroInfo(lcs.champSelect.currentChampion || -1)!.verdict"
+                class="mi__tab"
                 >{{ heroInfo(lcs.champSelect.currentChampion || -1)!.label }}</span
               >
             </div>
@@ -98,7 +100,7 @@
 
       <NDivider vertical />
 
-      <div class="grid grid-cols-5 gap-1">
+      <div class="grid grid-cols-5 gap-x-1 gap-y-[9px]">
         <NTooltip
           raw
           :show-arrow="false"
@@ -110,28 +112,23 @@
           :disabled="!hasTooltip(c.championId)"
         >
           <template #trigger>
-            <div class="relative">
+            <div
+              class="mi"
+              :class="[
+                heroInfo(c.championId)?.verdict,
+                { off: !isChampionSwappable(c.championId) || !canUseBench }
+              ]"
+            >
               <ChampionIcon
-                class="size-8 cursor-pointer rounded-sm border border-black/10 dark:border-white/10"
-                :class="[
-                  getChampionImageClass(
-                    championAdjustment(c.championId)?.overallEffect || 'neutral'
-                  ),
-                  {
-                    'cursor-not-allowed grayscale-[0.8]':
-                      !isChampionSwappable(c.championId) || !canUseBench
-                  }
-                ]"
+                class="mi__img size-8 cursor-pointer rounded-sm"
                 :champion-id="c.championId"
                 @click="() => handleBenchSwapOrPick(c.championId)"
                 @click.right="handleBenchSwapOrPick(c.championId, false)"
               />
-              <span
-                v-if="heroInfo(c.championId)?.label"
-                class="verdict-badge"
-                :class="heroInfo(c.championId)!.verdict"
-                >{{ heroInfo(c.championId)!.label }}</span
-              >
+              <span v-if="patchDot(c.championId)" class="mi__pd" :class="patchDot(c.championId)" />
+              <span v-if="heroInfo(c.championId)?.label" class="mi__tab">{{
+                heroInfo(c.championId)!.label
+              }}</span>
             </div>
           </template>
           <div class="rounded-sm bg-neutral-100 px-2 py-1 dark:bg-neutral-900">
@@ -407,17 +404,10 @@ const message = useMessage()
 const isRerolling = ref(false)
 const isSwappingOrPicking = ref(false)
 
-const getChampionImageClass = (effect?: string) => {
-  switch (effect) {
-    case 'buffed':
-      return 'border-emerald-600 dark:border-emerald-400'
-    case 'nerfed':
-      return 'border-orange-600 dark:border-orange-400'
-    case 'mixed':
-      return 'champion-image-mixed border'
-    default:
-      return ''
-  }
+/** 加强 / 削弱 / 混合：头像右上角 8px 圆点（1.6.35 起取代 1px 绿 / 橙边框，不再和荐 / 慎抢颜色） */
+const patchDot = (championId: number) => {
+  const e = championAdjustment(championId)?.overallEffect
+  return e === 'buffed' ? 'buff' : e === 'nerfed' ? 'nerf' : e === 'mixed' ? 'mid' : ''
 }
 
 const getBalanceValueClass = (effect?: string) => {
@@ -505,36 +495,75 @@ const handleReroll = async (grabBack = false) => {
 </script>
 
 <style scoped>
-.verdict-badge {
+/* 1.6.35 角标：荐 / 慎 = 头像描边 + 底边中间半透明小牌；强弱 = 右上角圆点 */
+.mi {
+  position: relative;
+  width: 32px;
+  height: 32px;
+}
+.mi--cur {
+  width: 36px;
+  height: 36px;
+}
+.mi__img {
+  display: block;
+  box-shadow: 0 0 0 1.5px var(--vc, rgba(255, 255, 255, 0.12));
+}
+.mi.recommended {
+  --vc: #2fbfae;
+}
+.mi.avoid {
+  --vc: #ef5050;
+}
+.mi.off .mi__img {
+  filter: grayscale(0.8);
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+.mi__tab {
   position: absolute;
-  right: -3px;
-  bottom: -3px;
-  min-width: 14px;
-  height: 14px;
-  padding: 0 2px;
+  left: 50%;
+  bottom: 0;
+  transform: translate(-50%, 62%);
+  font-size: 8.5px;
+  line-height: 10px;
+  font-weight: 800;
+  padding: 0 3px;
   border-radius: 3px;
-  font-size: 10px;
-  line-height: 14px;
-  text-align: center;
-  color: #fff;
+  background: rgba(10, 10, 12, 0.78);
+  z-index: 2;
   pointer-events: none;
 }
-
-.verdict-badge.recommended {
-  background-color: #16a34a;
+.mi.recommended .mi__tab {
+  color: #5fe3d4;
+  box-shadow: 0 0 0 1px rgba(63, 208, 194, 0.7);
 }
-
-.verdict-badge.avoid {
-  background-color: #dc2626;
+.mi.avoid .mi__tab {
+  color: #ff8a8a;
+  box-shadow: 0 0 0 1px rgba(255, 107, 107, 0.7);
 }
-
-.champion-image-mixed {
-  border-style: solid;
-  border-width: 1px;
-  border-image: linear-gradient(to bottom right, rgb(0, 161, 67) 50%, rgb(181, 75, 0) 50%) 1;
-
-  [data-theme='dark'] & {
-    border-image: linear-gradient(to bottom right, rgb(16, 185, 129) 50%, rgb(251, 146, 60) 50%) 1;
-  }
+.mi__pd {
+  position: absolute;
+  right: -3px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px #151517;
+  z-index: 2;
+  pointer-events: none;
+}
+.mi--cur .mi__pd {
+  right: 1px;
+  top: 1px;
+}
+.mi__pd.buff {
+  background: #3fd0c2;
+}
+.mi__pd.nerf {
+  background: #ff6b6b;
+}
+.mi__pd.mid {
+  background: linear-gradient(135deg, #3fd0c2 50%, #ff6b6b 50%);
 }
 </style>
