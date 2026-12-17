@@ -1,6 +1,6 @@
 <template>
-  <!-- 左上角 Haru 图标弹出的菜单：状态一眼看 + 设置和零散的常用操作（设置只有这一个入口） -->
-  <div class="hm" role="menu" @keydown.esc.stop="emit('close')">
+  <!-- Haru 菜单：状态一眼看 + 设置和零散的常用操作（设置只有这一个入口）。1.6.38 起挂在右上「我的」旁的 ▾ 上 -->
+  <div class="hm" :class="{ 'hm--right': anchor === 'right' }" role="menu" @keydown.esc.stop="emit('close')">
     <div class="hm__head">
       <img :src="logo" alt="" class="hm__logo" />
       <div class="min-w-0 flex-1">
@@ -79,6 +79,8 @@ export type HaruMenuAction =
   | 'release'
 
 defineProps<{
+  /** 菜单挂在哪边：right = 「我的」旁的 ▾（1.6.38） */
+  anchor?: 'left' | 'right'
   version: string
   newVersion: string | null
   lcu: { light: string; text: string }
@@ -114,6 +116,11 @@ const act = (a: HaruMenuAction) => emit('action', a)
     opacity: 0;
     transform: translateY(-4px);
   }
+}
+.hm--right {
+  top: calc(100% + 8px);
+  left: auto;
+  right: 0;
 }
 .hm__head {
   display: flex;

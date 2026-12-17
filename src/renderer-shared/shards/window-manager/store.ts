@@ -1,4 +1,5 @@
 import { DownloadTask, MainWindowCloseAction } from '@shared/shards/window-manager'
+import type { AramOverlayAugments } from '@shared/haru/aram-build'
 import type { OverlayLineup } from '@shared/tft/lineup-insights'
 import { defineStore } from 'pinia'
 import { ref, shallowReactive, shallowRef } from 'vue'
@@ -132,7 +133,9 @@ export const useTftOverlayWindowStore = defineStore(
       lineup: null as OverlayLineup | null,
       prevLineupShortcut: null as string | null,
       nextLineupShortcut: null as string | null,
-      cycle: [] as OverlayLineup[]
+      cycle: [] as OverlayLineup[],
+      /** 1.6.38 大乱斗推荐海克斯快照 */
+      aramAugments: null as AramOverlayAugments | null
     })
 
     const basicWindowState = useBasicWindowStates()

@@ -1,5 +1,43 @@
 <template>
   <div class="ov" :class="{ 'is-through': s.settings.clickThrough }">
+    <!-- 1.6.38：大乱斗推荐海克斯（只显示，不点击游戏） -->
+    <template v-if="aram">
+      <div class="ov-head">
+        <img v-if="aram.championIcon" class="ova-champ" :src="aram.championIcon" draggable="false" />
+        <span class="ov-name">{{ aram.championName }} · 推荐海克斯</span>
+        <span class="ov-spacer" />
+        <span class="ov-actions" @mouseenter="hoverControls(true)" @mouseleave="hoverControls(false)">
+          <button
+            class="ov-btn"
+            :class="{ 'is-active': s.settings.clickThrough }"
+            :title="s.settings.clickThrough ? '点一下关闭鼠标穿透' : '开启鼠标穿透（点击会落到游戏里，按钮仍可点）'"
+            @click="toggleThrough"
+          >
+            {{ s.settings.clickThrough ? '穿透中' : '穿透' }}
+          </button>
+          <button class="ov-btn" title="隐藏（Alt+Shift+T 可再打开）" @click="wm.tftOverlayWindow.hide()">✕</button>
+        </span>
+      </div>
+      <div class="ova-body">
+        <section v-for="g in aram.groups" :key="g.rarity" class="ova-group" :class="`is-${g.rarity}`">
+          <div class="ov-sec-title">{{ g.label }}</div>
+          <div v-for="a in g.items" :key="a.id" class="ova-row">
+            <span class="ova-tier" :class="`t${Math.min(a.tier, 3)}`">{{ a.tierLetter }}</span>
+            <img v-if="a.icon" class="ova-icon" :src="a.icon" draggable="false" />
+            <span v-else class="ova-icon ova-icon--empty" />
+            <div class="ova-text">
+              <b>{{ a.name }}</b>
+              <small>{{ a.reason }}</small>
+            </div>
+          </div>
+        </section>
+      </div>
+      <div class="ov-foot">
+        {{ aram.source === 'opgg' ? 'OP.GG 海克斯大乱斗' : '国服掌盟海克斯大乱斗' }}{{ aram.statDate ? ` · ${aram.statDate}` : '' }}
+        · 只显示，不点击游戏 · Alt+Shift+T 开关
+      </div>
+    </template>
+    <template v-else>
     <div class="ov-head">
       <span v-if="lineup?.quality" class="ov-q">{{ lineup.quality }}</span>
       <span class="ov-name" :title="lineup?.name">{{ lineup?.name ?? '云顶小窗' }}</span>
@@ -177,6 +215,8 @@
       只显示你选定的阵容，不读取游戏画面。游戏需用「无边框」模式，全屏独占时看不到小窗。
     </div>
 
+    </template>
+
     <!-- 右下角拖动调整大小（透明窗口不能拖边框） -->
     <div
       class="ov-grip"
@@ -197,6 +237,8 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 const s = useTftOverlayWindowStore()
 const wm = useInstance(WindowManagerRenderer)
 const lineup = computed(() => s.settings.lineup)
+/** 1.6.38：有大乱斗海克斯快照时显示海克斯 */
+const aram = computed(() => s.settings.aramAugments)
 
 const COST_COLORS: Record<number, string> = {
   1: '#9aa4af',
@@ -318,6 +360,84 @@ const stages = computed(() => {
 </script>
 
 <style>
+.ova-champ {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(212, 175, 55, 0.6);
+  margin-right: 6px;
+}
+.ova-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 10px 6px;
+}
+.ova-group + .ova-group {
+  margin-top: 6px;
+}
+.ova-group.is-kPrismatic .ov-sec-title {
+  color: #e7b6ff;
+}
+.ova-group.is-kGold .ov-sec-title {
+  color: #f0c75e;
+}
+.ova-group.is-kSilver .ov-sec-title {
+  color: #c9d3dc;
+}
+.ova-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+.ova-tier {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #111;
+  background: #9aa4af;
+}
+.ova-tier.t0 {
+  background: #ffb93b;
+}
+.ova-tier.t1 {
+  background: #c440da;
+  color: #fff;
+}
+.ova-tier.t2 {
+  background: #0b8bd6;
+  color: #fff;
+}
+.ova-icon {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.ova-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.ova-text b {
+  font-size: 13px;
+  color: #ece6d6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ova-text small {
+  font-size: 12px;
+  color: rgba(236, 230, 214, 0.7);
+}
 html,
 body,
 #app {

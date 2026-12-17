@@ -140,6 +140,38 @@
     </div>
 
     <div class="cs__side">
+      <!-- 1.6.38：推荐海克斯直接放在选人页最上面（S→C，按品质分组，带简短理由）；对局中同一份显示在置顶小窗 -->
+      <section class="la-card side augs">
+        <div class="eyebrow mb-2 flex items-center">
+          推荐海克斯
+          <span v-if="myChampionId" class="dim ml-1">· {{ championName(myChampionId) }}</span>
+          <div class="flex-1" />
+          <span v-if="augStatDate || augSource" class="dim augs__src">
+            {{ augSource === 'opgg' ? 'OP.GG' : '国服' }}{{ augStatDate ? ` ${augStatDate}` : '' }}
+          </span>
+        </div>
+        <div v-if="!myChampionId" class="dim">选好英雄后显示</div>
+        <div v-else-if="augLoading" class="dim">正在加载海克斯排行…</div>
+        <div v-else-if="!augGroups.length" class="dim">这个英雄暂时没有海克斯数据</div>
+        <template v-else>
+          <div v-for="g in augGroups" :key="g.rarity" class="augs__group" :class="`is-${g.rarity}`">
+            <div class="augs__label">{{ g.label }}</div>
+            <div v-for="a in g.items" :key="a.id" class="augs__row" v-tip="a.reason">
+              <span class="augs__tier" :class="`t${Math.min(a.tier, 3)}`">{{ a.tierLetter }}</span>
+              <img v-if="a.icon" class="augs__icon" :src="a.icon" alt="" draggable="false" />
+              <span v-else class="augs__icon" />
+              <div class="min-w-0 flex-1">
+                <div class="augs__name">{{ a.name }}</div>
+                <div class="augs__why">{{ a.reason }}</div>
+              </div>
+            </div>
+          </div>
+          <div class="dim augs__foot">
+            {{ aramAugmentOverlayEnabled ? '对局开始后会在游戏上方置顶显示（Alt+Shift+T 开关）' : '对局中置顶显示已关闭（设置 › 大乱斗）' }}
+          </div>
+        </template>
+      </section>
+
       <!-- 出装 / 符文 / 海克斯强化：都在「英雄出装 · 海克斯搭配」页签（同一套布局），这里只留入口 -->
       <section class="la-card side buildlink">
         <div class="eyebrow mb-2">出装与海克斯</div>
@@ -197,8 +229,12 @@ import { useMessage } from 'naive-ui'
 import { useRouter } from 'vue-router'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 
+import { myChampSelectChampionId } from '@shared/haru/aram-champ-select'
+
 import { useOpgg } from '../opgg/context'
 import { useChampionPool } from './use-champion-pool'
+import { useAramAugmentPicks } from './use-aram-augment-picks'
+import { aramAugmentOverlayEnabled } from '@main-window/composables/haru-prefs'
 
 defineOptions({ name: 'AramChampSelect' })
 const emit = defineEmits<{ 'open-build': [] }>()
@@ -227,7 +263,17 @@ const {
   reroll
 } = useAramBench()
 
-const myChampionId = computed(() => lcs.champSelect.currentChampion || null)
+// 1.6.38：myTeam 里自己的英雄优先（替补席换英雄 / 重随立刻更新），和出装区同一来源
+const myChampionId = computed(() =>
+  myChampSelectChampionId(lcs.champSelect.session as any, lcs.champSelect.currentChampion)
+)
+// 1.6.38 推荐海克斯
+const {
+  groups: augGroups,
+  loading: augLoading,
+  source: augSource,
+  statDate: augStatDate
+} = useAramAugmentPicks(myChampionId, 3)
 // 我的大乱斗英雄池：替补席 / 重随里常玩、胜率高的英雄标出来
 const { pool: championPool, isInPool } = useChampionPool()
 const poolText = (id: number) => {
@@ -799,4 +845,75 @@ onUnmounted(() => window.clearInterval(resyncTimer))
 
 
 
+.augs__src {
+  font-size: 12px;
+}
+.augs__group + .augs__group {
+  margin-top: 8px;
+}
+.augs__label {
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+.augs__group.is-kPrismatic .augs__label {
+  color: #e7b6ff;
+}
+.augs__group.is-kGold .augs__label {
+  color: #f0c75e;
+}
+.augs__group.is-kSilver .augs__label {
+  color: #c9d3dc;
+}
+.augs__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+.augs__tier {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #111;
+  background: #9aa4af;
+}
+.augs__tier.t0 {
+  background: #ffb93b;
+}
+.augs__tier.t1 {
+  background: #c440da;
+  color: #fff;
+}
+.augs__tier.t2 {
+  background: #0b8bd6;
+  color: #fff;
+}
+.augs__icon {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.augs__name {
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.augs__why {
+  font-size: 12px;
+  color: rgba(236, 230, 214, 0.74);
+}
+.augs__foot {
+  margin-top: 8px;
+  font-size: 12px;
+}
 </style>

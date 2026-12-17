@@ -1,3 +1,4 @@
+import type { AramOverlayAugments } from '@shared/haru/aram-build'
 import type { OverlayLineup } from '@shared/tft/lineup-insights'
 
 import { BaseAkariWindowRenderer } from './base-akari-window'
@@ -212,6 +213,15 @@ export class AkariTftOverlayWindow extends BaseAkariWindowRenderer<
     return this._context.setting.set(
       MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW,
       'lineup',
+      value ? JSON.parse(JSON.stringify(value)) : null
+    )
+  }
+
+  /** 1.6.38：写入 / 清空大乱斗推荐海克斯快照（不为空时小窗显示海克斯） */
+  setAramAugments(value: AramOverlayAugments | null) {
+    return this._context.setting.set(
+      MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW,
+      'aramAugments',
       value ? JSON.parse(JSON.stringify(value)) : null
     )
   }

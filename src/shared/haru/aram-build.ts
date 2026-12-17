@@ -235,3 +235,76 @@ export function augmentPlainText(html: string | null | undefined): string {
     .replace(/\n\s*\n+/g, '\n')
     .trim()
 }
+
+// ===== 1.6.38 推荐海克斯（选人页卡片 / 对局置顶小窗）=====
+
+export interface AugmentPick {
+  id: number
+  name: string
+  /** 已解析好的图片地址（可直接给 <img>）；没有为 null */
+  icon: string | null
+  rarity: AugmentRarity
+  tier: number
+  tierLetter: string
+  /** 简短理由，例如「S 级 · 同品质第 1 · 选取率 12.3%」 */
+  reason: string
+}
+
+export interface AugmentPickGroup {
+  rarity: AugmentRarity
+  label: string
+  items: AugmentPick[]
+}
+
+/** 置顶小窗里的大乱斗海克斯快照（主窗口写入，小窗只读） */
+export interface AramOverlayAugments {
+  championId: number
+  championName: string
+  championIcon: string | null
+  source: 'tencent' | 'opgg' | null
+  statDate: string | null
+  groups: AugmentPickGroup[]
+  /** 写入时间 */
+  at: number
+  gameId: number | null
+}
+
+/**
+ * 每个品质取前 perRarity 个（S→C，同级按原排名），棱彩 → 黄金 → 白银；
+ * 理由 = 等级 + 同品质名次 + 选取率（有就写）
+ */
+export function pickAugmentsByTier<T extends { id: number; tier: number; popular?: number | null }>(
+  augs: readonly T[],
+  opts: {
+    rarityOf: (id: number) => string | null | undefined
+    nameOf: (id: number) => string
+    iconOf?: (id: number) => string | null
+    perRarity?: number
+  }
+): AugmentPickGroup[] {
+  const per = opts.perRarity ?? 4
+  const out: AugmentPickGroup[] = []
+  for (const tab of AUGMENT_RARITY_TABS) {
+    const list = augmentsOfRarity(augs, opts.rarityOf, tab.key).slice(0, per)
+    if (!list.length) continue
+    out.push({
+      rarity: tab.key,
+      label: tab.label,
+      items: list.map((a, i) => {
+        const letter = AUGMENT_TIER_LETTER[Math.max(0, a.tier)] ?? '?'
+        const parts = [`${letter} 级`, `同品质第 ${i + 1}`]
+        if (a.popular != null && a.popular > 0) parts.push(`选取率 ${Number(a.popular).toFixed(1)}%`)
+        return {
+          id: a.id,
+          name: opts.nameOf(a.id),
+          icon: opts.iconOf?.(a.id) ?? null,
+          rarity: tab.key,
+          tier: a.tier,
+          tierLetter: letter,
+          reason: parts.join(' · ')
+        }
+      })
+    })
+  }
+  return out
+}

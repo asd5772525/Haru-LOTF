@@ -18,13 +18,19 @@
       <TopBar />
 
       <div class="app-frame__right-content" ref="contentEl">
-        <RouterView v-slot="{ Component }">
-          <Transition name="la-page">
-            <KeepAlive>
-              <component :is="Component" />
-            </KeepAlive>
-          </Transition>
-        </RouterView>
+        <!-- 1.6.39：两个客户端都没连上时，两个世界先显示未连接默认页（页面照常加载在下面，连上立刻切回） -->
+        <div v-show="!showDisconnectedHome" class="app-frame__routes" :inert="showDisconnectedHome || undefined">
+          <RouterView v-slot="{ Component }">
+            <Transition name="la-page">
+              <KeepAlive>
+                <component :is="Component" />
+              </KeepAlive>
+            </Transition>
+          </RouterView>
+        </div>
+        <Transition name="dh-fade">
+          <DisconnectedHome v-if="showDisconnectedHome" class="app-frame__home" />
+        </Transition>
       </div>
     </div>
 
@@ -53,6 +59,8 @@
 
 <script setup lang="ts">
 import FirstRunGate from './components/FirstRunGate.vue'
+import DisconnectedHome from '@main-window/views/home/DisconnectedHome.vue'
+import { useDisconnectedHomeGate } from '@main-window/views/home/use-disconnected-home'
 import HaruToasts from '@renderer-shared/components/haru-hints/HaruToasts.vue'
 import { useHaruBackground } from '@main-window/composables/useHaruBackground'
 import { useEnterConfirm } from '@main-window/composables/useEnterConfirm'
@@ -89,6 +97,8 @@ useEnterConfirm()
 useTftDataAutoSync()
 // 小窗快捷键切换阵容：同步「收藏 + 我的阵容」列表给主进程
 useOverlayCycleSync()
+// 1.6.39 未连接默认页
+const showDisconnectedHome = useDisconnectedHomeGate()
 
 // 列表密度：写到根元素，CSS 变量据此切换
 const muiStore = useMainWindowUiStore()
@@ -177,9 +187,20 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
     overflow: hidden;
 
     .app-frame__right-content {
+      position: relative;
       height: 0;
       flex: 1;
       overflow: hidden;
+    }
+
+    .app-frame__routes {
+      height: 100%;
+    }
+
+    .app-frame__home {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
     }
   }
 
@@ -238,5 +259,23 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
 .bg-fade-enter-to,
 .bg-fade-leave-from {
   opacity: 0.08;
+}
+</style>
+
+<style>
+/* 1.6.39 未连接默认页淡入淡出 */
+.dh-fade-enter-active,
+.dh-fade-leave-active {
+  transition: opacity 0.25s ease;
+}
+.dh-fade-enter-from,
+.dh-fade-leave-to {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dh-fade-enter-active,
+  .dh-fade-leave-active {
+    transition: none;
+  }
 }
 </style>

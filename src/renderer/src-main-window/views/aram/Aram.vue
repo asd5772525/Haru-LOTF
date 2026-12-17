@@ -10,7 +10,7 @@
           <button class="haru-subnav__tab" :class="{ 'is-on': csTab === 'build' }" @click="pickCsTab('build')">
             英雄出装 · 海克斯搭配
           </button>
-          <span class="haru-subnav__hint">英雄定下来 2 秒后自动切到出装；换英雄可随时点回「选人」</span>
+          <span class="haru-subnav__hint">英雄定下来后自动切到出装（换英雄 / 重随也会跟着切）；可随时点回「选人」</span>
         </nav>
         <div class="aram__body">
           <NScrollbar v-if="csTab === 'pick'" class="h-full">
@@ -70,6 +70,19 @@ import AramChampionPool from './AramChampionPool.vue'
 import AramChampSelect from './AramChampSelect.vue'
 import AramMayhemRanking from './AramMayhemRanking.vue'
 import { ARAM_MODES } from './modes'
+import { useAramAugmentPicks } from './use-aram-augment-picks'
+import { aramAugmentOverlayEnabled } from '@main-window/composables/haru-prefs'
+import { useInstance } from '@renderer-shared/shards'
+import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
+import { useTftOverlayWindowStore } from '@renderer-shared/shards/window-manager/store'
+import {
+  CS_JUMP_DELAY_MS,
+  type CsViewState,
+  csOnChampion,
+  csOnManualTab,
+  initialCsView,
+  myChampSelectChampionId
+} from '@shared/haru/aram-champ-select'
 
 defineOptions({ name: 'AramPage' })
 
@@ -93,31 +106,70 @@ const inAramChampSelect = computed(
 )
 
 // 选人：英雄定下来后自动切到「英雄出装」（用户手动点回「选人」后，这个英雄不再自动切）
-const csTab = ref<'pick' | 'build'>('pick')
-const myChampionId = computed(() => lcs.champSelect.currentChampion || 0)
-let manualFor: number | null = null
+// 1.6.38：英雄 id 改用 myChampSelectChampionId（myTeam 优先），替补席换英雄 / 重随也能跟上；逻辑见 @shared/haru/aram-champ-select
+const csState = ref<CsViewState>(initialCsView())
+const csTab = computed(() => csState.value.tab)
+const myChampionId = computed(
+  () => myChampSelectChampionId(lcs.champSelect.session as any, lcs.champSelect.currentChampion) || 0
+)
 let jumpTimer: ReturnType<typeof setTimeout> | null = null
 const pickCsTab = (t: 'pick' | 'build') => {
-  csTab.value = t
-  if (t === 'pick') manualFor = myChampionId.value
+  if (jumpTimer) clearTimeout(jumpTimer)
+  csState.value = csOnManualTab(csState.value, t, myChampionId.value)
 }
 watch(
   [inAramChampSelect, myChampionId],
   ([inCs, id]) => {
     if (jumpTimer) clearTimeout(jumpTimer)
-    if (!inCs) {
-      csTab.value = 'pick'
-      manualFor = null
-      return
-    }
-    if (!id || manualFor === id) return
+    jumpTimer = null
+    const r = csOnChampion(csState.value, inCs, id)
+    csState.value = r.state
+    if (!r.jump) return
     jumpTimer = setTimeout(() => {
-      if (inAramChampSelect.value && myChampionId.value === id && manualFor !== id) csTab.value = 'build'
-    }, 2000)
+      jumpTimer = null
+      if (inAramChampSelect.value && myChampionId.value === id && csState.value.manualFor !== id)
+        csState.value = { ...csState.value, tab: 'build' }
+    }, CS_JUMP_DELAY_MS)
   },
   { immediate: true }
 )
 onBeforeUnmount(() => jumpTimer && clearTimeout(jumpTimer))
+
+// 1.6.38：推荐海克斯 → 对局置顶小窗（只显示）。选人里英雄定下来、海克斯数据到了就写快照；回到大厅清空
+const wm = useInstance(WindowManagerRenderer)
+const tows = useTftOverlayWindowStore()
+const csChampionRef = computed(() => (inAramChampSelect.value ? myChampionId.value || null : null))
+const { snapshot: augmentSnapshot, groups: augmentGroups } = useAramAugmentPicks(csChampionRef, 4, opgg)
+watch(
+  [csChampionRef, augmentGroups, aramAugmentOverlayEnabled],
+  () => {
+    if (!aramAugmentOverlayEnabled.value) {
+      if (tows.settings.aramAugments) void wm.tftOverlayWindow.setAramAugments(null)
+      return
+    }
+    if (!csChampionRef.value) return
+    const snap = augmentSnapshot(lcs.gameflow.session?.gameData?.gameId ?? null)
+    if (snap) void wm.tftOverlayWindow.setAramAugments(snap)
+  },
+  { deep: false }
+)
+const ARAM_FLOW_PHASES = new Set([
+  'ChampSelect',
+  'GameStart',
+  'InProgress',
+  'Reconnect',
+  'WaitingForStats',
+  'PreEndOfGame',
+  'EndOfGame'
+])
+watch(
+  () => [lcs.gameflow.phase, lcs.gameflow.session?.gameData?.queue?.gameMode] as const,
+  ([phase, mode]) => {
+    const inAramFlow = ARAM_MODES.has(mode ?? '') && ARAM_FLOW_PHASES.has(phase ?? '')
+    if (!inAramFlow && tows.settings.aramAugments) void wm.tftOverlayWindow.setAramAugments(null)
+  },
+  { immediate: true }
+)
 
 /** 胜率榜点英雄：切到出装页，用大乱斗数据打开这个英雄 */
 const openChampion = async (championId: number) => {

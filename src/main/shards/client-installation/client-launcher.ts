@@ -1,8 +1,11 @@
+import { dialog } from 'electron'
 import cp from 'node:child_process'
+import fs from 'node:fs'
 import util from 'node:util'
 
 import type { ClientInstallationMainContext } from './context'
 import { shouldAllowWindowsOnlyLaunch } from './platform'
+import { WEGAME_REG_KEYS, firstExisting, parseRegQueryValue, wegameCandidates } from './wegame'
 
 const execFileAsync = util.promisify(cp.execFile)
 
@@ -55,6 +58,65 @@ export class ClientInstallationLauncher {
     }
 
     return this._spawnDetachedShell(this._context.state.weGameExecutablePath, 'WeGame client')
+  }
+
+  /** 1.6.38：找 wegame.exe（手动路径 → 已检测 → 注册表 InstallPath → 常见目录） */
+  async resolveWeGamePath(customPath?: string | null) {
+    if (!shouldAllowWindowsOnlyLaunch()) return null
+    const regInstallPaths: string[] = []
+    for (const key of WEGAME_REG_KEYS) {
+      try {
+        const { stdout } = await execFileAsync('reg', ['query', key, '/v', 'InstallPath'], {
+          windowsHide: true,
+          timeout: 3000
+        })
+        const v = parseRegQueryValue(String(stdout))
+        if (v) regInstallPaths.push(v)
+      } catch {
+        // 没有这个键
+      }
+    }
+    const candidates = wegameCandidates({
+      custom: customPath,
+      detected: this._context.state.weGameExecutablePath,
+      regInstallPaths,
+      drives: ['C:', 'D:', 'E:', 'F:', 'G:']
+    })
+    return firstExisting(candidates, async (p) => {
+      try {
+        await fs.promises.access(p)
+        return true
+      } catch {
+        return false
+      }
+    })
+  }
+
+  /** 顶栏 Haru 图标：启动 WeGame（已开着时 WeGame 自己是单实例，会把已有窗口带到前面） */
+  async launchWeGameAuto(customPath?: string | null) {
+    if (!shouldAllowWindowsOnlyLaunch()) {
+      return { ok: false as const, reason: 'unsupported' as const }
+    }
+    const p = await this.resolveWeGamePath(customPath)
+    if (!p) return { ok: false as const, reason: 'not-found' as const }
+    try {
+      await this._spawnDetachedShell(p, 'WeGame client (haru)')
+      this._context.logger.info('Launched WeGame', p)
+      return { ok: true as const, path: p }
+    } catch (e: any) {
+      return { ok: false as const, reason: 'spawn-failed' as const, path: p, error: String(e?.message ?? e) }
+    }
+  }
+
+  /** 设置里「WeGame 路径 › 选择」 */
+  async pickWeGamePath() {
+    const r = await dialog.showOpenDialog({
+      title: '选择 WeGame 程序（wegame.exe）',
+      properties: ['openFile'],
+      filters: [{ name: 'WeGame', extensions: ['exe'] }]
+    })
+    if (r.canceled || !r.filePaths[0]) return null
+    return r.filePaths[0]
   }
 
   async launchDefaultRiotClient() {

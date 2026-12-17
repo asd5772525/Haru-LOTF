@@ -1,33 +1,16 @@
 <template>
   <header ref="barEl" class="topbar" :class="{ 'is-mac': as.isMacOS }">
+    <!-- 1.6.38：左上角 Haru 图标 = 启动 WeGame；原来的 Haru 菜单（设置、更新、自检…）移到右边「我的」旁的 ▾ -->
     <button
-      ref="brandEl"
-      v-tip="menuOpen ? null : 'Haru 菜单\n设置（Ctrl+,）、检查更新、自检与诊断、重新连接客户端'"
+      v-tip="{ title: '启动 WeGame', body: '已经开着会切到 WeGame 窗口。找不到时可在「设置 › 通用 › WeGame 路径」手动选择' }"
       class="brand"
-      :class="{ 'is-open': menuOpen }"
-      aria-haspopup="menu"
-      :aria-expanded="menuOpen"
-      @click.stop="menuOpen = !menuOpen"
+      :class="{ 'is-busy': wegameLaunching }"
+      aria-label="启动 WeGame"
+      @click="launchWeGame"
     >
       <img :src="logo" alt="" />
-      <i v-if="hasNewVersion || selfCheckFailed" class="brand__dot" :class="{ 'is-red': !hasNewVersion }" aria-hidden="true" />
       <span>HARU</span>
-      <svg class="brand__chev" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
     </button>
-    <HaruMenu
-      v-if="menuOpen"
-      ref="menuEl"
-      :version="as.version"
-      :new-version="hasNewVersion ? (sus.releaseInfo?.version ?? null) : null"
-      :lcu="lcuState"
-      :tft="tftState"
-      :auto-accept="autoAcceptMenu"
-      :checking="sus.isCheckingUpdates"
-      :exporting="exporting"
-      :self-check-failed="selfCheckFailed"
-      @close="menuOpen = false"
-      @action="onMenuAction"
-    />
     <SelfCheckModal v-model:show="showSelfCheck" />
 
     <!-- 两个世界 -->
@@ -127,9 +110,10 @@
       <b class="switch" />自动选人
     </button>
 
-    <!-- 我的 -->
+    <!-- 我的：主按钮进「我的」页；▾ 是 Haru 菜单（设置 Ctrl+,、检查更新、自检与诊断、重新连接…，1.6.38 从左上角图标移过来） -->
+    <div class="me-wrap">
     <button
-      v-tip="{ title: '我的', body: '战绩、对局、客户端工具' }"
+      v-tip="{ title: '我的', body: '战绩、对局、客户端工具；▾ 里是设置、更新和自检' }"
       class="me"
       :class="{ 'is-on': isMeRoute }"
       @click="goMe"
@@ -154,6 +138,35 @@
       </span>
       <i class="me__dot" :class="{ 'is-off': !lcs.isConnected }" />
     </button>
+    <button
+      ref="menuBtnEl"
+      v-tip="menuOpen ? null : { title: 'Haru 菜单', body: '设置（Ctrl+,）、检查更新、自检与诊断、重新连接客户端' }"
+      class="me__caret"
+      :class="{ 'is-open': menuOpen }"
+      aria-haspopup="menu"
+      :aria-expanded="menuOpen"
+      aria-label="Haru 菜单"
+      @click.stop="menuOpen = !menuOpen"
+    >
+      <i v-if="hasNewVersion || selfCheckFailed" class="me__badge" :class="{ 'is-red': !hasNewVersion }" aria-hidden="true" />
+      <svg viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+    </button>
+    <HaruMenu
+      v-if="menuOpen"
+      ref="menuEl"
+      anchor="right"
+      :version="as.version"
+      :new-version="hasNewVersion ? (sus.releaseInfo?.version ?? null) : null"
+      :lcu="lcuState"
+      :tft="tftState"
+      :auto-accept="autoAcceptMenu"
+      :checking="sus.isCheckingUpdates"
+      :exporting="exporting"
+      :self-check-failed="selfCheckFailed"
+      @close="menuOpen = false"
+      @action="onMenuAction"
+    />
+    </div>
 
     <AutoAcceptDiagCard
       v-if="diagFrom"
@@ -190,11 +203,11 @@ import { useRespawnTimerStore } from '@renderer-shared/shards/respawn-timer/stor
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import { useTftOverlayWindowStore } from '@renderer-shared/shards/window-manager/store'
 import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
-import { TFT_CLIENT_NAMESPACE, type TftClientStatus } from '@shared/haru/tft-client'
+import { TFT_CLIENT_NAMESPACE } from '@shared/haru/tft-client'
 import { toast } from '@renderer-shared/components/haru-hints/toast'
 import { vTip } from '@renderer-shared/components/haru-hints/tip'
-import { onClickOutside, useEventListener, useIntervalFn } from '@vueuse/core'
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { onClickOutside, useEventListener } from '@vueuse/core'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useMainWindowAppContext } from '@main-window/context'
@@ -207,6 +220,10 @@ import HaruMenu, { type HaruMenuAction } from './HaruMenu.vue'
 import SelfCheckModal from '../SelfCheckModal.vue'
 import { openWhatsNew } from '../help/help-state'
 import { useUpdateActions } from '@main-window/composables/useUpdateActions'
+import { onTftAcceptedSound, useConnectChime } from '@main-window/composables/useConnectChime'
+import { useWeGame } from '@main-window/composables/useWeGame'
+import { useTftClientStatus } from '@main-window/composables/useTftClientStatus'
+import { browseOffline } from '@main-window/views/home/use-disconnected-home'
 import { SimpleNotificationsRenderer } from '@main-window/shards/simple-notifications'
 import { LeagueClientRenderer } from '@renderer-shared/shards/league-client'
 import { useLeagueClientUxStore } from '@renderer-shared/shards/league-client-ux/store'
@@ -241,18 +258,8 @@ const isMeRoute = computed(() => ME_ROUTE_NAMES.has(route.name as string))
 /** 当前对局所在的世界（有对局时） */
 // 云顶独立客户端连接状态（云顶 18.6 起不在英雄联盟客户端里，自动接受要连它自己的接口）
 const ipc = useInstance(AkariIpcRenderer)
-const tftStatus = shallowRef<TftClientStatus | null>(null)
-useIntervalFn(
-  async () => {
-    try {
-      tftStatus.value = await ipc.call<TftClientStatus>(TFT_CLIENT_NAMESPACE, 'getStatus')
-    } catch {
-      tftStatus.value = null
-    }
-  },
-  3000,
-  { immediateCallback: true }
-)
+// 1.6.39：和未连接默认页共用一份轮询（每 3 秒）
+const { status: tftStatus } = useTftClientStatus()
 // 云顶独立客户端状态（主进程读云顶客户端日志得到；英雄联盟客户端里看不到云顶）
 const tftLive = computed(() => {
   const st = tftStatus.value
@@ -401,7 +408,7 @@ const lc = useInstance(LeagueClientRenderer)
 const sn = useInstance(SimpleNotificationsRenderer)
 const message = useMessage()
 const { checkUpdates } = useUpdateActions()
-const brandEl = ref<HTMLElement>()
+const menuBtnEl = ref<HTMLElement>()
 const menuEl = ref<{ $el: HTMLElement } | null>(null)
 const menuOpen = ref(false)
 const exporting = ref(false)
@@ -412,7 +419,7 @@ const autoAcceptMenu = computed(() => {
   const d = ags.settings.autoAcceptDelaySeconds
   return { on, text: on ? `开 · ${d > 0 ? `延时 ${d} 秒` : '立即接受'}` : '关' }
 })
-onClickOutside(() => menuEl.value?.$el, () => (menuOpen.value = false), { ignore: [brandEl] })
+onClickOutside(() => menuEl.value?.$el, () => (menuOpen.value = false), { ignore: [menuBtnEl] })
 watch(diagFrom, (v) => v && (menuOpen.value = false))
 watch(menuOpen, (v) => v && (diagFrom.value = null))
 
@@ -522,6 +529,7 @@ watch(
 
 // 1.6.37：主进程接受成功 / 画面点击兜底点了「接受」立刻推过来（不用等 3 秒一次的状态轮询）
 ipc.onEventVue(TFT_CLIENT_NAMESPACE, 'tft-accepted', (e: { via?: string; clicks?: number; at?: number }) => {
+  onTftAcceptedSound()
   toast({
     kind: 'success',
     key: 'tft-accept',
@@ -549,9 +557,22 @@ ipc.onEventVue('auto-gameflow-main', 'error-accept-match', (msg: string) => {
 })
 
 const goWorld = (w: World | 'events') => {
+  // 1.6.39：主动点世界 = 要看离线内容，收起未连接默认页
+  browseOffline()
   if (w !== 'events') rememberWorld(w)
   void router.replace({ name: w })
 }
+
+// 1.6.38：左上角图标启动 WeGame
+const { launch: launchWeGame, launching: wegameLaunching } = useWeGame({
+  onNotFound: () => openSettingsModal('general.wegamePath')
+})
+
+// 1.6.38：连接成功音效（英雄联盟客户端连上 / 云顶客户端打开，各一次）
+useConnectChime({
+  lcu: () => lcs.isConnected,
+  tft: () => !!tftStatus.value?.clientActive
+})
 
 const goMe = () => {
   if (!isMeRoute.value) void router.replace({ name: 'player-tabs' })
@@ -880,6 +901,50 @@ const goMe = () => {
   background: var(--la-teal);
 }
 
+.me-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.me__caret {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--la-gold-1, #d6b25e);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+.me__caret:hover,
+.me__caret.is-open {
+  border-color: rgba(212, 175, 55, 0.5);
+  background: rgba(214, 178, 94, 0.12);
+}
+.me__caret.is-open svg {
+  transform: rotate(180deg);
+}
+.me__badge {
+  position: absolute;
+  top: 5px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d4af37;
+  box-shadow: 0 0 6px rgba(212, 175, 55, 0.8);
+}
+.me__badge.is-red {
+  background: #f05252;
+  box-shadow: 0 0 6px rgba(240, 82, 82, 0.7);
+}
+.brand.is-busy {
+  opacity: 0.6;
+}
 .me {
   display: flex;
   align-items: center;

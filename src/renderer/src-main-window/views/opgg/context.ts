@@ -40,9 +40,20 @@ import { OpggRenderer } from '@main-window/shards/opgg'
 import { useOpggStore } from '@main-window/shards/opgg/store'
 
 import { type AutoChampOverrideQuery, resolveAutoChampOverride } from './utils/auto-champ-override'
-import { hasItemsSets, useLoadout } from './utils/loadout'
+import { useLoadout } from './utils/loadout'
 import { type AramLoadoutStatus } from '@main-window/views/aram/use-aram-auto-loadout'
-import { type AramBuildView, type BuildSource, buildItemGroups } from '@shared/haru/aram-build'
+import {
+  type AramBuildView,
+  type BuildSource,
+  buildItemGroups,
+  fromOpggBuild,
+  fromTencentBuild,
+  resolveBuildSource
+} from '@shared/haru/aram-build'
+import { myChampSelectChampionId } from '@shared/haru/aram-champ-select'
+import { toast } from '@renderer-shared/components/haru-hints/toast'
+import { aramAutoItemSetEnabled } from '@main-window/composables/haru-prefs'
+import { useHaruItemSets } from '@main-window/views/aram/use-haru-item-sets'
 import { useLocalStorage } from '@vueuse/core'
 
 export const OpggContextKey: InjectionKey<OpggContext> = Symbol('OpggContext')
@@ -125,6 +136,7 @@ export function provideOpgg() {
   const message = useMessage()
 
   const { setSummonerSpells, setRunes, writeItemSets, writeItemGroups } = useLoadout()
+  const haruItemSets = useHaruItemSets()
   const aramAutoLoadout = useAramAutoLoadout()
 
   const { t } = useTranslation()
@@ -210,6 +222,8 @@ export function provideOpgg() {
   }
 
   let updateSeq = 0
+  /** 1.6.38：当前出装 / 海克斯数据属于哪个英雄（和界面上的 championId 分开记） */
+  let loadedChampionId: number | null = null
 
   const update = async (opts: {
     region?: RegionType
@@ -230,7 +244,9 @@ export function provideOpgg() {
     const reqMode = opts.mode ?? mode.value
     const reqChampionId = opts.championId ?? championId.value
     // 换了英雄：先清掉上一个英雄的强化，避免新一局还显示上一局的
-    if (reqChampionId !== championId.value) {
+    // 1.6.38：按「数据属于哪个英雄」判断 —— 选人同步会先把 championId 改成新英雄再调这里，原来的判断因此不清旧数据
+    if (reqChampionId !== loadedChampionId || reqChampionId !== championId.value) {
+      loadedChampionId = null
       champion.value = null
       kiwiAugments.value = null
       kiwiAugmentsSource.value = null
@@ -253,6 +269,7 @@ export function provideOpgg() {
       const tencent = await tencentTask
       if (isStale() || !reqChampionId || reqMode !== 'aram') return
       championId.value = reqChampionId
+      loadedChampionId = reqChampionId
       mode.value = reqMode
       tencentAram.value = tencent
       if (tencent && tencent.augments.length) {
@@ -375,6 +392,7 @@ export function provideOpgg() {
       tier.value = targetTier
       position.value = targetPosition
       championId.value = targetChampionId
+      loadedChampionId = targetChampionId
 
       if (updatedChampionsData) {
         champions.value = updatedChampionsData
@@ -477,15 +495,17 @@ export function provideOpgg() {
 
     const selfCellId = lcs.champSelect.session.localPlayerCellId
     const self = lcs.champSelect.session.myTeam.find((p) => p.cellId === selfCellId)
-    const selfActionChampionId = lcs.champSelect.session.actions
-      .flat(1)
-      .find((a) => a.actorCellId === selfCellId && a.type === 'pick' && a.championId)?.championId
 
     if (!self) {
       return null
     }
 
-    const championId = selfActionChampionId ?? self.championId // 可能是 0
+    // 1.6.38：原来 pick 动作里的英雄优先 —— 替补席换英雄 / 重随后那里还是旧英雄，出装区对不上；
+    // 现在自己在 myTeam 里的英雄优先（和选人页同一个来源）
+    const championId = myChampSelectChampionId(
+      lcs.champSelect.session as any,
+      lcs.champSelect.currentChampion
+    ) // 可能是 null
 
     if (!championId) {
       return null
@@ -617,13 +637,9 @@ export function provideOpgg() {
           setRunes(runes[0], { championId: active.championId, position: position0 })
         }
 
-        if (champion.value && hasItemsSets(champion.value) && ogs.frontendSettings.autoApplyItems) {
-          writeItemSets(champion.value, {
-            position: position0,
-            mode: mode0,
-            region: region.value,
-            tier: tier.value
-          })
+        // 1.6.38：自动注入推荐出装（国服掌盟优先、OP.GG 回退）到客户端装备页「[Haru] 英雄名」，默认开
+        if (aramAutoItemSetEnabled.value && championId.value === active.championId) {
+          void autoInjectItemSet(active.championId)
         }
       }
     },
@@ -679,9 +695,59 @@ export function provideOpgg() {
     if (id) await aramAutoLoadout.checkManualChange(id)
   }
 
+  // ===== 1.6.38 推荐出装 → 客户端装备页（LCU）=====
+  const isBoots = (id: number) => !!lcs.gameData.items?.[id]?.categories?.includes('Boots')
+  /** 当前英雄的推荐出装（按来源偏好，偏好没有就用另一个） */
+  const currentBuildView = (id: number): AramBuildView | null => {
+    if (loadedChampionId !== id) return null
+    const t = fromTencentBuild(tencentAram.value?.build ?? null, { isBoots })
+    const o =
+      champion.value?.data.summary?.id === id ? fromOpggBuild(champion.value.data as any) : null
+    const r = resolveBuildSource(preferredBuildSource.value, { tencent: !!t, opgg: !!o })
+    return r.source === 'tencent' ? t : r.source === 'opgg' ? o : null
+  }
+  /** 同一局同一英雄只自动注入一次 */
+  let injectedKey: string | null = null
+  const autoInjectItemSet = async (id: number) => {
+    const key = `${lcs.gameflow.session?.gameData?.gameId ?? ''}|${id}`
+    if (injectedKey === key) return
+    const view = currentBuildView(id)
+    if (!view) return
+    injectedKey = key
+    try {
+      const title = await haruItemSets.inject(id, view)
+      if (title) {
+        toast({
+          kind: 'success',
+          key: 'aram-itemset',
+          title: `已写入装备页「${title}」`,
+          sub: '商店左侧「推荐」里能看到 · 你自己的装备页没动'
+        })
+      }
+    } catch (e: any) {
+      injectedKey = null
+      toast({
+        kind: 'error',
+        key: 'aram-itemset',
+        title: '推荐出装没写进装备页',
+        sub: String(e?.message ?? e).slice(0, 60)
+      })
+    }
+  }
+
   const writeBuildItemSets = async (view: AramBuildView) => {
     const id = championId.value
     if (!id) return
+    // 1.6.38：先用 LCU 装备页接口（立即生效），失败再按旧办法写文件
+    try {
+      const title = await haruItemSets.inject(id, view)
+      if (title) {
+        message.success(`已写入装备页「${title}」`)
+        return
+      }
+    } catch {
+      // 回退到写文件
+    }
     if (view.source === 'opgg' && champion.value) {
       await writeItemSets(champion.value, {
         position: position.value,

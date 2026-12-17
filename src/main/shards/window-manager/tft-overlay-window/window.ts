@@ -57,7 +57,8 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
         lineup: { default: settings.lineup, schema: z.any().nullable() },
         prevLineupShortcut: { default: settings.prevLineupShortcut, schema: z.string().nullable() },
         nextLineupShortcut: { default: settings.nextLineupShortcut, schema: z.string().nullable() },
-        cycle: { default: settings.cycle, schema: z.array(z.any()) }
+        cycle: { default: settings.cycle, schema: z.array(z.any()) },
+        aramAugments: { default: settings.aramAugments, schema: z.any().nullable() }
       },
       browserWindowOptions: {
         title: AkariTftOverlayWindow.TITLE,
@@ -316,6 +317,26 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
       { fireImmediately: true }
     )
 
+    // 1.6.38：大乱斗 / 海克斯大乱斗对局开始时，有推荐海克斯快照就自动打开小窗（只显示），结束隐藏
+    this._mobxUtils.reaction(
+      () => {
+        const lc = this._leagueClient.data.gameflow
+        const mode = lc.session?.gameData?.queue?.gameMode
+        const isAram = mode === 'ARAM' || mode === 'KIWI'
+        const inGame = lc.phase === 'InProgress' || lc.phase === 'GameStart' || lc.phase === 'Reconnect'
+        return inGame && isAram
+      },
+      (inAramGame) => {
+        if (inAramGame) {
+          if (!this.settings.aramAugments) return
+          this._logger.info('ARAM game detected, opening augment overlay')
+          this.open()
+        } else if (this._window && !this._window.isDestroyed() && this._window.isVisible() && this.settings.aramAugments) {
+          this.hide()
+        }
+      }
+    )
+
     this._ipc.onCall(this._namespace, 'toggle', () => this.toggle())
     this._ipc.onCall(this._namespace, 'cycleLineup', (_, dir: number) =>
       this.cycleLineup(dir < 0 ? -1 : 1)
@@ -394,7 +415,8 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
       'expanded',
       'prevLineupShortcut',
       'nextLineupShortcut',
-      'cycle'
+      'cycle',
+      'aramAugments'
     ] as const
   }
 }

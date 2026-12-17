@@ -7,6 +7,7 @@ import {
   defaultRarityTab,
   fromOpggBuild,
   fromTencentBuild,
+  pickAugmentsByTier,
   resolveBuildSource,
   tierOfRank,
   winRateClass
@@ -120,5 +121,29 @@ describe('aram-build', () => {
     expect(augmentPlainText('普攻<br/>造成 <font color="#fff">40% 攻击力</font>&nbsp;伤害')).toBe(
       '普攻\n造成 40% 攻击力 伤害'
     )
+  })
+})
+
+describe('pickAugmentsByTier (1.6.38)', () => {
+  it('groups by rarity, S→C, top N with a short reason', async () => {
+    const augs = [
+      { id: 1, tier: 1, popular: 3.21 },
+      { id: 2, tier: 0, popular: 0 },
+      { id: 3, tier: 0, popular: 10 },
+      { id: 4, tier: 2 },
+      { id: 5, tier: 0 }
+    ]
+    const rarity: Record<number, string> = { 1: 'kGold', 2: 'kGold', 3: 'kPrismatic', 4: 'kGold', 5: 'kSilver' }
+    const g = pickAugmentsByTier(augs, {
+      rarityOf: (id) => rarity[id],
+      nameOf: (id) => `A${id}`,
+      perRarity: 2
+    })
+    expect(g.map((x) => x.label)).toEqual(['棱彩', '黄金', '白银'])
+    expect(g[1].items.map((i) => i.id)).toEqual([2, 1])
+    expect(g[1].items[0].tierLetter).toBe('S')
+    expect(g[1].items[1].reason).toBe('A 级 · 同品质第 2 · 选取率 3.2%')
+    expect(g[0].items[0].reason).toBe('S 级 · 同品质第 1 · 选取率 10.0%')
+    expect(g[2].items[0].icon).toBeNull()
   })
 })

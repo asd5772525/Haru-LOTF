@@ -1008,11 +1008,13 @@ export class LeagueClientData {
           `Current selected champion: ${this.gameData.champions[event.data]?.name || event.data}`
         )
 
+        // 1.6.38：原来 Delete 之后还会再用 event.data（undefined）覆盖一次
         if (event.eventType === 'Delete') {
           this.champSelect.setCurrentChampion(null)
+          return
         }
 
-        this.champSelect.setCurrentChampion(event.data)
+        this.champSelect.setCurrentChampion(event.data ?? null)
       }
     )
 

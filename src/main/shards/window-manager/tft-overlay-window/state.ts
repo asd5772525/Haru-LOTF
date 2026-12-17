@@ -1,3 +1,4 @@
+import type { AramOverlayAugments } from '@shared/haru/aram-build'
 import type { OverlayLineup } from '@shared/tft/lineup-insights'
 import { Rectangle } from 'electron'
 import { makeAutoObservable, observable } from 'mobx'
@@ -39,8 +40,14 @@ export class TftOverlayWindowSettings {
   /** 可切换的阵容（收藏 + 我的阵容，主窗口写入；不含图片） */
   cycle: OverlayLineup[] = []
 
+  /**
+   * 1.6.38：大乱斗推荐海克斯快照（主窗口在选人确定英雄后写入，离开对局后清空）。
+   * 不为空时小窗显示海克斯而不是云顶阵容；大乱斗对局开始时自动打开小窗。
+   */
+  aramAugments: AramOverlayAugments | null = null
+
   constructor() {
-    makeAutoObservable(this, { lineup: observable.ref, cycle: observable.ref })
+    makeAutoObservable(this, { lineup: observable.ref, cycle: observable.ref, aramAugments: observable.ref })
   }
 }
 

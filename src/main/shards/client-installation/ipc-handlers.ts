@@ -16,6 +16,16 @@ export class ClientInstallationIpcHandlers {
       await this._launcher.launchWeGame()
     })
 
+    this._context.ipc.onCall(this._context.namespace, 'launchWeGameAuto', (_, customPath?: string | null) =>
+      this._launcher.launchWeGameAuto(customPath)
+    )
+
+    this._context.ipc.onCall(this._context.namespace, 'resolveWeGamePath', (_, customPath?: string | null) =>
+      this._launcher.resolveWeGamePath(customPath)
+    )
+
+    this._context.ipc.onCall(this._context.namespace, 'pickWeGamePath', () => this._launcher.pickWeGamePath())
+
     this._context.ipc.onCall(this._context.namespace, 'launchDefaultRiotClient', async () => {
       await this._launcher.launchDefaultRiotClient()
     })

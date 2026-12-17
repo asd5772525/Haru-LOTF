@@ -63,8 +63,8 @@ describe('settings-index', () => {
   })
 
   it('tab counts mark advanced groups', () => {
-    expect(tabCountLabel('general')).toBe('8')
-    expect(tabCountLabel('automation')).toBe('6 + 高级')
+    expect(tabCountLabel('general')).toBe('10')
+    expect(tabCountLabel('automation')).toBe('7 + 高级')
     expect(tabCountLabel('about')).toMatch(/\+ 高级$/)
   })
 
@@ -73,6 +73,16 @@ describe('settings-index', () => {
     expect(topbar).toEqual(
       expect.arrayContaining(['auto.accept', 'tft.overlayAutoShow', 'general.respawnTimer', 'aram.autoSelect'])
     )
+  })
+
+  it('1.6.38 音效 / WeGame / 装备页 / 海克斯小窗能搜到', () => {
+    expect(searchSettings('音效').map((e) => e.id)).toEqual(
+      expect.arrayContaining(['general.connectSound', 'auto.tftAcceptSound'])
+    )
+    expect(searchSettings('连接成功').map((e) => e.id)).toContain('general.connectSound')
+    expect(searchSettings('wegame').map((e) => e.id)).toContain('general.wegamePath')
+    expect(searchSettings('自动注入').map((e) => e.id)).toContain('aram.autoItems')
+    expect(searchSettings('海克斯').map((e) => e.id)).toContain('aram.augmentOverlay')
   })
 
   it('1.6.37 画面点击兜底能搜到', () => {

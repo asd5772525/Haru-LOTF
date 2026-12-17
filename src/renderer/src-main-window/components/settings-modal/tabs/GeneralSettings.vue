@@ -77,6 +77,38 @@
           @update:value="(val: boolean) => lc.setAutoConnect(val)"
         />
       </SettingsRow>
+      <SettingsRow
+        data-sid="general.connectSound"
+        label="连接成功音效"
+        label-description="连上英雄联盟客户端、打开云顶客户端时各播放一次机械提示音 +「Connection successful」机器人语音（约 1.5 秒）。断线后很快重连不会重复响"
+        :label-width="400"
+      >
+        <div class="flex items-center gap-2">
+          <NSwitch v-model:value="connectSoundEnabled" size="small" />
+          <NSlider
+            v-model:value="connectSoundVolume"
+            :min="0"
+            :max="1"
+            :step="0.05"
+            :format-tooltip="(v: number) => `${Math.round(v * 100)}%`"
+            style="width: 120px"
+            :disabled="!connectSoundEnabled && !tftAcceptSoundEnabled"
+          />
+          <NButton size="tiny" secondary @click="playConnectSound(true)">试听</NButton>
+        </div>
+      </SettingsRow>
+      <SettingsRow
+        data-sid="general.wegamePath"
+        label="WeGame 路径"
+        label-description="点左上角 Haru 图标会启动 WeGame。默认自动查找（注册表和常见安装目录）；找不到时在这里选 wegame.exe"
+        :label-width="400"
+      >
+        <div class="flex items-center gap-2">
+          <span class="wegame-path" :title="wegameShownPath">{{ wegameShownPath || '自动查找' }}</span>
+          <NButton size="tiny" secondary @click="pickWeGame">选择…</NButton>
+          <NButton v-if="wegameCustomPath" size="tiny" quaternary @click="wegameCustomPath = ''">恢复自动</NButton>
+        </div>
+      </SettingsRow>
     </SettingsSection>
 
     <SettingsSection title="对局中">
@@ -154,13 +186,39 @@ import {
   useWindowManagerStore
 } from '@renderer-shared/shards/window-manager/store'
 import { useTranslation } from 'i18next-vue'
-import { NFlex, NRadio, NRadioGroup, NSelect, NSwitch, NTooltip } from 'naive-ui'
-import { computed } from 'vue'
+import { NButton, NFlex, NRadio, NRadioGroup, NSelect, NSlider, NSwitch, NTooltip } from 'naive-ui'
+import { computed, onMounted, ref } from 'vue'
+
+import {
+  connectSoundEnabled,
+  connectSoundVolume,
+  tftAcceptSoundEnabled,
+  wegameCustomPath
+} from '@main-window/composables/haru-prefs'
+import { playConnectSound } from '@main-window/composables/useConnectChime'
+import { useWeGame } from '@main-window/composables/useWeGame'
 
 import { useHaruBackground } from '@main-window/composables/useHaruBackground'
 import { useMainWindowUiStore } from '@main-window/shards/main-window-ui/store'
 
 const { t } = useTranslation()
+
+// 1.6.38 WeGame 路径
+const wegame = useWeGame()
+const wegameDetected = ref<string | null>(null)
+const wegameShownPath = computed(() => wegameCustomPath.value || (wegameDetected.value ? `自动：${wegameDetected.value}` : ''))
+const refreshWeGameDetected = async () => {
+  try {
+    wegameDetected.value = await wegame.detectPath()
+  } catch {
+    wegameDetected.value = null
+  }
+}
+onMounted(refreshWeGameDetected)
+const pickWeGame = async () => {
+  await wegame.pickPath()
+  void refreshWeGameDetected()
+}
 
 const as = useAppCommonStore()
 const app = useInstance(AppCommonRenderer)
@@ -238,3 +296,14 @@ const handleMainWindowBackgroundModeUpdate = (value: string | number | boolean) 
   void wm.setBackgroundMaterial(mode === 'mica' ? 'mica' : 'none')
 }
 </script>
+
+<style scoped>
+.wegame-path {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: rgba(236, 230, 214, 0.74);
+}
+</style>

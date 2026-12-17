@@ -72,11 +72,19 @@
       </SettingsRow>
       <SettingsRow
         data-sid="aram.autoItems"
-        label="选人时自动写入装备页"
-        label-description="英雄确定后把推荐出装写成客户端里的装备页（商店左侧可直接买）；也可以在出装区手动点「导入装备页」"
+        label="自动注入推荐出装"
+        label-description="大乱斗 / 海克斯大乱斗英雄确定后（含替补席换英雄、重随），把推荐出装（国服掌盟优先，没有再用 OP.GG）写进客户端装备页「[Haru] 英雄名」，商店里直接买。只替换 Haru 自己那一套，你自己的装备页不动"
         :label-width="400"
       >
-        <NSwitch v-model:value="opggs.frontendSettings.autoApplyItems" size="small" />
+        <NSwitch v-model:value="aramAutoItemSetEnabled" size="small" />
+      </SettingsRow>
+      <SettingsRow
+        data-sid="aram.augmentOverlay"
+        label="对局中置顶显示推荐海克斯"
+        label-description="大乱斗 / 海克斯大乱斗对局开始时，在游戏上方的置顶小窗（和云顶小窗同一个，Alt+Shift+T 开关）显示这个英雄的推荐海克斯：按品质分组、S→C 排序，带简短理由。只显示，不点击游戏；游戏需用无边框模式"
+        :label-width="400"
+      >
+        <NSwitch v-model:value="aramAugmentOverlayEnabled" size="small" />
       </SettingsRow>
     </SettingsSection>
     <SettingsSection
@@ -179,6 +187,7 @@ import { usePlayerTabsStore } from '@main-window/shards/player-tabs/store'
 import { OpggRenderer } from '@main-window/shards/opgg'
 import { useOpggStore } from '@main-window/shards/opgg/store'
 import { aramAutoLoadoutEnabled } from '@main-window/views/aram/auto-loadout'
+import { aramAugmentOverlayEnabled, aramAutoItemSetEnabled } from '@main-window/composables/haru-prefs'
 import AutoGameflow from '@main-window/views/automation/AutoGameflow.vue'
 import AutoSelectEditor from '@main-window/views/automation/AutoSelectEditor.vue'
 import ChampionConfig from '@main-window/views/automation/components/auto-champ-config/ChampionConfig.vue'
