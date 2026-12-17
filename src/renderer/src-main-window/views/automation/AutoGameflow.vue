@@ -4,7 +4,7 @@
         <SettingsSection
           v-if="show('readyCheck')"
           :title="t('automation.gameflow.sections.readyCheck')"
-          :footer="`${t('automation.gameflow.autoAcceptEnabled.footer')} 云顶之弈（独立客户端）也生效：识别到「对局已找到」后替你接受，需要英雄联盟客户端保持登录；云顶确认只有约 10 秒，延迟最多按 6 秒算。接受后主窗口会弹提示。`"
+          :footer="`${t('automation.gameflow.autoAcceptEnabled.footer')} 云顶之弈（独立客户端）也生效：识别到「对局已找到」后替你接受，需要英雄联盟客户端保持登录；云顶确认只有约 10 秒，云顶不用接受延时、看到确认框立即接受。接受后主窗口会弹提示。`"
         >
           <SettingsRow
             data-sid="auto.accept"
@@ -31,6 +31,18 @@
               @update:value="(value) => shard.setAutoAcceptDelaySeconds(value || 0)"
               :min="0"
               :max="10"
+              size="small"
+            />
+          </SettingsRow>
+          <SettingsRow
+            data-sid="auto.tftScreenClick"
+            label="画面点击兜底（云顶）"
+            label-description="云顶接受后确认框还在、或接受请求失败时，读取云顶窗口画面并模拟点击「接受」按钮（仅 Windows，只点这一个按钮，每局最多 2 次）。读取画面并模拟点击，有一定风控风险。"
+            :label-width="260"
+          >
+            <NSwitch
+              :value="store.settings.tftScreenClickFallback"
+              @update:value="(val) => shard.setTftScreenClickFallback(val)"
               size="small"
             />
           </SettingsRow>

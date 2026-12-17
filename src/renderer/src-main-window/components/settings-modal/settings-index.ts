@@ -80,6 +80,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   // 自动化
   { id: 'auto.accept', tab: 'automation', section: '匹配与接受', label: '自动接受对局', keywords: ['接受', '确认'], topbar: true },
   { id: 'auto.acceptDelay', tab: 'automation', section: '匹配与接受', label: '接受延时', keywords: ['延迟'] },
+  { id: 'auto.tftScreenClick', tab: 'automation', section: '匹配与接受', label: '画面点击兜底（云顶）', keywords: ['云顶自动接受', '画面', '点击', '模拟点击', '截图', '确认框', '接受按钮', '兜底'] },
   { id: 'auto.reconnect', tab: 'automation', section: '匹配与接受', label: '断线自动重连', keywords: ['重新连接'] },
   { id: 'auto.honor', tab: 'automation', section: '对局结束', label: '自动点赞', keywords: ['荣誉'] },
   { id: 'auto.playAgain', tab: 'automation', section: '对局结束', label: '自动返回房间', keywords: ['再来一局'] },

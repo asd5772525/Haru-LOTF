@@ -14,13 +14,19 @@
  *   - 不再和 Riot Client 本机接口那条路径共用计时器 / 冷却
  *   - 不看 LCU 的 ready-check（云顶独立客户端根本没有）
  * 只有两种明确证据会取消：客户端退出（LogExit）、已经在连游戏服务器（Joining game server）。
+ *
+ * 1.6.37：云顶不再等「接受延时」（那个设置只给英雄联盟客户端用）。真机诊断里用户设了 1 秒，
+ * 每次都白等 1 秒；云顶确认框只有 10 秒，看到 AFK_CHECK 就立刻发。重复行去重、重试都保留。
+ * 每次 POST 的最终结果通过 onResult 告诉调用方（主进程拿来决定要不要走画面点击兜底）。
  */
 import { shouldCancelTftAccept } from './accept-guard'
 import { TFT_AFK_READY_BODY, type TftLogEvent } from './tft-client'
 
 export const TFT_ACCEPT_PATH = '/team-builder-ledge/v3/indicateAfkReadiness'
-/** 云顶确认框约 10 秒，延迟最多 6 秒 */
+/** 云顶确认框约 10 秒。1.6.37 起云顶立即接受，不再用延迟（常量保留兼容） */
 export const TFT_MAX_ACCEPT_DELAY_MS = 6000
+/** 云顶接受的等待时间：立即 */
+export const TFT_ACCEPT_DELAY_MS = 0
 export const TFT_ACCEPT_ATTEMPTS = 3
 /** 刚接受成功后这么久内再来的 AFK_CHECK 当作同一个确认框的重复行 */
 export const TFT_DUP_WINDOW_MS = 2500
@@ -39,8 +45,10 @@ export interface TftHttpResult {
 
 export interface TftAcceptDeps {
   isEnabled(): boolean
-  /** 用户设的延迟（秒） */
-  delaySeconds(): number
+  /** 1.6.37 起不再使用（云顶立即接受），保留字段兼容旧调用 */
+  delaySeconds?(): number
+  /** 每个 AFK_CHECK 的接受最终结果：ok = 2xx；noSession = 取不到会话 */
+  onResult?(r: { ok: boolean; noSession: boolean; detail: string }): void
   /** 现从 LCU 取会话；取不到就抛错 */
   fetchSession(): Promise<TftSession>
   /** 发请求；网络错误时抛错，HTTP 状态码不抛 */
@@ -168,10 +176,9 @@ export class TftAcceptController {
       this._d.log('TFT accept: AFK_CHECK duplicate (accepted just now)')
       return
     }
-    const raw = Number(this._d.delaySeconds())
-    const delay = Math.min(TFT_MAX_ACCEPT_DELAY_MS, Math.max(0, Number.isFinite(raw) ? raw * 1000 : 0))
+    const delay = TFT_ACCEPT_DELAY_MS
     const gen = ++this._gen
-    this._d.log(`TFT accept: AFK_CHECK -> accepting in ${delay} ms`)
+    this._d.log('TFT accept: AFK_CHECK -> accepting now')
     const fire = () => {
       this._timer = null
       void this._fire(gen)
@@ -203,11 +210,14 @@ export class TftAcceptController {
     this._inFlight = true
     this.lastAcceptAt = this._now()
     let badToken = false
+    let ok = false
+    let noSession = false
     try {
       for (let attempt = 1; attempt <= TFT_ACCEPT_ATTEMPTS; attempt++) {
         if (gen !== this._gen) return
         const sess = await this._getSession(badToken)
         if (gen !== this._gen) return
+        noSession = !sess
         if (!sess) {
           this.lastAcceptResult = 'fail 英雄联盟客户端未连接或读不到会话令牌（接受云顶对局要用它的会话）'
           this._d.log(`TFT accept: attempt ${attempt} no session`)
@@ -234,6 +244,7 @@ export class TftAcceptController {
         if (res.status >= 200 && res.status < 300) {
           this._lastOkAt = this._now()
           this.lastAcceptResult = `ok ${res.status} indicateAfkReadiness`
+          ok = true
           return
         }
         this.lastAcceptResult = `fail HTTP ${res.status} ${body}`.trim()
@@ -248,6 +259,13 @@ export class TftAcceptController {
       }
     } finally {
       this._inFlight = false
+      if (gen === this._gen) {
+        try {
+          this._d.onResult?.({ ok, noSession: !ok && noSession, detail: this.lastAcceptResult ?? '' })
+        } catch {
+          // 调用方的问题不影响接受
+        }
+      }
     }
   }
 }

@@ -211,13 +211,40 @@ describe('云顶自动接受：日志回放', () => {
     expect(h.posts[0].headers.Authorization).toBe('Bearer prefetched')
   })
 
-  it('延迟最多 6 秒', async () => {
-    const h = make({ delay: 30 })
-    h.feed([L.afk])
-    await vi.advanceTimersByTimeAsync(5999)
-    expect(h.posts).toHaveLength(0)
-    await vi.advanceTimersByTimeAsync(1)
-    expect(h.posts).toHaveLength(1)
+  it('1.6.37：云顶不等接受延时（设了 30 秒也立即 POST），并回报结果', async () => {
+    const results: { ok: boolean; noSession: boolean }[] = []
+    const posts: string[] = []
+    const ctl = new TftAcceptController({
+      isEnabled: () => true,
+      delaySeconds: () => 30,
+      fetchSession: async () => ({ edge: EDGE, token: 't' }),
+      post: async (url) => {
+        posts.push(url)
+        return { status: 200, data: { afkReady: true } }
+      },
+      log: () => {},
+      onResult: (r) => results.push(r)
+    })
+    ctl.onEvent({ kind: 'party', name: 'AFK_CHECK' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(posts).toHaveLength(1)
+    expect(results).toEqual([expect.objectContaining({ ok: true, noSession: false })])
+  })
+
+  it('取不到会话 → onResult noSession', async () => {
+    const results: { ok: boolean; noSession: boolean }[] = []
+    const ctl = new TftAcceptController({
+      isEnabled: () => true,
+      fetchSession: async () => {
+        throw new Error('no lcu')
+      },
+      post: async () => ({ status: 200, data: '' }),
+      log: () => {},
+      onResult: (r) => results.push(r)
+    })
+    ctl.onEvent({ kind: 'party', name: 'AFK_CHECK' })
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(results).toEqual([expect.objectContaining({ ok: false, noSession: true })])
   })
 })
 

@@ -64,7 +64,7 @@ describe('settings-index', () => {
 
   it('tab counts mark advanced groups', () => {
     expect(tabCountLabel('general')).toBe('8')
-    expect(tabCountLabel('automation')).toBe('5 + 高级')
+    expect(tabCountLabel('automation')).toBe('6 + 高级')
     expect(tabCountLabel('about')).toMatch(/\+ 高级$/)
   })
 
@@ -73,5 +73,11 @@ describe('settings-index', () => {
     expect(topbar).toEqual(
       expect.arrayContaining(['auto.accept', 'tft.overlayAutoShow', 'general.respawnTimer', 'aram.autoSelect'])
     )
+  })
+
+  it('1.6.37 画面点击兜底能搜到', () => {
+    for (const q of ['画面点击', '兜底', '模拟点击', '云顶自动接受']) {
+      expect(searchSettings(q).map((e) => e.id)).toContain('auto.tftScreenClick')
+    }
   })
 })

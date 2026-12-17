@@ -501,8 +501,8 @@ watch(
       toast({
         kind: 'success',
         key: 'tft-accept',
-        title: '已接受云顶对局',
-        sub: `${hms(st.lastAcceptAt!)}${cost}`
+        title: '已自动接受（云顶）',
+        sub: `${hms(st.lastAcceptAt!)}${cost} · 客户端上的确认框可能还显示着，不用再点`
       })
     } else {
       toast({
@@ -519,6 +519,19 @@ watch(
     }
   }
 )
+
+// 1.6.37：主进程接受成功 / 画面点击兜底点了「接受」立刻推过来（不用等 3 秒一次的状态轮询）
+ipc.onEventVue(TFT_CLIENT_NAMESPACE, 'tft-accepted', (e: { via?: string; clicks?: number; at?: number }) => {
+  toast({
+    kind: 'success',
+    key: 'tft-accept',
+    title: e?.via === 'screen' ? '已在画面上点「接受」（云顶）' : '已自动接受（云顶）',
+    sub:
+      e?.via === 'screen'
+        ? `画面点击兜底 · 第 ${e.clicks ?? 1} 次`
+        : `${hms(e?.at ?? Date.now())} · 客户端上的确认框可能还显示着，不用再点`
+  })
+})
 
 // 英雄联盟客户端自动接受重试几次仍失败（主进程发 error-accept-match）：右下角红色提示，点开诊断卡
 ipc.onEventVue('auto-gameflow-main', 'error-accept-match', (msg: string) => {

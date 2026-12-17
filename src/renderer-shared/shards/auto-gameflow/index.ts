@@ -58,6 +58,10 @@ export class AutoGameflowRenderer implements IAkariShardInitDispose {
     return this._settingUtils.set(MAIN_SHARD_NAMESPACE, 'autoAcceptDelaySeconds', seconds)
   }
 
+  setTftScreenClickFallback(enabled: boolean) {
+    return this._settingUtils.set(MAIN_SHARD_NAMESPACE, 'tftScreenClickFallback', enabled)
+  }
+
   setAutoReconnectEnabled(enabled: boolean) {
     return this._settingUtils.set(MAIN_SHARD_NAMESPACE, 'autoReconnectEnabled', enabled)
   }
