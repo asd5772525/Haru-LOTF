@@ -1,0 +1,15 @@
+<template>
+  <div class="h-full w-full">
+    <NScrollbar class="relative h-full max-w-full">
+      <div class="flex max-w-[800px] flex-col gap-6 p-6">
+        <LobbyTool />
+      </div>
+    </NScrollbar>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { NScrollbar } from 'naive-ui'
+
+import LobbyTool from './LobbyTool.vue'
+</script>

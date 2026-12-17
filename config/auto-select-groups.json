@@ -1,0 +1,289 @@
+{
+  "updatedAt": "2026-07-18T04:00:00.000Z",
+  "groups": [
+    {
+      "groupId": "ranked",
+      "name": {
+        "zh-CN": "排位模式",
+        "en": "Ranked"
+      },
+      "iconPath": "/lol-game-data/assets/content/src/LeagueClient/GameModeAssets/Classic_SRU/img/game-select-icon-hover.png",
+      "isCustom": false,
+      "supportedSgpServers": [
+        "*"
+      ],
+      "targetGameModes": [
+        {
+          "gameMode": "CLASSIC",
+          "queueTypes": [
+            "RANKED_SOLO_5x5",
+            "RANKED_FLEX_SR"
+          ]
+        }
+      ],
+      "positions": [
+        "top",
+        "jungle",
+        "middle",
+        "bottom",
+        "utility"
+      ],
+      "additionalPicks": [],
+      "additionalBans": [],
+      "excludedPicks": [
+        -1
+      ],
+      "excludedBans": []
+    },
+    {
+      "groupId": "normal",
+      "name": {
+        "zh-CN": "普通模式",
+        "en": "Normal"
+      },
+      "iconPath": "/lol-game-data/assets/content/src/LeagueClient/GameModeAssets/Classic_SRU/img/game-select-icon-hover.png",
+      "isCustom": false,
+      "supportedSgpServers": [
+        "*"
+      ],
+      "targetGameModes": [
+        {
+          "gameMode": "CLASSIC",
+          "queueTypes": [
+            "NORMAL"
+          ]
+        }
+      ],
+      "positions": [
+        "default"
+      ],
+      "additionalPicks": [],
+      "additionalBans": [],
+      "excludedPicks": [
+        -1
+      ],
+      "excludedBans": []
+    },
+    {
+      "groupId": "aram",
+      "name": {
+        "zh-CN": "大乱斗类",
+        "en": "ARAM-like"
+      },
+      "iconPath": "/lol-game-data/assets/content/src/LeagueClient/GameModeAssets/ARAM/img/game-select-icon-hover.png",
+      "isCustom": false,
+      "supportedSgpServers": [
+        "*"
+      ],
+      "targetGameModes": [
+        {
+          "gameMode": "ARAM",
+          "queueTypes": [
+            "*"
+          ]
+        },
+        {
+          "gameMode": "KIWI",
+          "queueTypes": [
+            "*"
+          ]
+        }
+      ],
+      "positions": [
+        "default"
+      ],
+      "additionalPicks": [],
+      "additionalBans": [],
+      "excludedPicks": [
+        -1
+      ],
+      "excludedBans": []
+    },
+    {
+      "groupId": "cherry",
+      "name": {
+        "zh-CN": "斗魂竞技场",
+        "en": "Arena"
+      },
+      "iconPath": "/lol-game-data/assets/content/src/LeagueClient/GameModeAssets/Cherry/img/game-select-icon-hover.png",
+      "isCustom": false,
+      "supportedSgpServers": [
+        "*"
+      ],
+      "targetGameModes": [
+        {
+          "gameMode": "CHERRY",
+          "queueTypes": [
+            "*"
+          ]
+        }
+      ],
+      "positions": [
+        "default"
+      ],
+      "additionalPicks": [
+        -3
+      ],
+      "additionalBans": [],
+      "excludedPicks": [
+        -1
+      ],
+      "excludedBans": []
+    },
+    {
+      "groupId": "urf",
+      "name": {
+        "zh-CN": "无限火力",
+        "en": "URF"
+      },
+      "iconPath": "/lol-game-data/assets/content/src/LeagueClient/GameModeAssets/Shared/img/icon-rgm-hover.png",
+      "isCustom": false,
+      "supportedSgpServers": [
+        "*"
+      ],
+      "targetGameModes": [
+        {
+          "gameMode": "URF",
+          "queueTypes": [
+            "*"
+          ]
+        }
+      ],
+      "positions": [
+        "default"
+      ],
+      "additionalPicks": [],
+      "additionalBans": [],
+      "excludedPicks": [
+        -1
+      ],
+      "excludedBans": []
+    },
+    {
+      "groupId": "oneforall",
+      "name": {
+        "zh-CN": "克隆模式",
+        "en": "One for All"
+      },
+      "iconPath": "/lol-game-data/assets/content/src/LeagueClient/GameModeAssets/Shared/img/icon-rgm-hover.png",
+      "isCustom": false,
+      "supportedSgpServers": [
+        "*"
+      ],
+      "targetGameModes": [
+        {
+          "gameMode": "ONEFORALL",
+          "queueTypes": [
+            "*"
+          ]
+        }
+      ],
+      "positions": [
+        "default"
+      ],
+      "additionalPicks": [],
+      "additionalBans": [],
+      "excludedPicks": [
+        -1
+      ],
+      "excludedBans": []
+    },
+    {
+      "groupId": "ultbook",
+      "name": {
+        "zh-CN": "终极魔典",
+        "en": "Ultbook"
+      },
+      "iconPath": "/lol-game-data/assets/content/src/LeagueClient/GameModeAssets/Shared/img/icon-rgm-hover.png",
+      "isCustom": false,
+      "supportedSgpServers": [
+        "*"
+      ],
+      "targetGameModes": [
+        {
+          "gameMode": "ULTBOOK",
+          "queueTypes": [
+            "*"
+          ]
+        }
+      ],
+      "positions": [
+        "default"
+      ],
+      "additionalPicks": [],
+      "additionalBans": [],
+      "excludedPicks": [
+        -1
+      ],
+      "excludedBans": []
+    },
+    {
+      "groupId": "bot",
+      "name": {
+        "zh-CN": "人机模式",
+        "en": "Bot"
+      },
+      "iconPath": "/lol-game-data/assets/content/src/LeagueClient/GameModeAssets/Classic_SRU/img/game-select-icon-hover.png",
+      "isCustom": false,
+      "supportedSgpServers": [
+        "*"
+      ],
+      "targetGameModes": [
+        {
+          "gameMode": "SWIFTPLAY",
+          "queueTypes": [
+            "RIOTSCRIPT_BOT"
+          ]
+        }
+      ],
+      "positions": [
+        "default"
+      ],
+      "additionalPicks": [],
+      "additionalBans": [],
+      "excludedPicks": [
+        -1
+      ],
+      "excludedBans": []
+    },
+    {
+      "groupId": "custom",
+      "name": {
+        "zh-CN": "自定义对局",
+        "en": "Custom"
+      },
+      "iconPath": "/lol-game-data/assets/content/src/LeagueClient/GameModeAssets/Classic_SRU/img/game-select-icon-hover.png",
+      "isCustom": true,
+      "supportedSgpServers": [
+        "*"
+      ],
+      "targetGameModes": [
+        {
+          "gameMode": "CLASSIC",
+          "queueTypes": [
+            "NORMAL"
+          ]
+        },
+        {
+          "gameMode": "PRACTICETOOL",
+          "queueTypes": [
+            "NORMAL"
+          ]
+        }
+      ],
+      "positions": [
+        "top",
+        "jungle",
+        "middle",
+        "bottom",
+        "utility"
+      ],
+      "additionalPicks": [],
+      "additionalBans": [],
+      "excludedPicks": [
+        -1
+      ],
+      "excludedBans": []
+    }
+  ]
+}
