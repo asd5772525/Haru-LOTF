@@ -80,7 +80,7 @@
       <SettingsRow
         data-sid="general.connectSound"
         label="连接成功音效"
-        label-description="连上英雄联盟客户端、打开云顶客户端时各播放一次机械提示音 +「Connection successful」机器人语音（约 1.5 秒）。断线后很快重连不会重复响"
+        label-description="连上英雄联盟客户端、打开云顶客户端时各播放一次：HUD 提示音 + 英文语音 “Connection established. All systems online.”（约 4 秒）。断线后很快重连不会重复响"
         :label-width="400"
       >
         <div class="flex items-center gap-2">

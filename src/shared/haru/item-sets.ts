@@ -7,6 +7,12 @@
  * - 装备页只关联这个英雄（associatedChampions）。
  * 1.6.40：一个英雄可以写多套（每个流派一套，「[Haru] 厄运小姐 · AD 暴击」「… · AP 法强」），
  *   并关联当前模式的地图（associatedMaps：大乱斗 12、无限火力等峡谷模式 11）。
+ * 1.6.44：「导入的出装没有默认显示」——
+ *   - sortrank 是**降序**排的（数字大的排前面，见 LoL Wiki「Item set」）。1.6.40 写的是 0 / 1 / 2，
+ *     结果第一套（推荐流派）排在最后，用户自己的装备页也可能排在 Haru 前面；
+ *     现在用 haruItemSetSortrank：第一套最大，依次递减，且都高于客户端里手建的装备页；
+ *   - 大乱斗类地图：海克斯大乱斗的三张桥（嚎哭深渊 / 屠夫之桥 / 莲华栈桥）在对局里都是地图 12（换皮），
+ *     老的屠夫之桥是 14，一起关联上（haruAssociatedMaps），避免地图对不上时整个「装备页」页签不出现。
  */
 
 export const HARU_ITEM_SET_PREFIX = '[Haru]'
@@ -49,6 +55,28 @@ export function isHaruItemSet(s: { title?: unknown; uid?: unknown } | null | und
   )
 }
 
+/** sortrank 基数：客户端手建的装备页一般是 0 附近的小数字，Haru 的排在它们前面 */
+export const HARU_SORTRANK_BASE = 100000
+
+/** 第 index 套（0 起）的 sortrank：降序排列，第一套（推荐流派）最大 */
+export function haruItemSetSortrank(index: number): number {
+  const i = Number.isFinite(index) && index > 0 ? Math.floor(index) : 0
+  return HARU_SORTRANK_BASE - i
+}
+
+/** 大乱斗类地图：12 嚎哭深渊（含屠夫之桥 / 莲华栈桥换皮）、14 老屠夫之桥 */
+export const ARAM_MAP_IDS = [12, 14] as const
+
+/**
+ * 装备页要关联的地图。null / 0 = 不限地图（空数组）。
+ * 大乱斗类（12 / 14）两张都关联；其它地图只关联它自己。
+ */
+export function haruAssociatedMaps(mapId: number | null | undefined): number[] {
+  if (!mapId || !Number.isFinite(mapId) || mapId <= 0) return []
+  if ((ARAM_MAP_IDS as readonly number[]).includes(mapId)) return [...ARAM_MAP_IDS]
+  return [mapId]
+}
+
 export function haruItemSetTitle(championName: string, sourceLabel?: string) {
   return `${HARU_ITEM_SET_PREFIX} ${championName || '英雄'}${sourceLabel ? ` · ${sourceLabel}` : ''}`
 }
@@ -89,7 +117,7 @@ export function buildHaruItemSet(opts: {
     type: 'custom',
     map: 'any',
     mode: 'any',
-    sortrank: opts.sortrank ?? 0,
+    sortrank: opts.sortrank ?? haruItemSetSortrank(0),
     startedFrom: 'blank',
     associatedChampions: [opts.championId],
     associatedMaps: opts.associatedMaps ?? [],

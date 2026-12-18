@@ -1,11 +1,11 @@
 import connectSoundUrl from '@renderer-shared/assets/sound/haru-connect.ogg'
-import { type ChimeGate, newChimeGate, stepChimeGate } from '@shared/haru/connect-chime'
+import { CHIME_ANY_GAP_MS, type ChimeGate, newChimeGate, stepChimeGate } from '@shared/haru/connect-chime'
 import { watch } from 'vue'
 
 import { connectSoundEnabled, connectSoundVolume, tftAcceptSoundEnabled } from './haru-prefs'
 
-/** 两个客户端差不多同时连上时只响一次 */
-const ANY_GAP_MS = 5000
+/** 两个客户端差不多同时连上时只响一次（比 3.9 s 的音效长，不会打断重播） */
+const ANY_GAP_MS = CHIME_ANY_GAP_MS
 let lastAnyAt = 0
 let audio: HTMLAudioElement | null = null
 

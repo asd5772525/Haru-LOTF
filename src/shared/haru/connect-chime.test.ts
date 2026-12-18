@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { newChimeGate, stepChimeGate } from './connect-chime'
+import {
+  CHIME_ANY_GAP_MS,
+  CHIME_MIN_GAP_MS,
+  CHIME_MIN_OFFLINE_MS,
+  CONNECT_SOUND_DURATION_MS,
+  newChimeGate,
+  stepChimeGate
+} from './connect-chime'
 
 describe('connect chime gate', () => {
   it('plays once on connect, not while staying connected', () => {
@@ -33,5 +40,11 @@ describe('connect chime gate', () => {
 
   it('starting disconnected does nothing', () => {
     expect(stepChimeGate(newChimeGate(), false, 0).play).toBe(false)
+  })
+
+  it('1.6.44: gaps stay longer than the ~3.9 s clip (no overlapping / restarted playback)', () => {
+    expect(CHIME_ANY_GAP_MS).toBeGreaterThan(CONNECT_SOUND_DURATION_MS)
+    expect(CHIME_MIN_GAP_MS).toBeGreaterThan(CONNECT_SOUND_DURATION_MS)
+    expect(CHIME_MIN_OFFLINE_MS).toBeGreaterThan(CONNECT_SOUND_DURATION_MS)
   })
 })

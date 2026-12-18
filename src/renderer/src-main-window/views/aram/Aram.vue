@@ -86,8 +86,13 @@ import {
   type CsViewState,
   csOnChampion,
   csOnManualTab,
+  gameflowMyChampionId,
+  inGameBuildChampion,
+  inGameHoldKey,
   initialCsView,
-  myChampSelectChampionId
+  type LastCsChampion,
+  myChampSelectChampionId,
+  rememberCsChampion
 } from '@shared/haru/aram-champ-select'
 
 defineOptions({ name: 'AramPage' })
@@ -149,6 +154,50 @@ watch(
   { immediate: true }
 )
 onBeforeUnmount(() => jumpTimer && clearTimeout(jumpTimer))
+
+// 1.6.44：选人结束进入对局（GameStart / InProgress / Reconnect）后停在「英雄出装」显示本局英雄。
+// 原来一离开 ChampSelect，上面的选人面板就换成普通页，普通页的页签默认是「胜率榜」，看起来就是跳走了。
+// 本局英雄：gameflow session 里自己的英雄优先（换英雄 / 重随后的最终结果），其次选人时记下的最后一个。
+// 每局每个英雄只切一次（对局中自己点回「胜率榜」不会被拉回），对局结束后不再干预。逻辑见 @shared/haru/aram-champ-select
+let lastCsChampion: LastCsChampion | null = null
+watch(
+  [inAramChampSelect, myChampionId],
+  ([inCs, id]) => {
+    if (inCs) lastCsChampion = rememberCsChampion(lastCsChampion, id, lcs.gameflow.session?.gameData?.gameId)
+  },
+  { immediate: true }
+)
+const inGameBuildMode = computed(
+  () =>
+    !!resolveBuildMode(lcs.gameflow.session?.gameData?.queue?.gameMode, {
+      queueId: lcs.gameflow.session?.gameData?.queue?.id,
+      mapId: (lcs.gameflow.session as any)?.map?.id
+    })
+)
+const inGameChampionId = computed(() =>
+  inGameBuildChampion({
+    phase: lcs.gameflow.phase,
+    buildMode: inGameBuildMode.value,
+    gameId: lcs.gameflow.session?.gameData?.gameId,
+    gameflowChampionId: gameflowMyChampionId(lcs.gameflow.session?.gameData as any, lcs.summoner.me),
+    last: lastCsChampion
+  })
+)
+let inGameHeldKey: string | null = null
+watch(
+  inGameChampionId,
+  (id) => {
+    if (!id) return
+    const key = inGameHoldKey(lcs.gameflow.session?.gameData?.gameId, id)
+    if (key === inGameHeldKey) return
+    inGameHeldKey = key
+    tab.value = 'opgg'
+    // 同一个英雄只切页签，不重新加载（选人时已经加载好了）
+    if (opgg.championId.value === id) opgg.setTab('champion')
+    else opgg.setTab('champion', id)
+  },
+  { immediate: true }
+)
 
 // 1.6.38：推荐海克斯 → 对局置顶小窗（只显示）。选人里英雄定下来、海克斯数据到了就写快照；回到大厅清空
 const wm = useInstance(WindowManagerRenderer)

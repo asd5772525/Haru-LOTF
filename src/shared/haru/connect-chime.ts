@@ -16,6 +16,10 @@ export interface ChimeGate {
 }
 
 export const CHIME_MIN_GAP_MS = 60_000
+/** 1.6.44：音效（J1「系统上线」）时长约 3.9 s */
+export const CONNECT_SOUND_DURATION_MS = 3_900
+/** 两个客户端差不多同时连上时只响一次；必须比音效长，否则第二次会把正在播的打断重播 */
+export const CHIME_ANY_GAP_MS = 5_000
 export const CHIME_MIN_OFFLINE_MS = 15_000
 
 export function newChimeGate(): ChimeGate {

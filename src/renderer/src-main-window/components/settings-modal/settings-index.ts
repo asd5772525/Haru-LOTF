@@ -40,7 +40,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: 'general.locale', tab: 'general', section: '窗口与语言', label: '语言 / Language', keywords: ['中文', 'english'] },
   { id: 'general.background', tab: 'general', section: '外观', label: '背景', keywords: ['皮肤', '原画', 'mica', '云母', '主界面'] },
   { id: 'general.autoConnect', tab: 'general', section: '客户端连接', label: '自动连接客户端', keywords: ['lcu', '连接'] },
-  { id: 'general.connectSound', tab: 'general', section: '客户端连接', label: '连接成功音效', keywords: ['声音', '提示音', '音效', '音量', '机器人', '连接成功', 'sound'] },
+  { id: 'general.connectSound', tab: 'general', section: '客户端连接', label: '连接成功音效', keywords: ['声音', '提示音', '音效', '音量', '语音', '系统上线', '连接成功', 'sound'] },
   { id: 'general.wegamePath', tab: 'general', section: '客户端连接', label: 'WeGame 路径', keywords: ['wegame', '启动', 'wegame.exe', '腾讯', '图标'] },
   { id: 'general.respawnTimer', tab: 'general', section: '对局中', label: '复活倒计时', keywords: ['重生'], topbar: true },
   { id: 'general.streamerMode', tab: 'general', section: '隐私', label: '直播模式（隐藏敏感信息）', keywords: ['主播', '隐私', '名字'] },

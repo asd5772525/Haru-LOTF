@@ -35,3 +35,15 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Piper voice — en_GB northern_english_male (medium)
+
+Haru-LOTF 1.6.44 起的「连接成功音效」（src/renderer-shared/assets/sound/haru-connect.ogg）里的英文语音
+“Connection established. All systems online.” 由 Piper TTS（https://github.com/rhasspy/piper）
+用音色 en_GB-northern_english_male-medium 合成，并做了变调、均衡、压缩、回声处理，与合成的上扫 / 提示音混在一起
+（生成方法见 scripts/gen-connect-sound.sh）。
+
+- 音色来源：rhasspy/piper-voices，https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/northern_english_male/medium
+- 许可证：Creative Commons Attribution-ShareAlike 4.0 International（CC BY-SA 4.0），
+  https://creativecommons.org/licenses/by-sa/4.0/
+- 按 CC BY-SA 4.0，该音效文件（haru-connect.ogg）本身同样以 CC BY-SA 4.0 提供；本项目其它部分的许可证不受影响。

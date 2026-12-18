@@ -70,7 +70,7 @@
           <SettingsRow
             data-sid="auto.tftAcceptSound"
             label="云顶自动接受成功音效"
-            label-description="云顶自动接受成功时播放和「连接成功」相同的机械提示音（音量跟「设置 › 通用 › 连接成功音效」一致）"
+            label-description="云顶自动接受成功时播放和「连接成功」相同的音效（提示音 + 英文语音 “Connection established. All systems online.”，约 4 秒；音量跟「设置 › 通用 › 连接成功音效」一致）"
             :label-width="260"
           >
             <NSwitch v-model:value="tftAcceptSoundEnabled" size="small" />

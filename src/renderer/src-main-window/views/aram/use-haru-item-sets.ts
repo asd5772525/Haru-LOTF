@@ -14,6 +14,8 @@ import {
   type LcuItemSetsPayload,
   buildHaruItemSet,
   clampItemSetLimit,
+  haruAssociatedMaps,
+  haruItemSetSortrank,
   mergeHaruItemSets,
   uniqueTitles
 } from '@shared/haru/item-sets'
@@ -51,8 +53,9 @@ export function useHaruItemSets() {
         sourceLabel: labels[i],
         mapItem: (id) => normalizeItemForMap(id, opts.mapId),
         uidSuffix: String(i + 1),
-        associatedMaps: opts.mapId ? [opts.mapId] : [],
-        sortrank: i
+        // 1.6.44：大乱斗类地图 12 / 14 都关联；sortrank 降序，第一套最大（默认显示推荐流派）
+        associatedMaps: haruAssociatedMaps(opts.mapId),
+        sortrank: haruItemSetSortrank(i)
       })
       if (set) sets.push(set)
     })

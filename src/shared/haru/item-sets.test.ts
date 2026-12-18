@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import {
   buildHaruItemSet,
+  HARU_SORTRANK_BASE,
   clampItemSetLimit,
+  haruAssociatedMaps,
+  haruItemSetSortrank,
   isHaruItemSet,
   mergeHaruItemSet,
   mergeHaruItemSets,
@@ -75,6 +78,38 @@ describe('haru item sets', () => {
       '[Haru] 厄运小姐 · AD 穿甲',
       '我的厄运小姐'
     ])
+  })
+
+  it('1.6.44: sortrank is descending — first (recommended) variant ranks highest, above hand-made sets', () => {
+    const ranks = [0, 1, 2, 3, 4].map(haruItemSetSortrank)
+    expect(ranks[0]).toBe(HARU_SORTRANK_BASE)
+    for (let i = 1; i < ranks.length; i++) expect(ranks[i]).toBeLessThan(ranks[i - 1])
+    expect(ranks[4]).toBeGreaterThan(1000)
+    expect(haruItemSetSortrank(-1)).toBe(HARU_SORTRANK_BASE)
+    expect(haruItemSetSortrank(NaN)).toBe(HARU_SORTRANK_BASE)
+    // 默认（不传 sortrank）也是最高
+    const s = buildHaruItemSet({ championId: 1, championName: 'x', groups })!
+    expect(s.sortrank).toBe(HARU_SORTRANK_BASE)
+    // 按客户端规则（降序）排，第一套在最前，用户自己的页（sortrank 0）在后
+    const sets = [0, 1, 2].map((i) =>
+      buildHaruItemSet({ championId: 1, championName: 'x', groups, sourceLabel: `v${i}`, uidSuffix: String(i + 1), sortrank: haruItemSetSortrank(i) })!
+    )
+    const all = [{ title: 'mine', sortrank: 0 }, ...sets.slice().reverse()]
+    expect(all.sort((a, b) => b.sortrank - a.sortrank).map((x) => x.title)).toEqual([
+      '[Haru] x · v0',
+      '[Haru] x · v1',
+      '[Haru] x · v2',
+      'mine'
+    ])
+  })
+
+  it('1.6.44: ARAM-like maps associate both 12 and 14; other maps only themselves; none = any map', () => {
+    expect(haruAssociatedMaps(12)).toEqual([12, 14])
+    expect(haruAssociatedMaps(14)).toEqual([12, 14])
+    expect(haruAssociatedMaps(11)).toEqual([11])
+    expect(haruAssociatedMaps(21)).toEqual([21])
+    expect(haruAssociatedMaps(null)).toEqual([])
+    expect(haruAssociatedMaps(0)).toEqual([])
   })
 
   it('clamps the per-champion limit and dedupes titles', () => {

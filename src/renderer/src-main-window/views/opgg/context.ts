@@ -778,7 +778,8 @@ export function provideOpgg() {
   watch(
     () => lcs.gameflow.phase,
     (ph) => {
-      if (ph !== 'ChampSelect' && ph !== 'GameStart' && ph !== 'InProgress') {
+      // 1.6.44：断线重连（Reconnect）也算对局中，娱乐模式的出装别清
+      if (ph !== 'ChampSelect' && ph !== 'GameStart' && ph !== 'InProgress' && ph !== 'Reconnect') {
         buildMode.value = null
         modeChampion.value = null
         modeBuildInfo.value = null
@@ -827,6 +828,14 @@ export function provideOpgg() {
 
   /** 同一局同一英雄只自动注入一次 */
   let injectedKey: string | null = null
+  // 1.6.44：回到大厅 / 排队就清掉「已注入」标记。选人时 gameId 可能还是 0，
+  // 下一局随到同一个英雄时键一样，原来会跳过注入（装备页可能已经被别的英雄替换掉）
+  watch(
+    () => lcs.gameflow.phase,
+    (ph) => {
+      if (!ph || ph === 'None' || ph === 'Lobby' || ph === 'Matchmaking' || ph === 'ReadyCheck') injectedKey = null
+    }
+  )
   const autoInjectItemSet = async (id: number) => {
     const key = `${lcs.gameflow.session?.gameData?.gameId ?? ''}|${id}`
     if (injectedKey === key) return
@@ -848,7 +857,7 @@ export function provideOpgg() {
           sub:
             titles.length > 1
               ? titles.map((t) => t.split(' · ').slice(1).join(' · ')).join(' / ')
-              : '商店左侧「推荐」里能看到 · 你自己的装备页没动'
+              : '对局商店第三个页签（装备页）里，排在最前 · 你自己的装备页没动'
         })
       }
     } catch (e: any) {

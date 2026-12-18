@@ -1,49 +1,57 @@
 #!/usr/bin/env bash
-# 1.6.38「连接成功音效」生成脚本（全部自己合成，不含任何采样 / 版权素材）。
-# 依赖：ffmpeg（含 libvorbis）、espeak-ng（Debian/Ubuntu: apt-get install espeak-ng ffmpeg）。
-# 结构（约 1.6 s）：伺服电机「嗡」上扫 → 双音机械提示音 → 机器人语音 “Connection successful”
-#   语音处理：降调 espeak → 80 Hz 环形调制（ring-mod）→ 位深压缩（bitcrush）→ 镶边（flanger）→ 短混响（aecho）。
-# 输出：src/renderer-shared/assets/sound/haru-connect.ogg（单声道 32 kHz Vorbis，< 40 KB）
+# 1.6.44「连接成功音效」J1「系统上线」生成脚本（约 3.9 s）。
+# 结构：HUD 上扫（400 Hz 起）→ 双音提示（1760 Hz @180 ms、2349 Hz @280 ms）→ 英式男声
+#   “Connection established. All systems online.”（520 ms 起）。
+# 语音：Piper TTS，音色 en_GB-northern_english_male-medium（rhasspy/piper-voices，CC-BY-SA 4.0，
+#   署名见 THIRD_PARTY_NOTICES.md）。上扫 / 提示音为 ffmpeg 合成，不含其它采样。
+# 依赖：ffmpeg（含 libvorbis）、piper（https://github.com/rhasspy/piper，pip install piper-tts 亦可）、
+#   音色文件 en_GB-northern_english_male-medium.onnx(+.onnx.json)：
+#   https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/northern_english_male/medium
+#   用环境变量 PIPER_VOICE 指定 .onnx 路径（默认 ./en_GB-northern_english_male-medium.onnx）。
+# 输出：src/renderer-shared/assets/sound/haru-connect.ogg（单声道 32 kHz Vorbis q4）
+# 1.6.38–1.6.43 用的是 espeak-ng 机器人语音 “Connection successful”（约 1.5 s），已换掉。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=src/renderer-shared/assets/sound/haru-connect.ogg
+VOICE=${PIPER_VOICE:-./en_GB-northern_english_male-medium.onnx}
+PIPER=${PIPER_BIN:-piper}
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 SR=32000
 
-# 1) 机器人语音（英文男声，低音高、语速快、单调）
-espeak-ng -v en-us+m3 -s 215 -p 22 -a 170 -w "$T/voice_raw.wav" "Connection successful"
+# 1) 语音：Piper，语速 length-scale 1.02
+echo "Connection established. All systems online." |
+  "$PIPER" --model "$VOICE" --length_scale 1.02 --output_file "$T/voice_raw.wav"
 
-# 环形调制 + 位深压缩 + 镶边 + 短混响
+# 语音处理：降调 0.96（asetrate，变调不变速后再拉回采样率）→ 高通 110 / 低通 7500 →
+#   3 kHz +3 dB 提亮 → 压缩 → 28 / 47 ms 短回声（HUD 广播感）
+VSR=$(ffprobe -v error -select_streams a:0 -show_entries stream=sample_rate -of csv=p=0 "$T/voice_raw.wav")
+ffmpeg -hide_banner -loglevel error -y -i "$T/voice_raw.wav" -af "\
+asetrate=$((VSR * 96 / 100)),aresample=$SR,atempo=1/0.96,\
+highpass=f=110,lowpass=f=7500,equalizer=f=3000:t=q:w=1.0:g=3,\
+acompressor=threshold=0.1:ratio=4:attack=5:release=80:makeup=2,\
+aecho=0.8:0.6:28|47:0.22|0.12,\
+silenceremove=start_periods=1:start_threshold=-50dB" -ac 1 "$T/voice.wav"
+
+# 2) HUD 上扫：400 Hz 起指数上扫 0.35 s，带一点二次谐波，起音快、尾部淡出
+ffmpeg -hide_banner -loglevel error -y -f lavfi \
+  -i "aevalsrc='0.12*(sin(2*PI*400*(exp(4*t)-1)/4)+0.3*sin(4*PI*400*(exp(4*t)-1)/4))*(1-exp(-80*t))*exp(-5*t)':s=$SR:d=0.36" \
+  -af "afade=t=out:st=0.26:d=0.1" -ac 1 "$T/sweep.wav"
+
+# 3) 双音提示（A6 1760 Hz、D7 2349 Hz），快速衰减
+ffmpeg -hide_banner -loglevel error -y -f lavfi \
+  -i "aevalsrc='0.16*(sin(2*PI*1760*t)+0.25*sin(2*PI*3520*t))*exp(-16*t)*(1-exp(-500*t))':s=$SR:d=0.25" \
+  -ac 1 "$T/p1.wav"
+ffmpeg -hide_banner -loglevel error -y -f lavfi \
+  -i "aevalsrc='0.16*(sin(2*PI*2349*t)+0.25*sin(2*PI*4698*t))*exp(-10*t)*(1-exp(-500*t))':s=$SR:d=0.4" \
+  -ac 1 "$T/p2.wav"
+
+# 4) 拼起来：上扫 0 s，提示音 180 / 280 ms，语音 520 ms；整体响度 -16 LUFS，32 kHz 单声道 Vorbis q4
 ffmpeg -hide_banner -loglevel error -y \
-  -i "$T/voice_raw.wav" -f lavfi -i "aevalsrc='sin(2*PI*80*t)':s=22050:d=3" \
-  -filter_complex "[0:a]aresample=22050,highpass=f=180,lowpass=f=6000[v];[1:a]volume=1[c];\
-[v][c]amultiply,volume=1.6[rm];[0:a]aresample=22050,highpass=f=180,volume=0.7[dry];\
-[rm][dry]amix=inputs=2:normalize=0,acrusher=bits=7:mix=0.45:mode=log:aa=1,\
-flanger=delay=2:depth=3:speed=0.6:width=60,aecho=0.8:0.5:38|61:0.28|0.16,\
-silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,aresample=$SR" \
-  -ac 1 "$T/voice.wav"
-
-# 2) 伺服「嗡」：180→1100 Hz 上扫 0.16 s，方波感（谐波叠加）+ 位深压缩
-ffmpeg -hide_banner -loglevel error -y -f lavfi \
-  -i "aevalsrc='0.13*(sin(2*PI*(180*t+2900*t*t))+0.4*sin(6*PI*(180*t+2900*t*t))+0.2*sin(10*PI*(180*t+2900*t*t)))*(1-exp(-60*t))*exp(-6*t)':s=$SR:d=0.17" \
-  -af "acrusher=bits=6:mix=0.5:mode=lin,afade=t=out:st=0.12:d=0.05" -ac 1 "$T/servo.wav"
-
-# 3) 双音机械提示音：E6 → B6，各带金属感泛音（非整数倍）和快速衰减
-ffmpeg -hide_banner -loglevel error -y -f lavfi \
-  -i "aevalsrc='0.15*(sin(2*PI*1318.5*t)+0.35*sin(2*PI*3561*t)+0.2*sin(2*PI*5273*t))*exp(-14*t)*(1-exp(-400*t))':s=$SR:d=0.22" \
-  -ac 1 "$T/c1.wav"
-ffmpeg -hide_banner -loglevel error -y -f lavfi \
-  -i "aevalsrc='0.15*(sin(2*PI*1975.5*t)+0.35*sin(2*PI*5334*t)+0.2*sin(2*PI*7902*t))*exp(-9*t)*(1-exp(-400*t))':s=$SR:d=0.38" \
-  -ac 1 "$T/c2.wav"
-
-# 4) 拼起来：servo 0 s，chime1 0.14 s，chime2 0.25 s，语音 0.42 s；整体响度标准化、淡出
-ffmpeg -hide_banner -loglevel error -y \
-  -i "$T/servo.wav" -i "$T/c1.wav" -i "$T/c2.wav" -i "$T/voice.wav" \
-  -filter_complex "[1:a]adelay=140[a1];[2:a]adelay=250[a2];[3:a]adelay=380,acompressor=threshold=0.08:ratio=6:attack=2:release=60:makeup=4,volume=1.0[a3];\
+  -i "$T/sweep.wav" -i "$T/p1.wav" -i "$T/p2.wav" -i "$T/voice.wav" \
+  -filter_complex "[1:a]adelay=180[a1];[2:a]adelay=280[a2];[3:a]adelay=520[a3];\
 [0:a][a1][a2][a3]amix=inputs=4:normalize=0:duration=longest,\
-aecho=0.6:0.4:90:0.12,highpass=f=90,alimiter=limit=0.89,\
-atrim=0:1.75,afade=t=out:st=1.55:d=0.2,loudnorm=I=-16:TP=-1.5:LRA=7,aresample=$SR" \
-  -ac 1 -c:a libvorbis -q:a 3 "$OUT"
+alimiter=limit=0.89,afade=t=out:st=3.7:d=0.2,loudnorm=I=-16:TP=-1.5:LRA=7,aresample=$SR" \
+  -ac 1 -c:a libvorbis -q:a 4 "$OUT"
 
 ls -l "$OUT"

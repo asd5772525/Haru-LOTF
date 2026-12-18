@@ -71,7 +71,7 @@
               type="button"
               class="btn"
               :disabled="!lcs.isConnected"
-              v-tip="lcs.isConnected ? '写成客户端里的装备页，商店左侧可直接买' : '连接客户端后可导入'"
+              v-tip="lcs.isConnected ? '写成客户端里的装备页：对局商店第三个页签（装备页）里排在最前；商店会记住上次的页签，切过去一次以后默认就是它' : '连接客户端后可导入'"
               @click="importItems"
             >
               ⇩ 导入装备页{{ importCount > 1 ? `（${importCount} 套）` : '' }}
