@@ -19,12 +19,12 @@
         </button>
       </div>
 
-      <template v-if="view === 'all'">
+      <template v-if="view === 'all' || view === 'meta'">
         <NInput
           v-model:value="lineupKeyword"
           size="small"
           clearable
-          placeholder="搜索阵容名 / 英雄"
+          :placeholder="view === 'meta' ? '搜索阵容 / 英雄' : '搜索阵容名 / 英雄'"
           class="lp-search"
         >
           <template #prefix><span class="la-meta">⌕</span></template>
@@ -42,8 +42,8 @@
             {{ q }}
           </button>
         </div>
-        <span class="lp-sep" />
-        <NPopover trigger="click" placement="bottom-start">
+        <span v-if="view === 'all'" class="lp-sep" />
+        <NPopover v-if="view === 'all'" trigger="click" placement="bottom-start">
           <template #trigger>
             <button type="button" class="la-chip" :class="{ 'is-on': extraCount > 0 }">
               {{ extraLabel }}
@@ -72,6 +72,7 @@
           </div>
         </NPopover>
         <button
+          v-if="view === 'all'"
           type="button"
           class="la-chip"
           :class="{ 'is-on': lineupOnlyFavorites }"
@@ -81,6 +82,7 @@
           {{ lineupOnlyFavorites ? '★' : '☆' }} 收藏 {{ snapshots.size }}
         </button>
         <button
+          v-if="view === 'all'"
           type="button"
           class="la-chip"
           :class="{ 'is-on': hideStaleLineups }"
@@ -93,11 +95,12 @@
       <span v-else class="la-meta min-w-0 flex-1 truncate text-xs">{{ VIEWS.find((v) => v.key === view)?.hint }}</span>
 
       <span class="flex-1" />
-      <LineupDataStatus :compact="barWidth < 1320" />
+      <LineupDataStatus v-if="view !== 'meta'" :compact="barWidth < 1320" />
     </div>
     <div class="min-h-0 flex-1">
       <KeepAlive>
-        <CombinedRecommend v-if="view === 'hand'" />
+        <MetaLineups v-if="view === 'meta'" />
+        <CombinedRecommend v-else-if="view === 'hand'" />
         <HeroPickRecommend v-else-if="view === 'hero'" />
         <LineupRanking v-else />
       </KeepAlive>
@@ -118,6 +121,7 @@ import CombinedRecommend from './CombinedRecommend.vue'
 import HeroPickRecommend from './HeroPickRecommend.vue'
 import LineupDataStatus from './LineupDataStatus.vue'
 import LineupRanking from './LineupRanking.vue'
+import MetaLineups from './MetaLineups.vue'
 import { useFavorites } from './use-favorites'
 import { useLineupFreshness } from './use-lineup-freshness'
 import {
@@ -132,7 +136,12 @@ import { useTftData } from './use-tft-data'
 defineOptions({ name: 'TftLineupsPage' })
 
 const VIEWS = [
-  { key: 'all', name: '全部阵容', hint: '按强度排好，点一套看节奏、站位和转型；可搜索、按评级、英雄、来源或收藏筛选' },
+  {
+    key: 'meta',
+    name: '高分段',
+    hint: '国服掌盟大师以上（样本不足时钻石以上）本版本统计：按均名 / 前四 / 吃鸡收缩打分分 S/A/B/C，今天的数据标上升 / 下降'
+  },
+  { key: 'all', name: '专家推荐', hint: '腾讯阵容库里各公众号 / 主播的攻略：当前版本全部，标更新日期；有前中期过渡、运营思路和视频' },
   { key: 'hero', name: '按英雄选', hint: '点一个想玩的英雄，列出带他的阵容（他当主C的排前面），可直接复制阵容码' },
   { key: 'hand', name: '按手上的牌', hint: '选了什么就按什么算：只选棋子 = 按棋子，只选装备 = 按装备，都选 = 综合' }
 ] as const
@@ -140,7 +149,7 @@ type View = (typeof VIEWS)[number]['key']
 
 const route = useRoute()
 const router = useRouter()
-const view = ref<View>('all')
+const view = ref<View>('meta')
 
 const rootEl = ref<HTMLElement>()
 const { width: barWidth } = useElementSize(rootEl)
@@ -148,7 +157,7 @@ const { width: barWidth } = useElementSize(rootEl)
 watch(
   () => route.query.view,
   (v) => {
-    if (route.name === 'tft' && (v === 'all' || v === 'hand' || v === 'hero')) view.value = v
+    if (route.name === 'tft' && (v === 'meta' || v === 'all' || v === 'hand' || v === 'hero')) view.value = v
   },
   { immediate: true }
 )

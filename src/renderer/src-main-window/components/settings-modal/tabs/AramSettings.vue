@@ -73,10 +73,26 @@
       <SettingsRow
         data-sid="aram.autoItems"
         label="自动注入推荐出装"
-        label-description="大乱斗 / 海克斯大乱斗英雄确定后（含替补席换英雄、重随），把推荐出装（国服掌盟优先，没有再用 OP.GG）写进客户端装备页「[Haru] 英雄名」，商店里直接买。只替换 Haru 自己那一套，你自己的装备页不动"
+        label-description="大乱斗 / 海克斯大乱斗，以及无限火力、克隆、极限闪击等娱乐模式，英雄确定后（含替补席换英雄、重随）把推荐出装写进客户端装备页，每个流派一套，如「[Haru] 厄运小姐 · AD 暴击」「… · AP 法强」，只在这个模式的地图显示。数据：大乱斗国服掌盟优先、没有再用 OP.GG；娱乐模式有 OP.GG 模式数据就用，没有用大乱斗出装。只替换 Haru 自己的装备页，你自己的不动；斗魂竞技场不写"
         :label-width="400"
       >
         <NSwitch v-model:value="aramAutoItemSetEnabled" size="small" />
+      </SettingsRow>
+      <SettingsRow
+        data-sid="aram.itemSetLimit"
+        label="每个英雄最多写入 N 套"
+        label-description="不同流派（AP / AD 暴击 / 坦克…）各写一套，按出场排序，超出的不写。选人页「导入装备页」也按这个数"
+        :label-width="400"
+      >
+        <NInputNumber
+          :value="itemSetsPerChampion"
+          size="small"
+          :min="1"
+          :max="5"
+          :precision="0"
+          style="width: 96px"
+          @update:value="(v) => (itemSetsPerChampion = clampItemSetLimit(v ?? 3))"
+        />
       </SettingsRow>
       <SettingsRow
         data-sid="aram.augmentOverlay"
@@ -180,14 +196,19 @@ import { useInstance } from '@renderer-shared/shards'
 import { AutoChampConfigRenderer } from '@renderer-shared/shards/auto-champ-config'
 import { useAutoChampConfigStore } from '@renderer-shared/shards/auto-champ-config/store'
 import { useTranslation } from 'i18next-vue'
-import { NCheckbox, NFlex, NRadio, NRadioGroup, NSelect, NSwitch } from 'naive-ui'
+import { NCheckbox, NFlex, NInputNumber, NRadio, NRadioGroup, NSelect, NSwitch } from 'naive-ui'
 
 import { usePageSizeOptions } from '@main-window/shards/player-tabs'
 import { usePlayerTabsStore } from '@main-window/shards/player-tabs/store'
 import { OpggRenderer } from '@main-window/shards/opgg'
 import { useOpggStore } from '@main-window/shards/opgg/store'
 import { aramAutoLoadoutEnabled } from '@main-window/views/aram/auto-loadout'
-import { aramAugmentOverlayEnabled, aramAutoItemSetEnabled } from '@main-window/composables/haru-prefs'
+import {
+  aramAugmentOverlayEnabled,
+  aramAutoItemSetEnabled,
+  itemSetsPerChampion
+} from '@main-window/composables/haru-prefs'
+import { clampItemSetLimit } from '@shared/haru/item-sets'
 import AutoGameflow from '@main-window/views/automation/AutoGameflow.vue'
 import AutoSelectEditor from '@main-window/views/automation/AutoSelectEditor.vue'
 import ChampionConfig from '@main-window/views/automation/components/auto-champ-config/ChampionConfig.vue'

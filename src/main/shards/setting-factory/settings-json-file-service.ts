@@ -8,6 +8,14 @@ import { Setting } from '../storage/entities/Settings'
 import type { SettingFactoryMainContext } from './context'
 import { SetterSettingService } from './setter-setting-service'
 
+// 连接凭据等运行时/会话级的项不应进入可移植的设置备份，也不应从备份导回
+// （移植自 LeagueAkari 699df2a，MIT）
+const NON_PORTABLE_SETTING_KEYS = new Set(['league-client-main/lastConnectedClient'])
+
+export function filterPortableSettings<T extends { key: string }>(items: T[]): T[] {
+  return items.filter((item) => !NON_PORTABLE_SETTING_KEYS.has(item.key))
+}
+
 export class SettingsJsonFileService {
   constructor(private readonly context: SettingFactoryMainContext) {}
 
@@ -65,7 +73,7 @@ export class SettingsJsonFileService {
     const jsonContent = {
       databaseVersion: StorageMain.LEAGUE_AKARI_DB_CURRENT_VERSION,
       type: 'league-akari-settings',
-      data: all
+      data: filterPortableSettings(all)
     }
 
     await fs.promises.writeFile(filePath, JSON.stringify(jsonContent), 'utf-8')
@@ -102,8 +110,12 @@ export class SettingsJsonFileService {
       throw new AkariIpcError(`The file is not a valid settings file`, 'InvalidSettingsData')
     }
 
-    // 替换数据库中上述提到的设置项
-    await this.context.storage.dataSource.manager.save(Setting, content.data)
+    // 替换数据库中上述提到的设置项（忽略临时连接凭据等不可移植项）
+    const portableSettings = filterPortableSettings(content.data as { key: string }[])
+
+    if (portableSettings.length > 0) {
+      await this.context.storage.dataSource.manager.save(Setting, portableSettings)
+    }
 
     this.context.shared.global.restart()
   }

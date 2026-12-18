@@ -217,6 +217,15 @@ export class AkariTftOverlayWindow extends BaseAkariWindowRenderer<
     )
   }
 
+  /** 1.6.42：第二个钉住的阵容（小窗里两个圆点切换） */
+  setLineup2(value: OverlayLineup | null) {
+    return this._context.setting.set(
+      MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW,
+      'lineup2',
+      value ? JSON.parse(JSON.stringify(value)) : null
+    )
+  }
+
   /** 1.6.38：写入 / 清空大乱斗推荐海克斯快照（不为空时小窗显示海克斯） */
   setAramAugments(value: AramOverlayAugments | null) {
     return this._context.setting.set(

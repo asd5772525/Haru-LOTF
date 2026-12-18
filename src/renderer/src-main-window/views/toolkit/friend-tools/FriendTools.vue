@@ -51,6 +51,29 @@
               >
                 {{ t('toolkit.friends.refreshButton') }}
               </NButton>
+              <NButton
+                v-if="isLoadingLastGameBatch"
+                size="small"
+                type="warning"
+                secondary
+                @click="handleStopLastGameBatch"
+              >
+                {{
+                  t('toolkit.friends.stopLoadLastGames', {
+                    completed: batchProgress.completed,
+                    total: batchProgress.total
+                  })
+                }}
+              </NButton>
+              <NButton
+                v-else-if="unloadedFriendCount > 0 && friends.length > 0"
+                :disabled="isLoading || !lcs.isConnected"
+                size="small"
+                secondary
+                @click="handleLoadAllLastGameDates"
+              >
+                {{ t('toolkit.friends.loadAllLastGames') }}
+              </NButton>
               <NInput
                 v-model:value="friendSearchInput"
                 clearable
@@ -110,9 +133,11 @@ import {
   NScrollbar,
   useMessage
 } from 'naive-ui'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 
 import { PlayerTabsRenderer } from '@main-window/shards/player-tabs'
+
+import { createFriendLastGameLoader } from './last-game-loader'
 
 const { t } = useTranslation()
 const componentName = useComponentName()
@@ -143,11 +168,16 @@ const extraInfoMap = ref<
   Record<
     string,
     {
-      lastGameDate?: number
+      lastGameDate?: number | null
+      lastGameLoaded?: boolean
       friendsSince?: number
     }
   >
 >({})
+
+const loadingPuuids = reactive(new Set<string>())
+const isLoadingLastGameBatch = ref(false)
+const batchProgress = ref({ completed: 0, total: 0 })
 
 const renderFormattedDate = (date: number) => {
   return (
@@ -160,11 +190,7 @@ const renderFormattedDate = (date: number) => {
   )
 }
 
-const renderDateField = (
-  row: any,
-  field: 'lastGameDate' | 'friendsSince',
-  fallbackText: string
-) => {
+const renderDateField = (row: any, field: 'friendsSince', fallbackText: string) => {
   if (row.children) return undefined
 
   const extraInfo = extraInfoMap.value[row.puuid]
@@ -173,6 +199,35 @@ const renderDateField = (
   }
 
   return <span class="text-xs text-black/45 dark:text-white/65">{fallbackText}</span>
+}
+
+// 最后对局日期：已查到 → 日期；查过没有对局 → 无对局数据；没查（被限流 / 停止）→ 「查询」按钮
+const renderLastGameDate = (row: any) => {
+  if (row.children) return undefined
+
+  const extraInfo = extraInfoMap.value[row.puuid]
+  if (extraInfo?.lastGameLoaded) {
+    if (extraInfo.lastGameDate) {
+      return renderFormattedDate(extraInfo.lastGameDate)
+    }
+    return (
+      <span class="text-xs text-black/45 dark:text-white/65">
+        {t('toolkit.friends.neverPlayed')}
+      </span>
+    )
+  }
+
+  return (
+    <NButton
+      size="tiny"
+      quaternary
+      loading={loadingPuuids.has(row.puuid)}
+      disabled={!lcs.isConnected || isLoadingLastGameBatch.value}
+      onClick={() => handleLoadSingleLastGameDate(row.puuid)}
+    >
+      {t('toolkit.friends.loadLastGame')}
+    </NButton>
+  )
 }
 
 const renderGroupName = (row: any) => {
@@ -218,7 +273,7 @@ const columns = computed<DataTableColumns<any>>(() => [
   {
     title: () => t('toolkit.friends.columns.lastGameDate'),
     key: 'lastGameDate',
-    render: (row) => renderDateField(row, 'lastGameDate', t('toolkit.friends.neverPlayed'))
+    render: (row) => renderLastGameDate(row)
   },
   {
     title: () => t('toolkit.friends.columns.friendSince'),
@@ -318,31 +373,92 @@ const shouldUseVirtualScroll = computed(() => {
   return friendsCount > 48
 })
 
-const updateLastGameDate = async (puuid: string) => {
+const fetchLastGameDate = async (puuid: string, signal: AbortSignal): Promise<number | null> => {
   if (sgps.availability.serversSupported.matchHistory && sgps.isTokenReady) {
     const { data } = await sgp.api.matchHistoryQuery.getMatchHistorySummaryByPlayerPuuid(puuid, {
       startIndex: 0,
-      count: 1
+      count: 1,
+      signal
+    })
+    return data.games.length ? data.games[0].json.gameCreation : null
+  }
+
+  const { data } = await lc.api.matchHistory.getMatchHistory(puuid, 0, 0, { signal })
+  return data.games.games.length ? data.games.games[0].gameCreation : null
+}
+
+const setLastGameDateResult = (puuid: string, lastGameDate: number | null) => {
+  if (!extraInfoMap.value[puuid]) {
+    extraInfoMap.value[puuid] = {}
+  }
+  extraInfoMap.value[puuid].lastGameDate = lastGameDate
+  extraInfoMap.value[puuid].lastGameLoaded = true
+}
+
+// 间隔请求 + 429 即停（LeagueAkari 222cdc6 / a130f97）
+const lastGameLoader = createFriendLastGameLoader({ fetchLastGameDate })
+
+const unloadedFriendCount = computed(
+  () => friends.value.filter((f) => !extraInfoMap.value[f.puuid]?.lastGameLoaded).length
+)
+
+const handleLoadSingleLastGameDate = async (puuid: string) => {
+  if (!lcs.isConnected || loadingPuuids.has(puuid)) return
+  loadingPuuids.add(puuid)
+  try {
+    const result = await lastGameLoader.loadSingle(puuid)
+    if (result.status === 'loaded') {
+      setLastGameDateResult(puuid, result.lastGameDate)
+    } else if (result.status === 'rate-limited') {
+      message.warning(() => t('toolkit.friends.rateLimited'))
+    }
+  } finally {
+    loadingPuuids.delete(puuid)
+  }
+}
+
+let activeBatchRunId = 0
+
+const handleLoadAllLastGameDates = async () => {
+  if (!lcs.isConnected) return
+
+  const runId = ++activeBatchRunId
+  const targets = friends.value.map((f) => f.puuid)
+  isLoadingLastGameBatch.value = true
+
+  try {
+    const result = await lastGameLoader.loadBatch(targets, {
+      isAlreadyLoaded: (puuid) => extraInfoMap.value[puuid]?.lastGameLoaded === true,
+      onItemStart: (puuid) => loadingPuuids.add(puuid),
+      onItemResult: (puuid, lastGameDate) => setLastGameDateResult(puuid, lastGameDate),
+      onItemEnd: (puuid) => loadingPuuids.delete(puuid),
+      onProgress: (completed, total) => {
+        if (runId === activeBatchRunId) {
+          batchProgress.value = { completed, total }
+        }
+      }
     })
 
-    if (data.games.length) {
-      if (!extraInfoMap.value[puuid]) {
-        extraInfoMap.value[puuid] = {}
-      }
-
-      extraInfoMap.value[puuid].lastGameDate = data.games[0].json.gameCreation
+    if (runId === activeBatchRunId && result.status === 'rate-limited') {
+      message.warning(() => t('toolkit.friends.rateLimited'))
     }
-  } else {
-    const { data } = await lc.api.matchHistory.getMatchHistory(puuid, 0, 0)
-    if (data.games.games.length) {
-      if (!extraInfoMap.value[puuid]) {
-        extraInfoMap.value[puuid] = {}
-      }
-
-      extraInfoMap.value[puuid].lastGameDate = data.games.games[0].gameCreation
+  } finally {
+    if (runId === activeBatchRunId) {
+      isLoadingLastGameBatch.value = false
     }
   }
 }
+
+const handleStopLastGameBatch = () => {
+  activeBatchRunId++
+  lastGameLoader.cancelBatch()
+  isLoadingLastGameBatch.value = false
+}
+
+onUnmounted(() => {
+  activeBatchRunId++
+  lastGameLoader.cancelAll()
+})
 
 const updateFriendSince = async () => {
   const { data } = await lc.api.store.getGiftableFriends()
@@ -380,15 +496,13 @@ const updateFriends = async (manually = false) => {
     friends.value = friendsD
     expandedRowKeys.value = groupsD.map((group) => group.id)
 
-    const _updateExtraInfo = async () => {
-      for (const friend of friendsD) {
-        try {
-          await updateLastGameDate(friend.puuid)
-        } catch {}
+    // 手动刷新时重新查询所有人；之后按间隔查询还没查到的好友（会取消上一批）
+    if (manually) {
+      for (const info of Object.values(extraInfoMap.value)) {
+        info.lastGameLoaded = false
       }
     }
-
-    _updateExtraInfo()
+    handleLoadAllLastGameDates()
     updateFriendSince().catch(() => {})
 
     if (manually) {

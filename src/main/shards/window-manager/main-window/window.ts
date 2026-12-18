@@ -1,4 +1,5 @@
-import icon from '@resources/LA_ICON.ico?asset'
+import { wasRelaunchedAsAdministrator } from '@main/administrator-relaunch'
+import icon from '@resources/LA_ICON.ico?asset&asarUnpack'
 import { Event } from 'electron'
 import { comparer } from 'mobx'
 import { z } from 'zod'
@@ -54,11 +55,20 @@ export class AkariMainWindow extends BaseAkariWindow<MainWindowState, MainWindow
   }
 
   private _watchMainWindow() {
+    let handledElevatedRelaunch = false
+
     this._mobxUtils.reaction(
       () => this.state.ready,
       (ready) => {
         if (ready) {
           this.showOrRestore()
+          if (!handledElevatedRelaunch && wasRelaunchedAsAdministrator()) {
+            handledElevatedRelaunch = true
+            // elevate.exe 以 SW_HIDE 启动目标，Chromium 第一次 show 后可能报告可见但窗口其实还隐藏着；
+            // 先 hide 再 show 才能恢复（LeagueAkari 17178c9）
+            this.hide()
+            this.showOrRestore()
+          }
         }
       }
     )

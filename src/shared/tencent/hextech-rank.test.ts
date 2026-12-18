@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import fixture from './fixture-hextech-103.json'
+import { pickFieldPayload } from './field-payload'
 import { parseTencentHextechRank } from './hextech-rank'
 
 describe('tencent hextech augment rank', () => {
@@ -47,5 +48,31 @@ describe('parseTencentAramBuild', () => {
     expect(r.build!.items[0]).toEqual({ id: 4645, pickRate: 0.775, winRate: 0.5186 })
     expect(r.build!.full[0].ids).toEqual([3020, 3089, 3135, 4645, 4646, 6655])
     expect(r.build!.full[0].winRate).toBeCloseTo(0.4923)
+  })
+})
+
+describe('field payload by key (1.6.42 review 3)', () => {
+  it('finds augment_json_irank in the second field', () => {
+    const real = Object.values((fixture as any).data._fieldValues)[0] as string
+    const raw = {
+      code: 0,
+      data: {
+        _fieldValues: {
+          R00001: JSON.stringify({ something_else: '1', dtstatdate: '20261201' }),
+          R15318: real
+        }
+      }
+    }
+    const r = parseTencentHextechRank(raw, 103)!
+    expect(r).not.toBeNull()
+    expect(r.augments[0]).toMatchObject({ id: 1030, tier: 0 })
+  })
+
+  it('falls back to the first field when none has the key, and skips bad JSON', () => {
+    expect(pickFieldPayload({ data: { _fieldValues: { a: '{bad', b: '{"x":1}' } } }, 'listcollect')).toEqual({ x: 1 })
+    expect(pickFieldPayload({ data: { _fieldValues: { a: '{"x":1}', b: '{"listcollect":"y"}' } } }, 'listcollect')).toEqual({
+      listcollect: 'y'
+    })
+    expect(pickFieldPayload({ data: {} }, 'x')).toBeNull()
   })
 })

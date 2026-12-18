@@ -11,13 +11,14 @@ import {
   type TencentHextechRank,
   parseTencentHextechRank
 } from '@shared/tencent/hextech-rank'
-import axios from 'axios'
 import { app } from 'electron'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { AkariIpcMain } from '../ipc'
 import { AkariLogger, LoggerFactoryMain } from '../logger-factory'
+import { TftMetaService } from './tft-meta'
+import { createZmHttp } from './zm-http'
 
 export const TENCENT_DATA_MAIN_NAMESPACE = TENCENT_DATA_NAMESPACE
 
@@ -45,6 +46,9 @@ export class TencentDataMain implements IAkariShardInitDispose {
   }
 
   private _saveTimer: NodeJS.Timeout | null = null
+
+  /** 1.6.42：掌盟专用实例（3 次重试，只重试网络错误 / 429），不用全局 axios */
+  private readonly _http = createZmHttp()
 
   private get _diskCachePath() {
     return join(app.getPath('userData'), DISK_CACHE_FILE)
@@ -79,10 +83,32 @@ export class TencentDataMain implements IAkariShardInitDispose {
 
   async onDispose() {
     if (this._saveTimer) clearTimeout(this._saveTimer)
+    this._tftMeta?.dispose()
   }
+
+  /** 1.6.42 云顶高分段阵容 / 强化榜 */
+  private _tftMeta: TftMetaService | null = null
 
   async onInit() {
     await this._loadDiskCache()
+
+    this._tftMeta = new TftMetaService(
+      this._logger,
+      this._http,
+      join(app.getPath('userData'), 'tft-meta-cache.json'),
+      (e) => this._ipc.sendEvent(TencentDataMain.id, 'tft-meta-updated', e)
+    )
+    await this._tftMeta.init()
+    const meta = this._tftMeta
+    this._ipc.onCall(TencentDataMain.id, 'getTftMeta', (_, force?: boolean) => meta.getMeta(!!force))
+    this._ipc.onCall(TencentDataMain.id, 'peekTftMeta', () => meta.peekMeta())
+    this._ipc.onCall(TencentDataMain.id, 'getTftMetaDetail', (_, key: string, params: Record<string, string>) =>
+      meta.getDetail(String(key), params ?? {})
+    )
+    this._ipc.onCall(TencentDataMain.id, 'getTftAugmentRank', (_, tier: string, force?: boolean) =>
+      meta.getAugmentRank((['0', '1', '255'].includes(tier) ? tier : '0') as '0' | '1' | '255', !!force)
+    )
+    this._ipc.onCall(TencentDataMain.id, 'checkTftVersion', () => meta.checkVersion())
 
     this._ipc.onCall(TencentDataMain.id, 'getHextechAugmentRank', (_, championId: number) =>
       this.getHextechAugmentRank(championId)
@@ -106,7 +132,7 @@ export class TencentDataMain implements IAkariShardInitDispose {
   private async _loadAramHeroRank(): Promise<AramHeroRank | null> {
     for (const date of recentStatDates()) {
       try {
-        const { data } = await axios.get(TENCENT_ARAM_HERO_RANK_URL(date), {
+        const { data } = await this._http.get(TENCENT_ARAM_HERO_RANK_URL(date), {
           timeout: 15000,
           responseType: 'json'
         })
@@ -135,7 +161,7 @@ export class TencentDataMain implements IAkariShardInitDispose {
     }
 
     try {
-      const { data } = await axios.get(TENCENT_HEXTECH_RANK_URL(championId), {
+      const { data } = await this._http.get(TENCENT_HEXTECH_RANK_URL(championId), {
         timeout: 10000,
         responseType: 'json'
       })

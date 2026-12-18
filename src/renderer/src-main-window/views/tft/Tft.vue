@@ -27,7 +27,7 @@
 </template>
 
 <script setup lang="ts">
-import { Bookmark, Star, Tools, Trophy } from '@vicons/carbon'
+import { Bookmark, ChartBar, Star, Tools, Trophy } from '@vicons/carbon'
 import { ListAlt } from '@vicons/fa'
 
 import { vTip } from '@renderer-shared/components/haru-hints/tip'
@@ -37,6 +37,7 @@ import { useRoute, useRouter } from 'vue-router'
 import TabbedPage, { TabConfig } from '@main-window/components/TabbedPage.vue'
 import PatchNewsDrawer from '@main-window/views/events/PatchNewsDrawer.vue'
 
+import AugmentRanking from './AugmentRanking.vue'
 import HeroAugments from './HeroAugments.vue'
 import LineupsPage from './LineupsPage.vue'
 import LineupsRefresh from './LineupsRefresh.vue'
@@ -50,6 +51,8 @@ import { useTftPatch } from './use-tft-patch'
 const tabs: TabConfig[] = [
   { key: 'lineups', name: '阵容', icon: ListAlt, component: LineupsPage },
   { key: 'mine', name: '我的阵容', icon: Bookmark, component: MyLineups },
+  // 1.6.42 强化符文榜：只在主窗口（违反 Riot 第三方政策，用户已接受）
+  { key: 'augments', name: '强化', icon: ChartBar, component: AugmentRanking },
   { key: 'hero-augments', name: '英雄强化', icon: Star, component: HeroAugments },
   { key: 'tools', name: '工具资料', icon: Tools, component: TftTools }
 ]

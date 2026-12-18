@@ -18,8 +18,20 @@ export function useOverlay() {
   const store = useTftOverlayWindowStore()
   const { chessById, equipByKey } = useTftData()
 
+  /** 1.6.42：新设一个小窗阵容时，原来的主阵容挪到第二个钉位（同名不挪） */
+  const pinPrevious = async (nextName: string) => {
+    const cur = store.settings.lineup
+    if (cur && cur.name !== nextName) {
+      const { images: _i, ...rest } = cur
+      await wm.tftOverlayWindow.setLineup2(rest)
+    } else if (store.settings.lineup2?.name === nextName) {
+      await wm.tftOverlayWindow.setLineup2(null)
+    }
+  }
+
   const setOverlay = async (lineup: TftLineup, extra: { code?: string } = {}) => {
     const snapshot = buildOverlayLineup(lineup, chessById.value, equipByKey.value)
+    await pinPrevious(snapshot.name)
     await wm.tftOverlayWindow.setLineup({ ...snapshot, ...extra })
     return true
   }
@@ -51,6 +63,7 @@ export function useOverlay() {
         small.push(src)
       }
     }
+    await pinPrevious(snapshot.name)
     await wm.tftOverlayWindow.setLineup({ ...snapshot, images: small, ...extra })
     // 有阵容图时切到展开模式（更大的窗口），图才看得清
     if (small.length && !store.settings.expanded) await wm.tftOverlayWindow.setExpanded(true)

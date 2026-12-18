@@ -55,6 +55,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: 'aram.autoLoadout', tab: 'aram', section: '符文与技能', label: '英雄确定后自动换符文和召唤师技能', keywords: ['符文', '技能', 'haru 页', '自动应用'] },
   { id: 'aram.flashPosition', tab: 'aram', section: '符文与技能', label: '闪现放在 D / F', keywords: ['闪现'] },
   { id: 'aram.autoItems', tab: 'aram', section: '符文与技能', label: '自动注入推荐出装', keywords: ['装备页', '出装', '选人时自动写入装备页', '注入', 'item set'] },
+  { id: 'aram.itemSetLimit', tab: 'aram', section: '符文与技能', label: '每个英雄最多写入 N 套', keywords: ['装备页', '出装', '流派', '多套', 'AP', 'AD', '无限火力', 'item set'] },
   { id: 'aram.augmentOverlay', tab: 'aram', section: '符文与技能', label: '对局中置顶显示推荐海克斯', keywords: ['海克斯', '强化', '小窗', '置顶', '叠加', 'augment'] },
   { id: 'aram.champOverride', tab: 'aram', section: '符文与技能', label: '按英雄自定义（覆盖推荐）', keywords: ['自动英雄配置', '英雄配置', '预设'] },
   { id: 'aram.legacyOpgg', tab: 'aram', section: '符文与技能', label: '旧版 OP.GG 方式写入符文 / 技能', keywords: ['op.gg'], advanced: 'aram-loadout-adv' },
@@ -73,7 +74,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
 
   // 云顶
   { id: 'tft.density', tab: 'tft', section: '阵容', label: '列表密度', keywords: ['紧凑', '舒适', '头像大小'] },
-  { id: 'tft.lineupAge', tab: 'tft', section: '阵容', label: '云顶阵容只收近几天', keywords: ['7 天', '14 天', '过期', '阵容'] },
+  { id: 'tft.lineupAge', tab: 'tft', section: '阵容', label: '公众号文章只收近几天', keywords: ['7 天', '14 天', '过期', '阵容'] },
   { id: 'tft.collapseSameCode', tab: 'tft', section: '阵容', label: '相同阵容码自动折叠', keywords: ['重复', '阵容码', '合并'] },
   { id: 'tft.overlayAutoShow', tab: 'tft', section: '置顶小窗', label: '云顶对局自动弹出小窗', keywords: ['自动小窗', '置顶'], topbar: true },
   { id: 'tft.overlayOpacity', tab: 'tft', section: '置顶小窗', label: '小窗不透明度', keywords: ['透明'] },
@@ -84,6 +85,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: 'auto.accept', tab: 'automation', section: '匹配与接受', label: '自动接受对局', keywords: ['接受', '确认'], topbar: true },
   { id: 'auto.acceptDelay', tab: 'automation', section: '匹配与接受', label: '接受延时', keywords: ['延迟'] },
   { id: 'auto.tftScreenClick', tab: 'automation', section: '匹配与接受', label: '画面点击兜底（云顶）', keywords: ['云顶自动接受', '画面', '点击', '模拟点击', '截图', '确认框', '接受按钮', '兜底'] },
+  { id: 'auto.tftScreenClickFrames', tab: 'automation', section: '匹配与接受', label: '保存未识别的画面（诊断）', keywords: ['截图', '隐私', '诊断', '保存画面', '画面点击兜底'] },
   { id: 'auto.tftAcceptSound', tab: 'automation', section: '匹配与接受', label: '云顶自动接受成功音效', keywords: ['声音', '提示音', '音效', '接受成功', '云顶自动接受'] },
   { id: 'auto.reconnect', tab: 'automation', section: '匹配与接受', label: '断线自动重连', keywords: ['重新连接'] },
   { id: 'auto.honor', tab: 'automation', section: '对局结束', label: '自动点赞', keywords: ['荣誉'] },

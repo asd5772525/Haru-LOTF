@@ -64,8 +64,12 @@ describe('settings-index', () => {
 
   it('tab counts mark advanced groups', () => {
     expect(tabCountLabel('general')).toBe('10')
-    expect(tabCountLabel('automation')).toBe('7 + 高级')
+    expect(tabCountLabel('automation')).toBe('8 + 高级')
     expect(tabCountLabel('about')).toMatch(/\+ 高级$/)
+  })
+
+  it('1.6.41 截图诊断开关能搜到', () => {
+    expect(searchSettings('隐私').map((e) => e.id)).toContain('auto.tftScreenClickFrames')
   })
 
   it('topbar-mirrored rows are tagged', () => {

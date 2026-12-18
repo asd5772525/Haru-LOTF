@@ -74,7 +74,7 @@
               v-tip="lcs.isConnected ? '写成客户端里的装备页，商店左侧可直接买' : '连接客户端后可导入'"
               @click="importItems"
             >
-              ⇩ 导入装备页
+              ⇩ 导入装备页{{ importCount > 1 ? `（${importCount} 套）` : '' }}
             </button>
           </div>
         </div>
@@ -93,7 +93,7 @@
           <div class="sec-h">
             <span class="eyebrow">推荐出装</span>
             <span class="sp" />
-            <span v-if="build" class="meta">按出装顺序 · 胜率 / 出场率</span>
+            <span v-if="build" class="meta">{{ variantViews.length > 1 ? `${variantViews.length} 种流派 · ` : '' }}按出装顺序 · 胜率 / 出场率</span>
             <span v-else-if="isBuildLoading" class="meta">正在读取{{ championName }}的出装…</span>
             <button
               v-if="!wide && build"
@@ -102,7 +102,30 @@
               :disabled="!lcs.isConnected"
               @click="importItems"
             >
-              ⇩ 导入
+              ⇩ 导入{{ importCount > 1 ? ` ${importCount} 套` : '' }}
+            </button>
+          </div>
+
+          <!-- 1.6.40：模式说明（娱乐模式用了哪份数据） -->
+          <div v-if="modeNote" class="mode-note" :class="{ warn: modeNote.warn }">{{ modeNote.text }}</div>
+
+          <!-- 1.6.40：多套出装（流派）页签 -->
+          <div v-if="variantViews.length > 1" class="variants" role="tablist" aria-label="出装流派">
+            <button
+              v-for="(v, i) in variantViews"
+              :key="v.variant?.key ?? i"
+              type="button"
+              role="tab"
+              class="variant"
+              :class="{ on: i === variantIdx, imported: i < importCount }"
+              v-tip="i < importCount ? '导入 / 自动注入时会写成一套装备页' : `超过「每个英雄最多写入 ${importCount} 套」，不写入`"
+              @click="variantIdx = i"
+            >
+              <span class="variant__nm">{{ v.variant?.label ?? '推荐' }}</span>
+              <span v-if="v.coreStats" class="variant__st"
+                ><b :class="winRateClass(v.coreStats.winRate)">{{ pct(v.coreStats.winRate) }}</b>
+                · {{ pct0(v.variant?.popularity ?? v.coreStats.pickRate) }} 出场</span
+              >
             </button>
           </div>
 
@@ -421,6 +444,8 @@ import { useTranslation } from 'i18next-vue'
 import { computed, defineComponent, onMounted, ref, shallowRef, watch } from 'vue'
 
 import { useHaruNews } from '@main-window/composables/useHaruNews'
+import { itemSetsPerChampion } from '@main-window/composables/haru-prefs'
+import { clampItemSetLimit } from '@shared/haru/item-sets'
 import { aramAutoLoadoutEnabled } from '@main-window/views/aram/auto-loadout'
 
 import { useOpgg } from '../context'
@@ -443,7 +468,10 @@ const {
   reapplyLoadout,
   checkLoadoutManualChange,
   writeBuildItemSets,
-  changeChampion
+  changeChampion,
+  buildSet,
+  buildMode,
+  modeBuildInfo
 } = useOpgg()
 
 const { t } = useTranslation()
@@ -475,6 +503,33 @@ const opggData = computed(() =>
   synced.value && champion.value?.data.summary?.id === targetChampionId.value ? champion.value.data : null
 )
 const opggBuild = computed(() => fromOpggBuild(opggData.value))
+// 1.6.40：多套出装（流派），来自 context 的 buildSet（娱乐模式优先模式专属数据）
+const variantViews = computed(() => (synced.value ? buildSet.value.views : []))
+const variantIdx = ref(0)
+watch(
+  () => variantViews.value.map((v) => v.variant?.key ?? '').join('|'),
+  () => {
+    variantIdx.value = 0
+  }
+)
+const importCount = computed(() => Math.min(variantViews.value.length, clampItemSetLimit(itemSetsPerChampion.value)))
+const modeNote = computed(() => {
+  const bm = buildMode.value
+  if (!bm || bm.kind !== 'special' || !synced.value) return null
+  if (buildSet.value.origin === 'mode') {
+    const info = modeBuildInfo.value
+    return {
+      warn: !!info?.outdated,
+      text: `${bm.label} · 用 OP.GG ${bm.label}数据${info?.version ? ` ${info.version}` : ''}${info?.outdated ? '（不是最新版本，仅供参考）' : ''}`
+    }
+  }
+  if (modeBuildInfo.value?.loading) return { warn: false, text: `${bm.label} · 正在读取 OP.GG ${bm.label}数据…` }
+  const why =
+    modeBuildInfo.value && modeBuildInfo.value.version && !modeBuildInfo.value.usable
+      ? `OP.GG 的${bm.label}数据停在 ${modeBuildInfo.value.version}，太旧`
+      : `${bm.label}没有专属数据`
+  return { warn: true, text: `${why}，下面是这个英雄的大乱斗出装（装备页只在${bm.mapId === 12 ? '嚎哭深渊' : bm.mapId === 21 ? '极限闪击地图' : '召唤师峡谷'}显示）` }
+})
 const isOpggLoading = computed(() => isLoading.value && !opggData.value)
 const srcRes = computed(() =>
   resolveBuildSource(
@@ -484,8 +539,11 @@ const srcRes = computed(() =>
   )
 )
 const activeSource = computed(() => srcRes.value.source ?? preferredBuildSource.value)
-const build = computed(() =>
-  activeSource.value === 'tencent' ? tencentBuild.value : activeSource.value === 'opgg' ? opggBuild.value : null
+const build = computed(
+  () =>
+    variantViews.value[variantIdx.value] ??
+    variantViews.value[0] ??
+    (activeSource.value === 'tencent' ? tencentBuild.value : activeSource.value === 'opgg' ? opggBuild.value : null)
 )
 const isBuildLoading = computed(() => (isLoading.value || !synced.value) && !build.value)
 const tencentDate = computed(() => {
@@ -571,7 +629,9 @@ const balanceText = computed(() => {
 })
 
 const importItems = () => {
-  if (build.value) void writeBuildItemSets(build.value)
+  // 1.6.40：所有流派一起导入（最多 N 套）
+  const views = variantViews.value.length ? variantViews.value : build.value ? [build.value] : []
+  if (views.length) void writeBuildItemSets(views)
 }
 
 // ===== 推荐出装：单元格 =====
@@ -998,6 +1058,63 @@ const showAllSyn = ref(false)
 }
 .seg button:disabled {
   cursor: default;
+}
+/* 1.6.40 多套出装页签 / 模式说明 */
+.variants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 10px;
+}
+.variant {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--hair);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--meta-hi);
+  cursor: pointer;
+  text-align: left;
+}
+.variant.on {
+  background: linear-gradient(135deg, #3a2f15, #2a2410);
+  border-color: #6b5524;
+  color: var(--gold-1);
+}
+.variant:not(.imported) {
+  opacity: 0.6;
+}
+.variant__nm {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.variant__st {
+  font-size: 12px;
+  color: var(--meta);
+  white-space: nowrap;
+}
+.variant__st b.good {
+  color: var(--green);
+}
+.variant__st b.bad {
+  color: #e06c6c;
+}
+.mode-note {
+  margin: 0 0 8px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--meta-hi);
+  background: rgba(255, 255, 255, 0.03);
+  border-left: 2px solid var(--gold-2);
+}
+.mode-note.warn {
+  border-left-color: #d9a441;
 }
 .patchline {
   margin-top: 10px;

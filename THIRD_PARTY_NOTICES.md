@@ -6,7 +6,13 @@ Haru-LOTF 1.6.37 的云顶「画面点击兜底」参考了 https://github.com/A
 （只在 TFT.log 出现确认框后才看画面、只在确认框区域找按钮、候选不唯一时不点、点之前再确认一次位置、
 点击前后检查目标窗口、DPI 感知坐标、SendInput 失败时退回 mouse_event）。
 没有复制其安装包、可执行文件或模板图片；识别算法（颜色块 + 形状打分）是重新用 TypeScript 写的，
-未使用其 OpenCV 模板匹配代码。以下为其许可证：
+未使用其 OpenCV 模板匹配代码。
+
+Haru-LOTF 1.6.41 又参考了其 v1.1（2026-12-14，"stricter client checks, capture privacy"）的思路：
+截图 / 点击前核对窗口确实是云顶客户端（可执行文件 Authenticode 签名、进程路径、窗口类、可见 / 前台、尺寸），
+截图前后和按下鼠标前再核对一次；只截识别区域、截图只留在内存里，从屏幕拷贝前检查有没有其他窗口挡住。
+实现是用 C#（PowerShell Add-Type）和 TypeScript 重新写的，1.6.43 起 C# 部分改成原生模块里的 C++（native/win32-x64/src/tools/tft_window.cc），
+都没有复制其 Python 代码。以下为其许可证：
 
 MIT License
 

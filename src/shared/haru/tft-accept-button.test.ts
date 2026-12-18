@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { type RawBitmap, detectAcceptButton, hsv, isMostlyBlack } from './tft-accept-button'
+import {
+  type RawBitmap,
+  acceptRoiRect,
+  cropBitmap,
+  detectAcceptButton,
+  hsv,
+  isMostlyBlack
+} from './tft-accept-button'
 
 type RGB = [number, number, number]
 
@@ -152,5 +159,68 @@ describe('detectAcceptButton', () => {
     expect(isMostlyBlack(black)).toBe(true)
     expect(detectAcceptButton(black).reason).toMatch(/黑/)
     expect(detectAcceptButton(canvas(100, 80, [10, 10, 10])).found).toBe(false)
+  })
+})
+
+describe('1.6.41 只截识别区域', () => {
+  it('acceptRoiRect 落在窗口内且覆盖 ROI', () => {
+    for (const [w, h] of [
+      [1920, 1080],
+      [1280, 720],
+      [2560, 1440],
+      [1024, 576]
+    ]) {
+      const r = acceptRoiRect(w, h)
+      expect(r.x).toBeGreaterThanOrEqual(0)
+      expect(r.y).toBeGreaterThanOrEqual(0)
+      expect(r.x + r.width).toBeLessThanOrEqual(w)
+      expect(r.y + r.height).toBeLessThanOrEqual(h)
+      // 只占窗口的一小半
+      expect((r.width * r.height) / (w * h)).toBeLessThan(0.3)
+    }
+  })
+
+  it('裁剪后的识别结果和整窗完全一致（坐标仍是整窗坐标）', () => {
+    for (const [w, h, order] of [
+      [1920, 1080, 'bgra'],
+      [1280, 720, 'rgba']
+    ] as const) {
+      const base = lobby(w, h, order)
+      const full = lobby(w, h, order)
+      withPopup(full)
+      const roi = acceptRoiRect(w, h)
+      const region = { x: roi.x, y: roi.y, fullWidth: w, fullHeight: h }
+      const a = detectAcceptButton(full, { baseline: base })
+      const b = detectAcceptButton(cropBitmap(full, roi), {
+        baseline: cropBitmap(base, roi),
+        region
+      })
+      expect(b.found).toBe(true)
+      expect(b).toEqual(a)
+      const c = detectAcceptButton(cropBitmap(full, roi), { region })
+      expect(c).toEqual(detectAcceptButton(full))
+    }
+  })
+
+  it('裁剪区域没覆盖识别区域：不认', () => {
+    const full = lobby()
+    withPopup(full)
+    const roi = acceptRoiRect(1920, 1080)
+    const small = { ...roi, width: roi.width - 40 }
+    const r = detectAcceptButton(cropBitmap(full, small), {
+      region: { x: small.x, y: small.y, fullWidth: 1920, fullHeight: 1080 }
+    })
+    expect(r.found).toBe(false)
+    expect(r.reason).toMatch(/没有覆盖/)
+  })
+
+  it('cropBitmap 复制正确的像素', () => {
+    const b = canvas(10, 8, [1, 2, 3], 'rgba')
+    rect(b, 4, 3, 2, 2, [200, 100, 50])
+    const c = cropBitmap(b, { x: 4, y: 3, width: 3, height: 2 })
+    expect(c.width).toBe(3)
+    expect(c.height).toBe(2)
+    expect(Array.from(c.data.slice(0, 4))).toEqual([200, 100, 50, 255])
+    expect(Array.from(c.data.slice(8, 12))).toEqual([1, 2, 3, 255])
   })
 })

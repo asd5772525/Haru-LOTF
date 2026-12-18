@@ -113,6 +113,10 @@ export class AutoGameflowMain implements IAkariShardInitDispose {
           default: this.settings.tftScreenClickFallback,
           schema: z.boolean()
         },
+        tftScreenClickSaveFrames: {
+          default: this.settings.tftScreenClickSaveFrames,
+          schema: z.boolean()
+        },
         autoMatchmakingRematchFixedDuration: {
           default: this.settings.autoMatchmakingRematchFixedDuration,
           schema: z.number()
@@ -206,6 +210,7 @@ export class AutoGameflowMain implements IAkariShardInitDispose {
       'autoHandleInvitationsEnabled',
       'autoReconnectEnabled',
       'tftScreenClickFallback',
+      'tftScreenClickSaveFrames',
       'autoMatchmakingMaximumMatchDuration',
       'invitationHandlingStrategies',
       'rejectInvitationWhenAway',

@@ -15,7 +15,7 @@
       <div class="ds__title">数据状态</div>
       <dl class="ds__list">
         <dt>来源</dt>
-        <dd>腾讯官方阵容库（各公众号 / 主播投稿）</dd>
+        <dd>腾讯官方阵容库（各公众号 / 主播投稿的专家攻略）</dd>
         <template v-if="meta">
           <dt>版本</dt>
           <dd>{{ meta.season }} · {{ meta.version }}</dd>
@@ -27,16 +27,11 @@
           <template v-else>还没有获取数据</template>
           <div v-if="lastCheckedAt" class="ds__sub">上次检查 {{ fmt(lastCheckedAt) }}</div>
         </dd>
-        <dt>时间范围</dt>
+        <dt>范围</dt>
         <dd>
-          {{ maxAgeLabel(lineupAgeStats.days) }}：保留 {{ lineupAgeStats.kept }} / {{ lineupAgeStats.total }} 套
+          当前版本{{ lineupAgeStats.version ? ` ${lineupAgeStats.version}` : '' }}全部攻略：{{ lineupAgeStats.kept }} /
+          {{ lineupAgeStats.total }} 套（每套标更新日期，不再按天数丢弃）
           <div v-if="lineupAgeStats.hint" class="ds__warn">{{ lineupAgeStats.hint }}</div>
-          <div class="ds__actions">
-            <NButton v-if="lineupMaxAge && lineupMaxAge < 14" size="tiny" secondary @click="lineupMaxAge = 14">
-              放宽到 14 天
-            </NButton>
-            <NButton v-if="lineupMaxAge" size="tiny" quaternary @click="lineupMaxAge = 0">不限时间</NButton>
-          </div>
         </dd>
         <template v-if="error">
           <dt>连接</dt>
@@ -75,10 +70,9 @@
 import { vTip } from '@renderer-shared/components/haru-hints/tip'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { lineupDataHealth, shortLineupTime } from '@shared/tft/lineup-filter'
-import { NButton, NPopover } from 'naive-ui'
+import { NPopover } from 'naive-ui'
 import { computed } from 'vue'
 
-import { lineupMaxAge, maxAgeLabel } from './use-lineup-age'
 import { useLineupSeen } from './use-lineup-seen'
 import { useTftData } from './use-tft-data'
 
@@ -120,7 +114,7 @@ const chipText = computed(() => {
   const t = shortLineupTime(lineupsLatest.value)
   if (t) parts.push(t)
   const s = lineupAgeStats.value
-  if (s.total) parts.push(`${maxAgeLabel(s.days)} ${s.kept} 套`)
+  if (s.total) parts.push(`专家攻略 ${s.kept} 套`)
   return parts.join(' · ')
 })
 

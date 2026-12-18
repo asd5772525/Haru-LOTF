@@ -1,3 +1,4 @@
+import { reaction } from 'mobx'
 import { IAkariShardInitDispose, Shard } from '@shared/akari-shard'
 import {
   type LocalApiCredential,
@@ -109,15 +110,19 @@ export class TftClientMain implements IAkariShardInitDispose {
         if (r.ok) this._ipc.sendEvent(TftClientMain.id, 'tft-accepted', { via: 'api', at: Date.now() })
       }
     })
-    this._clicker = new TftScreenClicker((msg) => this._trace(msg))
+    this._clicker = new TftScreenClicker(
+      (msg) => this._trace(msg),
+      () => this._autoGameflow.settings.tftScreenClickSaveFrames === true
+    )
     this._fallback = new TftScreenFallback({
       isEnabled: () =>
         this._clicker.supported &&
         !!this._autoGameflow.settings.autoAcceptEnabled &&
-        this._autoGameflow.settings.tftScreenClickFallback !== false,
+        this._autoGameflow.settings.tftScreenClickFallback === true,
       probe: () => this._clicker.probe(),
       click: (x, y) => this._clicker.click(x, y),
       captureBaseline: () => void this._clicker.captureBaseline(),
+      releaseCaptures: (reason) => this._clicker.releaseCaptures(reason),
       log: (msg) => this._trace(msg),
       onClicked: (n) =>
         this._ipc.sendEvent(TftClientMain.id, 'tft-accepted', { via: 'screen', clicks: n, at: Date.now() })
@@ -141,13 +146,24 @@ export class TftClientMain implements IAkariShardInitDispose {
     this._ipc.onCall(TftClientMain.id, 'rescan', () => this._scan())
 
     if (process.platform !== 'win32') return
+    // 1.6.41：截图默认只在内存里；诊断开关关着时删掉旧版本无条件存下的画面，之后关掉开关也删
+    if (this._autoGameflow.settings.tftScreenClickSaveFrames !== true) void this._clicker.removeSavedFrame()
+    this._saveFramesDispose = reaction(
+      () => this._autoGameflow.settings.tftScreenClickSaveFrames === true,
+      (on) => {
+        if (!on) void this._clicker.removeSavedFrame()
+      }
+    )
     void this._scan()
     this._scanTimer = setInterval(() => void this._scan(), SCAN_INTERVAL)
     this._pollTimer = setInterval(() => void this._poll(), POLL_INTERVAL)
     this._logTimer = setInterval(() => void this._pollLog(), LOG_POLL_INTERVAL)
   }
 
+  private _saveFramesDispose: (() => void) | null = null
+
   async onDispose() {
+    this._saveFramesDispose?.()
     if (this._scanTimer) clearInterval(this._scanTimer)
     if (this._pollTimer) clearInterval(this._pollTimer)
     if (this._apiAcceptTimer) clearTimeout(this._apiAcceptTimer)
@@ -182,6 +198,7 @@ export class TftClientMain implements IAkariShardInitDispose {
       logWriteAt: this._log.lastWriteAt || null,
       sessionAt: this._accept.fallbackSessionAt,
       processRunning: !!this._windowManager.state.tftClientRunning,
+      screenFallbackUnavailable: this._clicker.unavailableReason,
       lastReadyCheckAt: this._accept.lastReadyCheckAt ?? this._status.lastReadyCheckAt,
       lastAcceptAt: this._accept.lastAcceptAt ?? this._status.lastAcceptAt,
       lastAcceptResult: this._accept.lastAcceptResult ?? this._status.lastAcceptResult,

@@ -408,6 +408,10 @@ toolkit:
     deleteButton: Delete
     cancelButton: Cancel
     refreshButton: Refresh
+    loadLastGame: Load
+    loadAllLastGames: Load last games
+    stopLoadLastGames: Stop loading ({{completed}}/{{total}})
+    rateLimited: Rate limited by the server. Loading paused, please try again later
     deleteSuccess_one: Deleted {{count}} friend
     deleteSuccess_other: Deleted {{count}} friends
     deletePopconfirm: This will perform a deletion operation and cannot be undone

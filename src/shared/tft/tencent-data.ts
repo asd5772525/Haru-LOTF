@@ -574,10 +574,28 @@ export interface TftDataReport {
 }
 
 /**
+ * 阵容数量下限（1.6.43，CI 用）：2026-12-18 实测 lineup_total.json 解析出 32 套（S19 / 16.24），
+ * 取约 60% → 19。低于它算错误（CI 失败、GitHub 发邮件）。新赛季阵容普遍变少时要跟着调。
+ */
+export const TFT_LINEUP_MIN = 19
+/** 阵容数量骤降告警：低于上次通过时数量的 70% 出 ::warning::（不算失败） */
+export const TFT_LINEUP_DROP_RATIO = 0.7
+
+export interface TftDataValidateOptions {
+  /** 上次校验通过时的阵容数量；给了才做骤降比较 */
+  previousLineups?: number | null
+  /** 阵容数量下限；给了才检查（软件运行时不传，免得新赛季初阵容少时拒收数据） */
+  minLineups?: number
+}
+
+/**
  * 校验一整套腾讯原始数据能否被正确解析（CI 定时检查、单测共用）。
  * raw 为各文件 parseLooseJson 后的对象，hex 允许缺失。
  */
-export function validateTftData(raw: Partial<Record<TftDataFileKey, any>>): TftDataReport {
+export function validateTftData(
+  raw: Partial<Record<TftDataFileKey, any>>,
+  opts: TftDataValidateOptions = {}
+): TftDataReport {
   const errors: string[] = []
   const warnings: string[] = []
   const chess = parseChess(raw.chess)
@@ -595,6 +613,16 @@ export function validateTftData(raw: Partial<Record<TftDataFileKey, any>>): TftD
   need(equips.filter((e) => e.type === '1').length >= 8, '基础散件数量异常')
   need(equips.filter((e) => e.type === '2').length >= 20, '成装数量异常')
   need(lineups.length > 0, '阵容为空')
+  if (lineups.length > 0 && opts.minLineups !== undefined)
+    need(
+      lineups.length >= opts.minLineups,
+      `阵容数量 ${lineups.length} 低于下限 ${opts.minLineups}（数据可能残缺）`
+    )
+  const prev = opts.previousLineups
+  if (lineups.length > 0 && prev && prev > 0 && lineups.length < prev * TFT_LINEUP_DROP_RATIO)
+    warnings.push(
+      `阵容数量骤降：${prev} → ${lineups.length}（低于上次通过时的 ${Math.round(TFT_LINEUP_DROP_RATIO * 100)}%）`
+    )
   if (raw.hex) need(hexes.length >= 50, `强化符文数量异常：${hexes.length}`)
 
   const bad = (list: object[], name: string) => {

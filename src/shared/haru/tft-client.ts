@@ -165,6 +165,8 @@ export interface TftClientStatus {
   processRunning?: boolean
   /** 云顶自动接受的最近记录（诊断用） */
   acceptTrace?: string[]
+  /** 画面点击兜底不可用的原因（1.6.43：原生模块太旧 / 非 Windows）；可用时 null */
+  screenFallbackUnavailable?: string | null
 }
 
 // ---------------------------------------------------------------------------

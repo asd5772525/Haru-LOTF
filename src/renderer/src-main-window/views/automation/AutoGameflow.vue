@@ -37,12 +37,33 @@
           <SettingsRow
             data-sid="auto.tftScreenClick"
             label="画面点击兜底（云顶）"
-            label-description="云顶接受后确认框还在、或接受请求失败时，读取云顶窗口画面并模拟点击「接受」按钮（仅 Windows，只点这一个按钮，每局最多 2 次）。读取画面并模拟点击，有一定风控风险。"
+            label-description="默认关闭。云顶接受后确认框还在、或接受请求失败时，读取云顶窗口画面并模拟点击「接受」按钮（仅 Windows，只点这一个按钮，每局最多 2 次）。"
             :label-width="260"
           >
             <NSwitch
               :value="store.settings.tftScreenClickFallback"
               @update:value="(val) => shard.setTftScreenClickFallback(val)"
+              size="small"
+            />
+          </SettingsRow>
+          <div
+            class="text-xs leading-5 text-amber-300/90 -mt-2"
+          >
+            风险：这是本软件唯一读取游戏画面并模拟鼠标点击的功能，不在 Riot / 腾讯允许的第三方工具范围内，可能被反作弊识别、导致账号处罚。只在本机接口接受失败时才会用到；不需要就保持关闭。
+            <span v-if="tftScreenFallbackUnavailable" class="block text-red-300/90">
+              当前不可用：{{ tftScreenFallbackUnavailable }}
+            </span>
+          </div>
+          <SettingsRow
+            v-if="store.settings.tftScreenClickFallback"
+            data-sid="auto.tftScreenClickFrames"
+            label="保存未识别的画面（诊断）"
+            label-description="默认关闭：画面只截确认框所在的一块区域，只在内存里用完即丢，不写入硬盘。打开后，没认出「接受」按钮时把这块区域存成一张图片（只保留最后一张），方便导出诊断；关闭时会删掉已存的图片。"
+            :label-width="260"
+          >
+            <NSwitch
+              :value="store.settings.tftScreenClickSaveFrames"
+              @update:value="(val) => shard.setTftScreenClickSaveFrames(val)"
               size="small"
             />
           </SettingsRow>
@@ -369,6 +390,7 @@ import { AutoGameflowRenderer } from '@renderer-shared/shards/auto-gameflow'
 import { useAutoGameflowStore } from '@renderer-shared/shards/auto-gameflow/store'
 import { TranslationComponent, useTranslation } from 'i18next-vue'
 import { tftAcceptSoundEnabled } from '@main-window/composables/haru-prefs'
+import { useTftClientStatus } from '@main-window/composables/useTftClientStatus'
 import {
   NButton,
   NCheckbox,
@@ -389,6 +411,10 @@ const show = (key: string) => !props.sections || props.sections.includes(key)
 
 const store = useAutoGameflowStore()
 const shard = useInstance(AutoGameflowRenderer)
+
+// 1.6.43：画面点击兜底不可用（原生模块太旧 / 非 Windows）时在开关下说明
+const { status: tftStatus } = useTftClientStatus()
+const tftScreenFallbackUnavailable = computed(() => tftStatus.value?.screenFallbackUnavailable ?? null)
 
 const invitationStrategiesPopselectArray = computed(() => {
   return Object.keys(store.settings.invitationHandlingStrategies)

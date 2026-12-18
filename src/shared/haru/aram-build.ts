@@ -4,6 +4,14 @@
  * 同一时间只显示一个来源（resolveBuildSource）。
  */
 
+import {
+  type BuildVariant,
+  type ItemClass,
+  type TagsOf,
+  type VariantInput,
+  buildVariants
+} from './item-variants'
+
 export type BuildSource = 'tencent' | 'opgg'
 
 export interface BuildItem {
@@ -35,6 +43,8 @@ export interface AramBuildView {
   late: BuildItem[]
   /** 其它出装组合（折叠） */
   combos: BuildCombo[]
+  /** 1.6.40：多套出装时这一套的流派（「AD 暴击」等）；单套 / 旧数据没有 */
+  variant?: { key: string; label: string; kind: ItemClass; popularity: number }
 }
 
 export interface TencentBuildLike {
@@ -162,6 +172,81 @@ export function resolveBuildSource(
   if (loading[preferred]) return { source: null, fallback: false, unavailable }
   if (has[other]) return { source: other, fallback: true, unavailable }
   return { source: null, fallback: false, unavailable }
+}
+
+// ===== 1.6.40 多套出装 =====
+
+export function tencentVariantInput(b: TencentBuildLike | null | undefined): VariantInput | null {
+  if (!b || !b.cores.length) return null
+  return {
+    cores: b.cores.map((c) => ({ ids: c.ids, winRate: c.winRate, pickRate: c.pickRate })),
+    fulls: b.full.map((c) => ({ ids: c.ids, winRate: c.winRate, pickRate: c.pickRate })),
+    singles: b.items.map((i) => ({ id: i.id, winRate: i.winRate, pickRate: i.pickRate })),
+    shoes: b.shoes.map((i) => ({ id: i.id, winRate: i.winRate, pickRate: i.pickRate }))
+  }
+}
+
+export function opggVariantInput(d: OpggBuildLike | null | undefined): VariantInput | null {
+  if (!d || !(d.core_items ?? []).length) return null
+  const combo = (p: OpggPickLike) => ({ ids: p.ids, winRate: wr(p), pickRate: p.pick_rate })
+  return {
+    cores: (d.core_items ?? []).map(combo),
+    singles: (d.last_items ?? [])
+      .filter((l) => l.ids.length === 1)
+      .map((l) => ({ id: l.ids[0], winRate: wr(l), pickRate: l.pick_rate })),
+    shoes: (d.boots ?? []).filter((b) => b.ids.length).map((b) => ({ id: b.ids[0], winRate: wr(b), pickRate: b.pick_rate })),
+    starters: (d.starter_items ?? []).map(combo)
+  }
+}
+
+/** 一套流派 → 界面 / 装备页用的统一视图 */
+export function variantToView(v: BuildVariant, source: BuildSource, singles: VariantInput['singles'] = []): AramBuildView {
+  const single = new Map(singles.map((i) => [i.id, i]))
+  const cell = (id: number): BuildItem => {
+    const s = single.get(id)
+    return { id, winRate: s?.winRate ?? null, pickRate: s?.pickRate ?? null }
+  }
+  const shoes: BuildItem[] = v.shoes.map((s) => ({ id: s.id, winRate: s.winRate, pickRate: s.pickRate }))
+  return {
+    source,
+    starter: v.starter
+      ? v.starter.ids.map((id, i) =>
+          i === 0 ? { id, winRate: v.starter!.winRate, pickRate: v.starter!.pickRate } : { id, winRate: null, pickRate: null }
+        )
+      : [],
+    shoes: shoes[0] ?? null,
+    shoesAlt: shoes.slice(1, 3),
+    core: v.core.ids.slice(0, 3).map(cell),
+    coreStats: { winRate: v.core.winRate, pickRate: v.core.pickRate },
+    late: v.late.map((l) => ({ id: l.id, winRate: l.winRate, pickRate: l.pickRate })),
+    combos: [
+      ...v.altCores.map((c) => ({ ...c, tag: '同流派核心' })),
+      ...v.fulls.map((c) => ({ ...c, tag: '完整六神' }))
+    ],
+    variant: { key: v.key, label: v.label, kind: v.kind, popularity: v.popularity }
+  }
+}
+
+/** 某个来源的多套出装视图；没有核心数据时退回原来的单套视图（不带流派） */
+export function buildVariantViews(
+  source: BuildSource,
+  raw: TencentBuildLike | OpggBuildLike | null | undefined,
+  opts: { tagsOf: TagsOf; isBoots?: (id: number) => boolean; isFinished?: (id: number) => boolean; max?: number }
+): AramBuildView[] {
+  if (!raw) return []
+  const input = source === 'tencent' ? tencentVariantInput(raw as TencentBuildLike) : opggVariantInput(raw as OpggBuildLike)
+  const variants = input ? buildVariants(input, {
+        tagsOf: opts.tagsOf,
+        isBoots: opts.isBoots,
+        isFinished: opts.isFinished,
+        max: opts.max
+      }) : []
+  if (variants.length) return variants.map((v) => variantToView(v, source, input!.singles))
+  const single =
+    source === 'tencent'
+      ? fromTencentBuild(raw as TencentBuildLike, { isBoots: opts.isBoots })
+      : fromOpggBuild(raw as OpggBuildLike)
+  return single ? [single] : []
 }
 
 /** 写入客户端装备页的分组 */

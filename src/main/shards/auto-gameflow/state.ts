@@ -20,7 +20,9 @@ export class AutoGameflowSettings {
   autoAcceptEnabled: boolean = false
   autoAcceptDelaySeconds: number = 0
   /** 1.6.37 云顶：接受后确认框还在画面上时，读取画面并模拟点击「接受」（Windows） */
-  tftScreenClickFallback: boolean = true
+  tftScreenClickFallback: boolean = false
+  /** 1.6.41 画面点击兜底：没认出按钮时把识别区域存成图片（诊断用，默认关；关着时截图只在内存里） */
+  tftScreenClickSaveFrames: boolean = false
 
   autoReconnectEnabled: boolean = false
 
@@ -64,6 +66,10 @@ export class AutoGameflowSettings {
 
   setTftScreenClickFallback(enabled: boolean) {
     this.tftScreenClickFallback = enabled
+  }
+
+  setTftScreenClickSaveFrames(enabled: boolean) {
+    this.tftScreenClickSaveFrames = enabled
   }
 
   setAutoReconnectEnabled(enabled: boolean) {

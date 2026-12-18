@@ -106,14 +106,69 @@ export function isMostlyBlack(b: RawBitmap, maxMean = 4): boolean {
   return n === 0 || sum / n < maxMean
 }
 
+/**
+ * 1.6.41：只截 / 只留「确认框该在的区域」。
+ * frame 可以是整个窗口，也可以是窗口里的一块（region 给出它在整窗里的位置和整窗大小）；
+ * 识别结果的坐标始终是整窗坐标。
+ */
+export interface CaptureRegion {
+  /** 这块在整窗位图里的左上角 */
+  x: number
+  y: number
+  /** 整窗位图大小（相对尺寸 / 位置都按整窗算） */
+  fullWidth: number
+  fullHeight: number
+}
+
+/** 识别实际会读到的整窗区域（ACCEPT_ROI 按采样步长对齐后）；截图只需要这一块 */
+export function acceptRoiRect(fullWidth: number, fullHeight: number) {
+  const step = Math.max(1, Math.round(fullWidth / 640))
+  const gx0 = Math.floor((fullWidth * ACCEPT_ROI.x0) / step)
+  const gx1 = Math.floor((fullWidth * ACCEPT_ROI.x1) / step)
+  const gy0 = Math.floor((fullHeight * ACCEPT_ROI.y0) / step)
+  const gy1 = Math.floor((fullHeight * ACCEPT_ROI.y1) / step)
+  return {
+    x: gx0 * step,
+    y: gy0 * step,
+    width: Math.max(0, gx1 - gx0) * step,
+    height: Math.max(0, gy1 - gy0) * step
+  }
+}
+
+/** 从整窗位图裁出识别区域（复制像素，原图可以立即丢掉） */
+export function cropBitmap(
+  b: RawBitmap,
+  r: { x: number; y: number; width: number; height: number }
+): RawBitmap {
+  const x0 = Math.max(0, Math.min(b.width, Math.floor(r.x)))
+  const y0 = Math.max(0, Math.min(b.height, Math.floor(r.y)))
+  const w = Math.max(0, Math.min(b.width - x0, Math.floor(r.width)))
+  const h = Math.max(0, Math.min(b.height - y0, Math.floor(r.height)))
+  const out = new Uint8Array(w * h * 4)
+  for (let y = 0; y < h; y++) {
+    const src = ((y + y0) * b.width + x0) * 4
+    out.set(b.data.subarray(src, src + w * 4), y * w * 4)
+  }
+  return { width: w, height: h, data: out, order: b.order }
+}
+
 export function detectAcceptButton(
-  frame: RawBitmap,
-  opts: { baseline?: RawBitmap | null } = {}
+  frameIn: RawBitmap,
+  opts: { baseline?: RawBitmap | null; region?: CaptureRegion | null } = {}
 ): AcceptButtonResult {
-  const W = frame.width
-  const H = frame.height
+  const region = opts.region ?? null
+  const rx = region?.x ?? 0
+  const ry = region?.y ?? 0
+  const W = region?.fullWidth ?? frameIn.width
+  const H = region?.fullHeight ?? frameIn.height
+  // 整窗坐标 → 这块位图里的坐标（下面先检查这块覆盖了整个识别区域，采样不会越界）
+  const frame: RawBitmap = frameIn
+  const fw = frameIn.width
+  const fh = frameIn.height
   const baseline =
-    opts.baseline && opts.baseline.width === W && opts.baseline.height === H ? opts.baseline : null
+    opts.baseline && opts.baseline.width === fw && opts.baseline.height === fh ? opts.baseline : null
+  const px = (x: number) => x - rx
+  const py = (y: number) => y - ry
   const threshold = baseline ? ACCEPT_THRESHOLD_WITH_BASELINE : ACCEPT_THRESHOLD_NO_BASELINE
   const empty = (reason: string, candidates = 0): AcceptButtonResult => ({
     found: false,
@@ -123,7 +178,13 @@ export function detectAcceptButton(
     threshold,
     candidates
   })
-  if (W < 200 || H < 120 || frame.data.length < W * H * 4) return empty('画面太小或数据不全')
+  if (W < 200 || H < 120 || frame.data.length < fw * fh * 4) return empty('画面太小或数据不全')
+  if (region) {
+    const need = acceptRoiRect(W, H)
+    if (rx > need.x || ry > need.y || rx + fw < need.x + need.width || ry + fh < need.y + need.height) {
+      return empty('截图区域没有覆盖确认框位置')
+    }
+  }
   if (isMostlyBlack(frame)) return empty('画面是黑的（独占全屏 / 窗口没画出来）')
 
   // 降采样网格：长边约 640 格
@@ -138,7 +199,7 @@ export function detectAcceptButton(
   const hue = new Float32Array(GW * GH)
   for (let gy = 0; gy < GH; gy++)
     for (let gx = 0; gx < GW; gx++) {
-      const [r, g, b] = rgbAt(frame, (gx + gx0) * step, (gy + gy0) * step)
+      const [r, g, b] = rgbAt(frame, px((gx + gx0) * step), py((gy + gy0) * step))
       const [h, s, v] = hsv(r, g, b)
       if (s >= MIN_SAT && v >= MIN_VAL) {
         mask[gy * GW + gx] = 1
@@ -241,9 +302,9 @@ export function detectAcceptButton(
       let n = 0
       for (let y = c.y0; y <= c.y1; y++)
         for (let x = c.x0; x <= c.x1; x++) {
-          const px = (x + gx0) * step
-          const py = (y + gy0) * step
-          sum += Math.abs(luma(frame, px, py) - luma(baseline, px, py))
+          const fx = px((x + gx0) * step)
+          const fy = py((y + gy0) * step)
+          sum += Math.abs(luma(frame, fx, fy) - luma(baseline, fx, fy))
           n++
         }
       diff = n ? sum / n : 0

@@ -1,11 +1,39 @@
 import { NativeAddonBinding } from '../addon-binding'
 import type {
+  AkariTftWindowBinding,
   AkariToolsBinding,
   FixLeagueClientWindowConfig,
-  LeagueClientWindowPlacementInfo
+  LeagueClientWindowPlacementInfo,
+  TftClickOptions,
+  TftClickResult,
+  TftFindResult,
+  TftGrabOptions,
+  TftGrabResult,
+  TftNativeFailure,
+  TftScreenRect,
+  TftWindowFound
 } from '../bindings'
 
-export type { FixLeagueClientWindowConfig, LeagueClientWindowPlacementInfo }
+export type {
+  AkariTftWindowBinding,
+  FixLeagueClientWindowConfig,
+  LeagueClientWindowPlacementInfo,
+  TftClickOptions,
+  TftClickResult,
+  TftFindResult,
+  TftGrabOptions,
+  TftGrabResult,
+  TftNativeFailure,
+  TftScreenRect,
+  TftWindowFound
+}
+
+const TFT_WINDOW_FUNCTIONS = [
+  'findTftWindow',
+  'verifyTftWindow',
+  'grabTftRegion',
+  'clickTftWindow'
+] as const
 
 const addon = new NativeAddonBinding<AkariToolsBinding>('tools', () =>
   require('../../addons/akari-tools-win64.node')
@@ -50,6 +78,34 @@ export class AkariNativeTools implements AkariToolsBinding {
 
   isProcessRunning(pid: number): boolean {
     return addon.get().isProcessRunning(pid)
+  }
+
+  /**
+   * 云顶窗口函数（1.6.43）是否可用：addon 已加载且四个函数都在。
+   * 旧的预编译 akari-tools-win64.node 没有这些函数，调用方据此关闭「画面点击兜底」。
+   */
+  hasTftWindowApi(): boolean {
+    if (!addon.isLoaded()) {
+      return false
+    }
+
+    const binding = addon.get()
+    return TFT_WINDOW_FUNCTIONS.every((name) => typeof binding[name] === 'function')
+  }
+
+  /** 可用时返回云顶窗口函数，否则 null */
+  getTftWindowApi(): AkariTftWindowBinding | null {
+    if (!this.hasTftWindowApi()) {
+      return null
+    }
+
+    const binding = addon.get() as AkariTftWindowBinding
+    return {
+      findTftWindow: (names) => binding.findTftWindow(names),
+      verifyTftWindow: (hwnd, pid, rect) => binding.verifyTftWindow(hwnd, pid, rect),
+      grabTftRegion: (options) => binding.grabTftRegion(options),
+      clickTftWindow: (options) => binding.clickTftWindow(options)
+    }
   }
 }
 

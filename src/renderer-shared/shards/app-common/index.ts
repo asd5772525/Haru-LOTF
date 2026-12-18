@@ -97,8 +97,11 @@ export class AppCommonRenderer implements IAkariShardInitDispose {
     return this._ipc.onEventVue(MAIN_SHARD_NAMESPACE, 'renderer-link', fn)
   }
 
-  relaunchAsAdministrator() {
-    return this._ipc.call(MAIN_SHARD_NAMESPACE, 'relaunchAsAdministrator')
+  /** 以管理员身份重启；UAC 被取消 / 失败时返回 false（不再抛未处理的 rejection） */
+  relaunchAsAdministrator(): Promise<boolean> {
+    return Promise.resolve(this._ipc.call(MAIN_SHARD_NAMESPACE, 'relaunchAsAdministrator'))
+      .then(() => true)
+      .catch(() => false)
   }
 
   async onDispose() {}

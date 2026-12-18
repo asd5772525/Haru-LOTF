@@ -19,8 +19,8 @@
       </SettingsRow>
       <SettingsRow
         data-sid="tft.lineupAge"
-        label="云顶阵容只收近几天"
-        label-description="腾讯阵容按更新时间、公众号文章按发布时间，超出的在获取和导入时直接丢掉；手动粘贴的阵容码不受影响。阵容页的「放宽到 14 天」改的也是这一项"
+        label="公众号文章只收近几天"
+        label-description="导入公众号文章 / 合集时按发布时间，超出的直接跳过；手动粘贴的阵容码不受影响。1.6.42 起腾讯攻略（专家推荐）不再按天数过滤，改为显示当前版本全部并标更新日期"
         :label-width="400"
       >
         <NSelect

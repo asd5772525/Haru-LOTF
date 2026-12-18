@@ -29,7 +29,8 @@ export type FallbackProbe =
       winW: number
       detail: string
     }
-  | { kind: 'none' | 'nowindow' | 'minimized' | 'error'; detail: string }
+  /** untrusted（1.6.41）：找到的窗口没通过云顶客户端核对（签名 / 窗口类 / 尺寸 / 多个候选），不截不点 */
+  | { kind: 'none' | 'nowindow' | 'minimized' | 'error' | 'untrusted'; detail: string }
 
 export interface TftScreenFallbackDeps {
   /** 自动接受 + 画面点击兜底都开着，且是 Windows */
@@ -38,6 +39,8 @@ export interface TftScreenFallbackDeps {
   click(x: number, y: number): Promise<{ ok: boolean; detail: string }>
   /** 开始排队时截一张基准画面（没有确认框的样子） */
   captureBaseline?(): void
+  /** 对局开始 / 退出：丢掉内存里的截图（基准画面等） */
+  releaseCaptures?(reason: string): void
   log(msg: string): void
   onClicked?(n: number): void
   now?(): number
@@ -93,15 +96,25 @@ export class TftScreenFallback {
       this.arm()
       return
     }
-    if (ev.kind === 'party' && ev.name === 'CHAMPION_SELECT') return this.stop('TFT.log: CHAMPION_SELECT')
-    if (ev.kind === 'joining') return this.stop('TFT.log: Joining game server')
-    if (ev.kind === 'exit') return this.stop('TFT.log: LogExit')
+    if (ev.kind === 'party' && ev.name === 'CHAMPION_SELECT') return this._end('TFT.log: CHAMPION_SELECT')
+    if (ev.kind === 'joining') return this._end('TFT.log: Joining game server')
+    if (ev.kind === 'exit') return this._end('TFT.log: LogExit')
     if (ev.kind === 'party' && ev.name === 'MATCHMAKING') {
       this.stop('TFT.log: 新的 MATCHMAKING（回到排队）')
       this._baseline()
       return
     }
     if (ev.kind === 'lobby' && ev.state === 'Matchmaking') this._baseline()
+  }
+
+  /** 对局已开始 / 客户端退出：停止并丢掉内存里的截图 */
+  private _end(reason: string) {
+    this.stop(reason)
+    try {
+      this._d.releaseCaptures?.(reason)
+    } catch {
+      // ignore
+    }
   }
 
   private _baseline() {
@@ -172,6 +185,7 @@ export class TftScreenFallback {
     this._d.log(`screen fallback: probe #${this._probes} @${elapsed} ms -> ${p.kind}: ${p.detail}`)
     if (p.kind === 'nowindow') return this.stop('没找到云顶窗口')
     if (p.kind === 'minimized') return this.stop('云顶窗口最小化，跳过')
+    if (p.kind === 'untrusted') return this.stop('窗口没通过云顶客户端核对，不截图、不点击')
     if (p.kind === 'error') {
       this._stable = 0
       return this._schedule(FALLBACK_PROBE_GAP_MS)

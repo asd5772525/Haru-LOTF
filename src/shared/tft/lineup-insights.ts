@@ -1,3 +1,4 @@
+import { type TempoStep, isMetaLineup, tempoStepsOf } from './meta-normalize'
 import { normalizeCharacterId } from './team-code'
 import {
   type ItemMatch,
@@ -240,13 +241,29 @@ export function carryHeroIds(lineup: TftLineup): Set<string> {
 
 // ---------------------------------------------------------------- 置顶小窗
 
+export interface OverlayItem {
+  name: string
+  image: string
+  /** 1.6.42：装备英文名和合成公式（散件 englishName），小窗「散件 → 装备」用 */
+  key?: string
+  formula?: string[]
+}
+
 export interface OverlayLineupHero {
   heroId: string
   name: string
   image: string
   cost: number
   carry: boolean
-  items: { name: string; image: string }[]
+  items: OverlayItem[]
+  /** 1.6.42：推荐星级 */
+  star?: number
+}
+
+export interface OverlayComponent {
+  key: string
+  name: string
+  image: string
 }
 
 export interface OverlayStage {
@@ -278,6 +295,12 @@ export interface OverlayLineup {
   cycleKind?: 'fav' | 'mine'
   /** 用快捷键切过来的时间，小窗据此显示阵容名提示 */
   cycledAt?: number
+  /** 1.6.42 小窗 B：5 个节奏节点 */
+  steps?: TempoStep[]
+  /** 1.6.42：9 个基础散件（不含金锅锅），「散件 → 装备」用 */
+  components?: OverlayComponent[]
+  /** 1.6.42：数据来源一行（掌盟大师以上 · 统计日期 / 攻略作者 · 更新日期） */
+  source?: string
 }
 
 /** 生成小窗用的快照（名字、图片都存下来，小窗不再请求阵容数据） */
@@ -303,13 +326,22 @@ export function buildOverlayLineup(
       image: c?.image ?? '',
       cost: c?.cost ?? 0,
       carry: carry.has(h.heroId),
+      star: h.star || 1,
       items: h.equipment.map((k) => {
         const e = equipByKey.get(k)
-        return { name: e?.name ?? k, image: e?.image ?? '' }
+        return { name: e?.name ?? k, image: e?.image ?? '', key: e?.key ?? k, formula: e?.formula ?? [] }
       })
     })
   }
-  heroes.sort((a, b) => Number(b.carry) - Number(a.carry) || a.cost - b.cost)
+  // 主C 排前面（散件优先给主C）；高分段阵容的主C 一定排第一
+  const mainCarry = isMetaLineup(lineup) ? lineup.meta.carryHeroId : null
+  heroes.sort(
+    (a, b) =>
+      Number(b.heroId === mainCarry) - Number(a.heroId === mainCarry) ||
+      Number(b.carry) - Number(a.carry) ||
+      b.items.length - a.items.length ||
+      a.cost - b.cost
+  )
   const tempo = tempoCard(lineup)
 
   const stageHeroes = (list: { heroId: string }[] | undefined) => {
@@ -351,14 +383,33 @@ export function buildOverlayLineup(
     }
   ].filter((st) => st.heroes.length)
 
-  const tips = [
-    { label: '运营', text: lineup.earlyInfo },
-    { label: 'D 牌', text: lineup.dTimeInfo },
-    { label: '装备', text: lineup.equipmentInfo },
-    { label: '站位', text: lineup.locationInfo }
-  ]
+  const meta = isMetaLineup(lineup) ? lineup.meta : null
+  const tips = (
+    meta && !meta.guide
+      ? [
+          { label: '主C', text: lineup.equipmentInfo },
+          { label: '成型', text: lineup.earlyInfo },
+          { label: '站位', text: lineup.locationInfo },
+          { label: '节奏', text: lineup.dTimeInfo }
+        ]
+      : [
+          { label: '运营', text: lineup.earlyInfo },
+          { label: 'D 牌', text: lineup.dTimeInfo },
+          { label: '装备', text: lineup.equipmentInfo },
+          { label: '站位', text: lineup.locationInfo }
+        ]
+  )
     .map((t) => ({ label: t.label, text: (t.text ?? '').replace(/\s+/g, ' ').trim() }))
     .filter((t) => t.text)
+
+  const components: OverlayComponent[] = [...equipByKey.values()]
+    .filter((e) => e.type === '1' && e.key && !/FryingPan/i.test(e.key))
+    .slice(0, 9)
+    .map((e) => ({ key: e.key, name: e.name, image: e.image }))
+
+  const source = meta
+    ? `${meta.sourceLabel} · 统计 ${meta.statDate}${meta.guide ? ` · 提示借用 ${meta.guide.author}` : ''}`
+    : [lineup.author, (lineup.updatedAt ?? '').slice(0, 10)].filter(Boolean).join(' · ')
 
   return {
     name: lineup.name,
@@ -367,7 +418,10 @@ export function buildOverlayLineup(
     heroes,
     savedAt: now,
     stages: stages.length > 1 ? stages : [],
-    tips
+    tips,
+    steps: tempoStepsOf(lineup),
+    ...(components.length ? { components } : {}),
+    ...(source ? { source } : {})
   }
 }
 

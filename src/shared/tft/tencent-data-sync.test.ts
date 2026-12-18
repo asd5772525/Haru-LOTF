@@ -11,7 +11,9 @@ import {
   parseLineups,
   radiantBaseMap,
   scoreLineupsByItems,
-  validateTftData
+  validateTftData,
+  TFT_LINEUP_DROP_RATIO,
+  TFT_LINEUP_MIN
 } from './tencent-data'
 
 /** 按 19.2（2026-12-16）腾讯数据裁剪的小样本，字段结构与线上一致 */
@@ -212,6 +214,28 @@ describe('19.2 腾讯数据', () => {
     expect(r.counts.heroAugments).toBe(2)
     expect(r.counts.lineups).toBe(1)
     expect(r.meta.version).toBe('16.24')
+  })
+
+  it('1.6.43 阵容数量：低于下限报错，比上次通过少 30% 以上只告警', () => {
+    // 不传选项时不检查（软件运行时就是这样）
+    expect(validateTftData(raw).errors).toEqual([])
+    // 下限
+    const low = validateTftData(raw, { minLineups: TFT_LINEUP_MIN })
+    expect(low.errors.some((e) => e.includes('低于下限 19'))).toBe(true)
+    expect(validateTftData(raw, { minLineups: 1 }).errors).toEqual([])
+    // 骤降：上次 2 套 → 1 套（50% < 70%）告警；上次 1 套不告警；上次没有记录不告警
+    const drop = validateTftData(raw, { previousLineups: 2 })
+    expect(drop.errors).toEqual([])
+    expect(drop.warnings).toEqual(['阵容数量骤降：2 → 1（低于上次通过时的 70%）'])
+    expect(validateTftData(raw, { previousLineups: 1 }).warnings).toEqual([])
+    expect(validateTftData(raw, { previousLineups: null }).warnings).toEqual([])
+    // 70% 边界：1 / 1.4 正好 70%，不算骤降
+    expect(validateTftData(raw, { previousLineups: 1.4 }).warnings).toEqual([])
+    // 阵容为空时只报「阵容为空」，不重复报下限 / 骤降
+    const empty = validateTftData({ ...raw, lineups: { lineup_list: [] } }, { minLineups: 19, previousLineups: 30 })
+    expect(empty.errors.filter((e) => e.includes('阵容'))).toEqual(['阵容为空'])
+    expect(empty.warnings.some((w) => w.includes('骤降'))).toBe(false)
+    expect(TFT_LINEUP_DROP_RATIO).toBe(0.7)
   })
 
   it('阵容英雄 ID 对齐到棋子表的新写法', () => {

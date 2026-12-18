@@ -4,8 +4,10 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { TencentDataMain } from './index'
 
-const { get } = vi.hoisted(() => ({ get: vi.fn() }))
+const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 vi.mock('axios', () => ({ default: { get } }))
+// 1.6.42：掌盟请求走专用实例（zm-http.ts）
+vi.mock('./zm-http', () => ({ createZmHttp: () => ({ get, post }) }))
 const { userData } = vi.hoisted(() => {
   const os = require('node:os')
   const fs = require('node:fs')

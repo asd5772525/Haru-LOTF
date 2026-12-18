@@ -432,18 +432,61 @@ export class LeagueClientData {
       'search'
     ])
 
-    this._onLcuNotConnected(() => {
-      this.matchmaking.setReadyCheck(null)
-      this.matchmaking.setSearch(null)
-    })
+    // 移植自 LeagueAkari 099709a（fix(league-client): restore matchmaking state on connection，MIT）：
+    // 原来只靠推送事件，连上客户端时如果已经在排队 / 已弹出接受框，ready-check / search 一直是 null，
+    // 直到下一次推送；Delete 事件的 data 是 undefined，也统一成 null。
+    const { leagueClient } = this._context
 
-    this._context.leagueClient.events.on('/lol-matchmaking/v1/ready-check', (event) => {
-      this.matchmaking.setReadyCheck(event.data)
-    })
+    const sync = <T>(
+      resource: 'ready-check' | 'search',
+      load: (signal: AbortSignal) => Promise<{ data: T }>,
+      set: (value: T | null) => void
+    ) => {
+      let snapshot: AbortController | undefined
 
-    this._context.leagueClient.events.on('/lol-matchmaking/v1/search', (event) => {
-      this.matchmaking.setSearch(event.data)
-    })
+      this._stateInitializer.register(`matchmaking-${resource}`, async () => {
+        const controller = new AbortController()
+        snapshot = controller
+
+        try {
+          const { data } = await load(controller.signal)
+          if (!controller.signal.aborted) {
+            set(data)
+          }
+        } catch (error) {
+          if (controller.signal.aborted) {
+            return
+          }
+          if (isAxiosError(error) && error.response?.status === 404) {
+            set(null)
+            return
+          }
+          this._context.logger.warn(`Failed to get matchmaking ${resource}`, error)
+        }
+      })
+
+      // 推送事件比快照新：收到事件后丢弃还没回来的快照
+      leagueClient.events.on<LcuEvent<T>>(`/lol-matchmaking/v1/${resource}`, (event) => {
+        snapshot?.abort()
+        set(event.eventType === 'Delete' ? null : (event.data ?? null))
+      })
+
+      this._onLcuNotConnected(() => {
+        snapshot?.abort()
+        set(null)
+      })
+    }
+
+    sync(
+      'ready-check',
+      (signal) => leagueClient.api.matchmaking.getReadyCheck({ signal }),
+      (readyCheck) => this.matchmaking.setReadyCheck(readyCheck)
+    )
+    sync(
+      'search',
+      (signal) => leagueClient.api.matchmaking.getSearch({ signal }),
+      (search) => this.matchmaking.setSearch(search)
+    )
   }
 
   private _syncLcuChat() {

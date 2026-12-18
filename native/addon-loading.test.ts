@@ -131,6 +131,65 @@ describe('native addon facade contract', () => {
   })
 })
 
+describe('native TFT window api detection (1.6.43)', () => {
+  it('reports the TFT window api only when every function is exported', () => {
+    runNodeContract(`
+      const assert = require('node:assert/strict')
+      const Module = require('node:module')
+      const originalNodeLoader = Module._extensions['.node']
+      let withTft = false
+      const base = {
+        fixWindowMethodA() { return true },
+        isElevated() { return false },
+        getLeagueClientWindowPlacementInfo() { return null },
+        getCommandLine1() { return '' },
+        getPidsByName() { return [] },
+        terminateProcess() { return false },
+        isProcessForeground() { return false },
+        isProcessRunning() { return true }
+      }
+      Module._extensions['.node'] = (module) => {
+        module.exports = withTft
+          ? {
+              ...base,
+              findTftWindow: async (names) => ({ ok: false, error: 'nowindow:' + names.join(',') }),
+              verifyTftWindow: () => true,
+              grabTftRegion: async () => ({ ok: false, error: 'x' }),
+              clickTftWindow: async () => ({ ok: false, error: 'y' })
+            }
+          : { ...base, findTftWindow: async () => null }
+      }
+      try {
+        const entry = ${JSON.stringify(nativePackageEntry)}
+        const addons = require(entry)
+        assert.equal(addons.tools.hasTftWindowApi(), false)
+        assert.equal(addons.tools.getTftWindowApi(), null)
+        addons.tools.load()
+        // old prebuilt binary: only part of the functions (or none) -> treated as missing
+        assert.equal(addons.tools.hasTftWindowApi(), false)
+        assert.equal(addons.tools.getTftWindowApi(), null)
+
+        for (const k of Object.keys(require.cache)) if (k.includes('win32-x64')) delete require.cache[k]
+        withTft = true
+        const fresh = require(entry)
+        fresh.tools.load()
+        assert.equal(fresh.tools.hasTftWindowApi(), true)
+        const api = fresh.tools.getTftWindowApi()
+        assert.equal(api.verifyTftWindow(1, 2, { left: 0, top: 0, width: 1, height: 1 }), true)
+        api
+          .findTftWindow(['TFT'])
+          .then((r) => assert.deepEqual(r, { ok: false, error: 'nowindow:TFT' }))
+          .catch((e) => {
+            console.error(e)
+            process.exit(1)
+          })
+      } finally {
+        Module._extensions['.node'] = originalNodeLoader
+      }
+    `)
+  })
+})
+
 describe.skipIf(process.platform !== 'win32')('Windows native addon integration', () => {
   it('initializes real addons according to the current process privileges', () => {
     const require = createRequire(__filename)

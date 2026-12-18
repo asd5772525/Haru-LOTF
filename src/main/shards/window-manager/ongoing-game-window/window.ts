@@ -1,7 +1,7 @@
 import { is } from '@electron-toolkit/utils'
 import { NATIVE_SUPPORT } from '@main/native'
 import { GameClientMain } from '@main/shards/game-client'
-import icon from '@resources/LA_ICON.ico?asset'
+import icon from '@resources/LA_ICON.ico?asset&asarUnpack'
 import { comparer } from 'mobx'
 import { z } from 'zod'
 
@@ -63,7 +63,8 @@ export class AkariOngoingGameWindow extends BaseAkariWindow<
         autoHideMenuBar: true,
         backgroundColor: '#00000000',
         webPreferences: {
-          backgroundThrottling: false // focusable 和 backgroundThrottling 一起使用, 会出现莫名其妙的 BUG
+          // focusable: false 再关掉节流，在 Windows 上 hide/show 之后会丢鼠标输入（LeagueAkari 126e31f）
+          backgroundThrottling: true
         }
       }
     })

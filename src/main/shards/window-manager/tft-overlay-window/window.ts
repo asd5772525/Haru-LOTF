@@ -1,7 +1,7 @@
 import { NATIVE_SUPPORT } from '@main/native'
-import icon from '@resources/LA_ICON.ico?asset'
+import icon from '@resources/LA_ICON.ico?asset&asarUnpack'
 import { clipboard, globalShortcut } from 'electron'
-import { comparer } from 'mobx'
+import { comparer, runInAction } from 'mobx'
 import { z } from 'zod'
 
 import { BaseAkariWindow } from '../base-akari-window'
@@ -21,10 +21,12 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
   static readonly NAMESPACE_SUFFIX = 'tft-overlay-window'
   static readonly HTML_ENTRY = 'tft-overlay-window.html'
   static readonly TITLE = 'TFT Overlay'
-  static readonly BASE_WIDTH = 360
-  static readonly BASE_HEIGHT = 260
-  static readonly MIN_WIDTH = 180
-  static readonly MIN_HEIGHT = 80
+  /** 1.6.42 设计 B：收起 = 一行 340×40，展开 = 单列 340×724 */
+  static readonly BASE_WIDTH = 340
+  static readonly BASE_HEIGHT = 40
+  static readonly MIN_WIDTH = 260
+  static readonly MIN_HEIGHT = 40
+  static readonly LAYOUT_REV = 2
 
   public shortcutTargetId: string
   public prevLineupTargetId: string
@@ -58,6 +60,8 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
         prevLineupShortcut: { default: settings.prevLineupShortcut, schema: z.string().nullable() },
         nextLineupShortcut: { default: settings.nextLineupShortcut, schema: z.string().nullable() },
         cycle: { default: settings.cycle, schema: z.array(z.any()) },
+        lineup2: { default: settings.lineup2, schema: z.any().nullable() },
+        layoutRev: { default: settings.layoutRev, schema: z.number() },
         aramAugments: { default: settings.aramAugments, schema: z.any().nullable() }
       },
       browserWindowOptions: {
@@ -113,7 +117,10 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
     const w = this._window
     if (!w || w.isDestroyed()) return
     const cw = Math.max(AkariTftOverlayWindow.MIN_WIDTH, Math.min(2400, Math.round(width)))
-    const ch = Math.max(AkariTftOverlayWindow.MIN_HEIGHT, Math.min(1600, Math.round(height)))
+    // 收起是一行：高度固定，只能拖宽度
+    const ch = this.settings.expanded
+      ? Math.max(120, Math.min(1600, Math.round(height)))
+      : AkariTftOverlayWindow.BASE_HEIGHT
     w.setContentSize(cw, ch)
   }
 
@@ -330,6 +337,8 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
         if (inAramGame) {
           if (!this.settings.aramAugments) return
           this._logger.info('ARAM game detected, opening augment overlay')
+          // 收起的一行放不下海克斯列表
+          if (!this.settings.expanded) void this.setExpanded(true)
           this.open()
         } else if (this._window && !this._window.isDestroyed() && this._window.isVisible() && this.settings.aramAugments) {
           this.hide()
@@ -353,8 +362,8 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
     )
   }
 
-  static readonly EXPANDED_WIDTH = 560
-  static readonly EXPANDED_HEIGHT = 760
+  static readonly EXPANDED_WIDTH = 340
+  static readonly EXPANDED_HEIGHT = 724
 
   /** 展开 / 收起：记住当前模式的大小，切到另一模式记住的大小（左上角不动） */
   async setExpanded(value: boolean) {
@@ -370,10 +379,10 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
             width: AkariTftOverlayWindow.EXPANDED_WIDTH,
             height: AkariTftOverlayWindow.EXPANDED_HEIGHT
           })
-        : (this.settings.collapsedSize ?? {
-            width: AkariTftOverlayWindow.BASE_WIDTH,
+        : {
+            width: this.settings.collapsedSize?.width ?? AkariTftOverlayWindow.BASE_WIDTH,
             height: AkariTftOverlayWindow.BASE_HEIGHT
-          })
+          }
       if (value !== this.settings.expanded) {
         w.setContentSize(Math.round(target.width), Math.round(target.height))
         this.repositionWindowIfInvisible()
@@ -384,6 +393,20 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
 
   override async onInit() {
     await super.onInit()
+    // 1.6.42：升级到设计 B，旧的窗口大小作废（收起 340×40 / 展开 340×724）
+    if ((this.settings.layoutRev ?? 0) < AkariTftOverlayWindow.LAYOUT_REV) {
+      await this._settingService.set('collapsedSize', null)
+      await this._settingService.set('expandedSize', null)
+      await this._settingService.set('layoutRev', AkariTftOverlayWindow.LAYOUT_REV)
+      const width = this.settings.expanded ? AkariTftOverlayWindow.EXPANDED_WIDTH : AkariTftOverlayWindow.BASE_WIDTH
+      const height = this.settings.expanded
+        ? AkariTftOverlayWindow.EXPANDED_HEIGHT
+        : AkariTftOverlayWindow.BASE_HEIGHT
+      const tb = this.state.trackedBounds
+      if (tb) runInAction(() => (this.state.trackedBounds = { ...tb, width, height }))
+      const w = this._window
+      if (w && !w.isDestroyed()) w.setContentSize(width, height)
+    }
     this._watch()
   }
 
@@ -416,6 +439,7 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
       'prevLineupShortcut',
       'nextLineupShortcut',
       'cycle',
+      'lineup2',
       'aramAugments'
     ] as const
   }

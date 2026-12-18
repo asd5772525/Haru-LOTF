@@ -66,7 +66,7 @@ jobs:
           wait $p1 && wait $p2
 
       - name: Unit tests
-        run: yarn vitest run scripts src/shared src/main/shards/tencent-data src/main/shards/akari-api src/main/shards/self-update src/main/shards/sgp src/main/shards/haru-diagnostics src/main/utils src/renderer
+        run: yarn vitest run scripts src/shared src/main/shards/tencent-data src/main/shards/akari-api src/main/shards/self-update src/main/shards/sgp src/main/shards/haru-diagnostics src/main/shards/tft-client src/main/logger src/main/utils src/renderer native
 
   # 打包：不再重复做类型检查（check 任务已经做了）
   build:
@@ -143,6 +143,31 @@ jobs:
           fs.writeFileSync(file, src.replace("'__UPDATE_GITHUB_REPO__'", `'${repo}'`))
           console.log('update repository', repo)
           NODE
+
+      # 1.6.43：原生模块（native/win32-x64）在 Windows 上现编，云顶「画面点击兜底」的找窗口 / 截图 / 点击在里面。
+      # 用 node-gyp + 构建机自带的 VS 2022 生成工具（N-API，和 Electron 版本无关）。
+      # 编译失败不挡发版：退回仓库里的预编译 .node（没有云顶窗口函数 → 软件里画面点击兜底自动停用），并在 Actions 里标黄。
+      - name: Build native addons
+        id: native
+        continue-on-error: true
+        shell: bash
+        run: |
+          node native/win32-x64/scripts/build.js
+          node -e "
+            const t = require('./native/win32-x64/addons/akari-tools-win64.node');
+            const need = ['findTftWindow', 'verifyTftWindow', 'grabTftRegion', 'clickTftWindow', 'isElevated'];
+            const missing = need.filter((n) => typeof t[n] !== 'function');
+            if (missing.length) { console.error('missing exports: ' + missing.join(', ')); process.exit(1) }
+            console.log('native tools exports ok:', Object.keys(t).join(', '));
+          "
+
+      - name: Native build failed — fall back to prebuilt addons
+        if: steps.native.outcome == 'failure'
+        shell: bash
+        run: |
+          git checkout -- native/win32-x64/addons native/win32-x64/dist
+          rm -rf native/win32-x64/build
+          echo "::warning::原生模块编译失败，已退回仓库里的预编译 .node；这一版的「画面点击兜底」会自动停用。看上一步日志。"
 
       - name: Build package
         run: |

@@ -1,7 +1,7 @@
 import { NATIVE_SUPPORT, nativeInput } from '@main/native'
 import { GameClientMain } from '@main/shards/game-client'
 import { AkariIpcError } from '@main/shards/ipc'
-import icon from '@resources/LA_ICON.ico?asset'
+import icon from '@resources/LA_ICON.ico?asset&asarUnpack'
 import { sleep } from '@shared/utils/sleep'
 import { comparer, computed } from 'mobx'
 import { z } from 'zod'
@@ -84,7 +84,8 @@ export class AkariCdTimerWindow extends BaseAkariWindow<CdTimerWindowState, CdTi
         autoHideMenuBar: true,
         backgroundColor: '#00000000',
         webPreferences: {
-          backgroundThrottling: false
+          // 隐藏时允许节流，降低后台占用（LeagueAkari 7fa08d4）
+          backgroundThrottling: true
         },
         titleBarStyle: 'hidden',
         trafficLightPosition: { x: 8, y: 8 }
@@ -129,7 +130,8 @@ export class AkariCdTimerWindow extends BaseAkariWindow<CdTimerWindowState, CdTi
           return
         }
 
-        if (enabled) {
+        // 没有原生输入模块时计时器无法工作，不创建窗口（LeagueAkari 2fd2329）
+        if (enabled && NATIVE_SUPPORT.nativeInput.available) {
           this.createWindow()
         } else {
           this.close(true)
@@ -172,7 +174,7 @@ export class AkariCdTimerWindow extends BaseAkariWindow<CdTimerWindowState, CdTi
     )
 
     const shouldUseCdTimer = computed(() => {
-      if (!this.state.ready || !this.settings.enabled) {
+      if (!NATIVE_SUPPORT.nativeInput.available || !this.state.ready || !this.settings.enabled) {
         return false
       }
 

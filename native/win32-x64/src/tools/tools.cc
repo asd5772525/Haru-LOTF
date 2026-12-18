@@ -1,4 +1,5 @@
 #include "tools.h"
+#include "tft_window.h"
 
 HANDLE OpenProcessFromPid(DWORD pid, DWORD access) {
   return OpenProcess(access, FALSE, pid);
@@ -288,6 +289,11 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
   exports.Set("terminateProcess", Napi::Function::New(env, TerminateProcessNode));
   exports.Set("isProcessForeground", Napi::Function::New(env, IsProcessForegroundNode));
   exports.Set("isProcessRunning", Napi::Function::New(env, IsProcessRunningNode));
+  // Haru 1.6.43: TFT screen click fallback (was a resident PowerShell helper)
+  exports.Set("findTftWindow", Napi::Function::New(env, FindTftWindowNode));
+  exports.Set("verifyTftWindow", Napi::Function::New(env, VerifyTftWindowNode));
+  exports.Set("grabTftRegion", Napi::Function::New(env, GrabTftRegionNode));
+  exports.Set("clickTftWindow", Napi::Function::New(env, ClickTftWindowNode));
   return exports;
 }
 

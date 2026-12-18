@@ -628,41 +628,94 @@ export abstract class BaseAkariWindow<
     }
   }
 
+  // 以原生窗口的可见性为准（LeagueAkari 1311c20 / 9169a98，MIT）：state.show 只靠 show/hide 事件更新，
+  // 最小化、被外部隐藏（如 elevate.exe 以 SW_HIDE 启动）时会和实际不一致，导致 show() 什么都不做
   showOrRestore(inactive = false) {
-    if (this._window) {
-      if (!this.state.show) {
-        if (inactive) {
-          this._window.showInactive()
-        } else {
-          this._window.show()
-        }
+    if (!this._window) {
+      return
+    }
 
-        return
-      }
-
-      if (this._window.isMinimized()) {
-        this._window.restore()
-      }
-
+    if (this._window.isMinimized()) {
+      this._window.restore()
       if (!inactive) {
         this._window.focus()
       }
+      this._syncShowStateFromWindow()
+      return
     }
-  }
 
-  show(inactive = false) {
-    if (this._window && !this.state.show) {
+    const nativeVisible = this._window.isVisible()
+    if (!this.state.show || !nativeVisible) {
+      if (this.state.show !== nativeVisible) {
+        this._logger.warn(
+          `Window visibility state mismatch (${this._namespace}): state.show=${this.state.show}, nativeVisible=${nativeVisible}; reissuing show`
+        )
+      }
       if (inactive) {
         this._window.showInactive()
       } else {
         this._window.show()
       }
+      this._syncShowStateFromWindow()
+      return
+    }
+
+    if (!inactive) {
+      this._window.focus()
+    }
+    this._syncShowStateFromWindow()
+  }
+
+  show(inactive = false) {
+    if (!this._window) {
+      return
+    }
+
+    if (this._window.isMinimized()) {
+      this._window.restore()
+      if (!inactive) {
+        this._window.focus()
+      }
+      this._syncShowStateFromWindow()
+      return
+    }
+
+    const nativeVisible = this._window.isVisible()
+    if (!this.state.show || !nativeVisible) {
+      if (this.state.show !== nativeVisible) {
+        this._logger.warn(
+          `Window visibility state mismatch (${this._namespace}): state.show=${this.state.show}, nativeVisible=${nativeVisible}; reissuing show`
+        )
+      }
+      if (inactive) {
+        this._window.showInactive()
+      } else {
+        this._window.show()
+      }
+      this._syncShowStateFromWindow()
     }
   }
 
   hide() {
-    if (this._window && this.state.show) {
+    if (!this._window) {
+      return
+    }
+
+    if (this._window.isVisible() || this._window.isMinimized()) {
       this._window.hide()
+    }
+
+    this._syncShowStateFromWindow()
+  }
+
+  private _syncShowStateFromWindow() {
+    if (!this._window) {
+      return
+    }
+
+    const show = this._window.isVisible()
+    if (this.state.show !== show) {
+      runInAction(() => (this.state.show = show))
     }
   }
 

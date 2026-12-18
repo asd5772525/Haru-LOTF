@@ -134,6 +134,8 @@ export const useTftOverlayWindowStore = defineStore(
       prevLineupShortcut: null as string | null,
       nextLineupShortcut: null as string | null,
       cycle: [] as OverlayLineup[],
+      /** 1.6.42 第二个钉住的阵容 */
+      lineup2: null as OverlayLineup | null,
       /** 1.6.38 大乱斗推荐海克斯快照 */
       aramAugments: null as AramOverlayAugments | null
     })

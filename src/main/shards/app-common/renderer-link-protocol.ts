@@ -1,5 +1,5 @@
 import { is } from '@electron-toolkit/utils'
-import { app } from 'electron'
+import { type WebContents, app } from 'electron'
 
 import type { AppCommonMainContext } from './context'
 
@@ -48,21 +48,33 @@ export class RendererLinkProtocol {
 
     switch (target) {
       case 'main-window':
-        windowManager.mainWindow.window?.webContents.executeJavaScript(code)
+        this._evaluateRendererProcess(target, windowManager.mainWindow.window?.webContents, code)
         break
 
       case 'aux-window':
-        windowManager.auxWindow.window?.webContents.executeJavaScript(code)
+        this._evaluateRendererProcess(target, windowManager.auxWindow.window?.webContents, code)
         break
 
       case 'cd-timer-window':
-        windowManager.cdTimerWindow.window?.webContents.executeJavaScript(code)
+        this._evaluateRendererProcess(target, windowManager.cdTimerWindow.window?.webContents, code)
         break
 
       case 'ongoing-game-window':
-        windowManager.ongoingGameWindow.window?.webContents.executeJavaScript(code)
+        this._evaluateRendererProcess(target, windowManager.ongoingGameWindow.window?.webContents, code)
         break
     }
+  }
+
+  // Electron 会把脚本最后一个表达式的值克隆回主进程，值不可克隆时 executeJavaScript 会 reject
+  // （未处理的 rejection）；丢掉返回值并记录失败（LeagueAkari 3819273）
+  private _evaluateRendererProcess(target: string, webContents: WebContents | undefined, code: string) {
+    if (!webContents) {
+      return
+    }
+
+    void webContents.executeJavaScript(`${code}\n;void 0`).catch((error) => {
+      this.context.logger.warn('Renderer-link evaluation failed', target, error)
+    })
   }
 
   private _evaluateMainProcess(code: string) {

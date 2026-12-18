@@ -1,0 +1,6 @@
+{
+  "lineups": 32,
+  "version": "16.24 2026.S19",
+  "checkedAt": "2026-12-18T08:45:00Z",
+  "note": "阵容数量参考值：CI 缓存里没有「上次通过」记录时用它做 70% 骤降比较。下限 TFT_LINEUP_MIN=19 在 src/shared/tft/tencent-data.ts。"
+}

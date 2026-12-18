@@ -30,6 +30,7 @@ import {
   LeagueClientLcuUninitializedError,
   type LeagueClientMainContext
 } from './context'
+import { LcConnectingLoop } from './connecting-loop'
 import { LeagueClientIpcHandlers } from './ipc-handlers'
 import { LeagueClientData } from './lc-state'
 import { LeagueClientSettings, LeagueClientState } from './state'
@@ -74,9 +75,24 @@ export class LeagueClientMain implements IAkariShardInitDispose {
 
   private _assetLimiter = new PQueue({ concurrency: 8 })
 
-  // 处理仅关闭 UX 而 LeagueClient 未关闭的情况
-  private _shouldHaveOneAttempt = false
   private _manuallyDisconnected = false
+
+  // 连接循环；oneAttempt 处理仅关闭 UX 而 LeagueClient 未关闭的情况
+  private readonly _connectingLoop = new LcConnectingLoop({
+    getTarget: () => this.state.connectingClient,
+    setTarget: (c) => this.state.setConnectingClient(c),
+    isLaunched: (pid) => this._leagueClientUx.state.launchedClients.some((c) => c.pid === pid),
+    connect: (cmd) => this._connectToLcu(cmd),
+    isConnected: () => this.state.connectionState === 'connected',
+    disconnect: () => this._disconnect(),
+    forgetLastConnected: () => this._settingService._removeFromStorage('lastConnectedClient'),
+    onError: (error) => {
+      this._ipc.sendEvent(LeagueClientMain.id, 'error-connecting', (error as any)?.message)
+      this._logger.warn(`Error connecting to LC`, error)
+    },
+    sleep,
+    retryInterval: LeagueClientMain.CONNECT_TO_LC_RETRY_INTERVAL
+  })
 
   get http() {
     if (!this._httpClient) {
@@ -154,7 +170,8 @@ export class LeagueClientMain implements IAkariShardInitDispose {
   private async _tryResumeConnection() {
     const lastConnectedClient = await this._settingService._getFromStorage('lastConnectedClient')
 
-    if (lastConnectedClient !== null) {
+    // 存储里没有这项时是 undefined，旧代码 `!== null` 会去解构 undefined
+    if (lastConnectedClient) {
       const p1 = await getPidsByName(LeagueClientUxMain.UX_PROCESS_NAME)
       const p2 = await getPidsByName(LeagueClientMain.PROCESS_NAME)
 
@@ -162,7 +179,8 @@ export class LeagueClientMain implements IAkariShardInitDispose {
         const { certificate, ...rest } = lastConnectedClient
         this._logger.info('Trying to resume connection', rest)
 
-        this._shouldHaveOneAttempt = true
+        this._connectingLoop.oneAttempt = true
+        this._connectingLoop.resuming = true
         this.state.setConnectingClient(lastConnectedClient)
       } else {
         await this._settingService._removeFromStorage('lastConnectedClient').catch(() => {})
@@ -250,20 +268,21 @@ export class LeagueClientMain implements IAkariShardInitDispose {
   }
 
   async connect(auth: UxCommandLine & { force?: boolean }) {
-    if (this.state.connectionState === 'connected') {
+    if (this.state.connectionState === 'connected' || this.state.connectionState === 'connecting') {
       this._disconnect()
     }
 
-    if (auth.force) {
-      this._shouldHaveOneAttempt = true
-    }
-
     await this._leagueClientUx.update()
+
+    this._connectingLoop.oneAttempt = Boolean(auth.force)
+    this._connectingLoop.resuming = false
     this.state.setConnectingClient(auth)
   }
 
   disconnect() {
     this._manuallyDisconnected = true
+    this._connectingLoop.resetFlags()
+    this.state.setConnectingClient(null)
     this._disconnect()
   }
 
@@ -345,10 +364,15 @@ export class LeagueClientMain implements IAkariShardInitDispose {
         if (s) {
           if (c.length === 1) {
             if (!this._manuallyDisconnected) {
+              this._connectingLoop.resetFlags()
               this.state.setConnectingClient(c[0])
             }
-          } else {
-            this.state.setConnectingClient(null)
+          } else if (!this._connectingLoop.oneAttempt) {
+            // 多个客户端时保留用户手动选中的那个（仍在列表里），否则清空
+            const current = this.state.connectingClient
+            if (!current || !c.some((client) => client.pid === current.pid)) {
+              this.state.setConnectingClient(null)
+            }
           }
         }
       },
@@ -388,43 +412,7 @@ export class LeagueClientMain implements IAkariShardInitDispose {
   }
 
   private async _doConnectingLoop() {
-    while (true) {
-      // 连接途中，目标丢失，停止连接
-      if (!this.state.connectingClient) {
-        break
-      }
-
-      // 目标连接对象已不在当前启动列表中，停止连接
-      if (
-        !this._shouldHaveOneAttempt &&
-        !this._leagueClientUx.state.launchedClients.find(
-          (c) => c.pid === this.state.connectingClient?.pid
-        )
-      ) {
-        this.state.setConnectingClient(null)
-        break
-      }
-
-      try {
-        await this._connectToLcu(this.state.connectingClient)
-        this.state.setConnectingClient(null) // finished connecting!
-        break
-      } catch (error) {
-        if ((error as any).code !== 'ECONNREFUSED') {
-          this._ipc.sendEvent(LeagueClientMain.id, 'error-connecting', (error as any)?.message)
-          this._logger.warn(`Error connecting to LC`, error)
-          break
-        }
-      }
-
-      if (this._shouldHaveOneAttempt) {
-        this._shouldHaveOneAttempt = false
-        this.state.setConnectingClient(null)
-        break
-      }
-
-      await sleep(LeagueClientMain.CONNECT_TO_LC_RETRY_INTERVAL)
-    }
+    await this._connectingLoop.run()
   }
 
   private _wsPromisified(

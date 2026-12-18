@@ -1,3 +1,4 @@
+import { pickFieldPayload } from './field-payload'
 /**
  * 掌上英雄联盟：海克斯大乱斗英雄排行（国服）
  * 接口：fuwen_aram_hero_rank_v2?dtstatdate=YYYYMMDD
@@ -32,17 +33,9 @@ const RECORD_RE = /^(\d+)_(\d+)_[^_]*_(\d+(?:\.\d+)?)_(\d+(?:\.\d+)?)(?:_|$)/
 
 export function parseAramHeroRank(raw: any, statDate: string): AramHeroRank | null {
   if (raw?.code !== undefined && raw.code !== 0) return null
-  const values = raw?.data?._fieldValues
-  if (!values || typeof values !== 'object') return null
-  const first = Object.values(values)[0]
-  if (typeof first !== 'string') return null
-
-  let payload: any
-  try {
-    payload = JSON.parse(first)
-  } catch {
-    return null
-  }
+  // 按字段名找含 listcollect 的那一段，找不到才退回第一个
+  const payload = pickFieldPayload(raw, 'listcollect')
+  if (!payload) return null
 
   const heroes: AramHeroRankItem[] = []
   const seen = new Set<number>()

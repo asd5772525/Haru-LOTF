@@ -46,13 +46,17 @@ import {
   type AramBuildView,
   type BuildSource,
   buildItemGroups,
-  fromOpggBuild,
-  fromTencentBuild,
+  buildVariantViews,
   resolveBuildSource
 } from '@shared/haru/aram-build'
+import {
+  type ResolvedBuildMode,
+  modeDataUsable,
+  resolveBuildMode
+} from '@shared/haru/build-modes'
 import { myChampSelectChampionId } from '@shared/haru/aram-champ-select'
 import { toast } from '@renderer-shared/components/haru-hints/toast'
-import { aramAutoItemSetEnabled } from '@main-window/composables/haru-prefs'
+import { aramAutoItemSetEnabled, itemSetsPerChampion } from '@main-window/composables/haru-prefs'
 import { useHaruItemSets } from '@main-window/views/aram/use-haru-item-sets'
 import { useLocalStorage } from '@vueuse/core'
 
@@ -104,8 +108,15 @@ export type OpggContext = {
   /** 出装区「重新应用 / 换一套」：按第 runeIndex 套符文 + 第一套技能重新写入 */
   reapplyLoadout: (runeIndex: number) => Promise<void>
   checkLoadoutManualChange: () => Promise<void>
-  /** 把出装写成客户端装备页 */
-  writeBuildItemSets: (view: AramBuildView) => Promise<void>
+  /** 把出装写成客户端装备页（1.6.40：多套一起写） */
+  writeBuildItemSets: (views: AramBuildView[]) => Promise<void>
+  /** 1.6.40：当前选人的模式（大乱斗 / 无限火力 / 克隆…）；不在选人或模式不支持为 null */
+  buildMode: Ref<ResolvedBuildMode | null>
+  /** 1.6.40：模式专属的 OP.GG 出装（目前只有无限火力）；没有 / 太旧为 null */
+  modeChampion: Ref<OpggChampionBuildResponse | null>
+  modeBuildInfo: Ref<ModeBuildInfo | null>
+  /** 1.6.40：当前英雄的多套出装（按来源偏好；特殊模式优先模式专属数据） */
+  buildSet: ComputedRef<BuildSet>
 
   setFlashPosition: (flashPosition: 'auto' | 'd' | 'f') => void
 
@@ -119,6 +130,27 @@ export type OpggContext = {
   refresh: () => Promise<void>
 
   cancel: () => void
+}
+
+export interface ModeBuildInfo {
+  championId: number
+  opggMode: string
+  version: string | null
+  /** 能用（同一赛季） */
+  usable: boolean
+  /** 不是最新版本 */
+  outdated: boolean
+  loading: boolean
+}
+
+export interface BuildSet {
+  /** 正在显示的数据：mode = 模式专属，tencent / opgg = 大乱斗数据 */
+  origin: 'mode' | BuildSource | null
+  views: AramBuildView[]
+  /** 写进装备页第一组标题里的来源说明 */
+  sourceLabel: string
+  /** 特殊模式没有专属数据、退回大乱斗出装 */
+  aramFallback: boolean
 }
 
 function useHasAutoChampConfig() {
@@ -183,6 +215,9 @@ export function provideOpgg() {
   const opggKiwiAugments = shallowRef<OpggAramMayhemChampionAugmentsResponse | null>(null)
   const opggKiwiAugmentsFor = ref<number | null>(null)
   const opggKiwiAugmentsLoading = ref(false)
+  const buildMode = ref<ResolvedBuildMode | null>(null)
+  const modeChampion = shallowRef<OpggChampionBuildResponse | null>(null)
+  const modeBuildInfo = ref<ModeBuildInfo | null>(null)
 
   const ensureVersionFor = async (
     region0: RegionType,
@@ -524,6 +559,8 @@ export function provideOpgg() {
       championId,
       assignedPosition: self.assignedPosition,
       gameMode: queue.gameMode,
+      queueId: queue.id ?? null,
+      mapId: (lcs.gameflow.session as any).map?.id ?? null,
       hasAutoRunesConfig: autoChampConfig.hasRunesConfig,
       hasAutoSpellsConfig: autoChampConfig.hasSummonerSpellsConfig
     }
@@ -538,28 +575,17 @@ export function provideOpgg() {
         return
       }
 
-      let mode0 = mode.value
-      let isUnsupportedMode = false
-      let isFakeKiwi = false
-
-      switch (active.gameMode) {
-        case 'ARAM':
-          mode0 = 'aram'
-          position.value = 'none'
-          break
-        case 'KIWI':
-          isFakeKiwi = true
-          mode0 = 'aram'
-          position.value = 'none'
-          break
-        default:
-          isUnsupportedMode = true
-          break
-      }
-
-      if (isUnsupportedMode) {
+      // 1.6.40：大乱斗类 + 轮换娱乐模式（无限火力 / 克隆 / 极限闪击…）；斗魂竞技场等不支持的模式直接跳过
+      const bm = resolveBuildMode(active.gameMode, { queueId: active.queueId, mapId: active.mapId })
+      buildMode.value = bm
+      if (!bm) {
         return
       }
+      // 娱乐模式的底子都用大乱斗数据（不分路）；有模式专属数据再另外取
+      const mode0: ModeType = 'aram'
+      position.value = 'none'
+      const isFakeKiwi = active.gameMode === 'KIWI'
+      const isSpecial = bm.kind === 'special'
 
       let position0 = position.value
 
@@ -601,9 +627,13 @@ export function provideOpgg() {
         const summonerSpells = champion.value?.data.summoner_spells
         const runes = champion.value?.data.runes
 
+        // 1.6.40：特殊模式先取模式专属出装（不阻塞大乱斗数据的显示）
+        if (isSpecial) await ensureModeBuild(active.championId, bm)
+
         // Haru：大乱斗 / 海克斯大乱斗英雄确定后自动换符文和技能（默认开，设置 → 大乱斗 → 符文与技能）
+        // 1.6.40：娱乐模式不自动换（大乱斗的技能如雪球在峡谷模式里不能用）
         const haruAuto = aramAutoLoadoutEnabled.value
-        if (haruAuto && champion.value?.data.summary?.id === active.championId) {
+        if (haruAuto && !isSpecial && champion.value?.data.summary?.id === active.championId) {
           void aramAutoLoadout.apply({
             session: lcs.gameflow.session?.gameData?.gameId ?? null,
             championId: active.championId,
@@ -618,6 +648,7 @@ export function provideOpgg() {
         if (
           !haruAuto &&
           !isFakeKiwi &&
+          !isSpecial &&
           !active.hasAutoSpellsConfig &&
           summonerSpells &&
           summonerSpells[0] &&
@@ -629,6 +660,7 @@ export function provideOpgg() {
         if (
           !haruAuto &&
           !isFakeKiwi &&
+          !isSpecial &&
           !active.hasAutoRunesConfig &&
           runes &&
           runes[0] &&
@@ -638,6 +670,7 @@ export function provideOpgg() {
         }
 
         // 1.6.38：自动注入推荐出装（国服掌盟优先、OP.GG 回退）到客户端装备页「[Haru] 英雄名」，默认开
+        // 1.6.40：每个流派一套，最多 N 套；娱乐模式优先模式专属数据
         if (aramAutoItemSetEnabled.value && championId.value === active.championId) {
           void autoInjectItemSet(active.championId)
         }
@@ -697,31 +730,125 @@ export function provideOpgg() {
 
   // ===== 1.6.38 推荐出装 → 客户端装备页（LCU）=====
   const isBoots = (id: number) => !!lcs.gameData.items?.[id]?.categories?.includes('Boots')
-  /** 当前英雄的推荐出装（按来源偏好，偏好没有就用另一个） */
-  const currentBuildView = (id: number): AramBuildView | null => {
-    if (loadedChampionId !== id) return null
-    const t = fromTencentBuild(tencentAram.value?.build ?? null, { isBoots })
-    const o =
-      champion.value?.data.summary?.id === id ? fromOpggBuild(champion.value.data as any) : null
-    const r = resolveBuildSource(preferredBuildSource.value, { tencent: !!t, opgg: !!o })
-    return r.source === 'tencent' ? t : r.source === 'opgg' ? o : null
+  const tagsOf = (id: number) => lcs.gameData.items?.[id]?.categories ?? null
+  /** 成装（后期可选里不放小件）：总价 ≥ 2000 或没有可合成的下一级 */
+  const isFinished = (id: number) => {
+    const it = lcs.gameData.items?.[id]
+    if (!it) return true
+    return (it.priceTotal ?? 0) >= 2000 || !(it.to?.length ?? 0)
   }
+
+  // 1.6.40：模式专属 OP.GG 出装（urf 等）。同一赛季才用；不同赛季（如极限闪击停在 13.23）退回大乱斗出装
+  let modeSeq = 0
+  const ensureModeBuild = async (id: number, bm: ResolvedBuildMode) => {
+    if (!bm.opggMode || bm.kind !== 'special') {
+      modeChampion.value = null
+      modeBuildInfo.value = null
+      return
+    }
+    if (modeBuildInfo.value?.championId === id && modeBuildInfo.value.opggMode === bm.opggMode && !modeBuildInfo.value.loading)
+      return
+    const seq = ++modeSeq
+    modeChampion.value = null
+    modeBuildInfo.value = { championId: id, opggMode: bm.opggMode, version: null, usable: false, outdated: false, loading: true }
+    try {
+      const { data: vs } = await og.api.getVersions(region.value, bm.opggMode)
+      const modeVersion = vs?.data?.[0] ?? null
+      const st = modeDataUsable(modeVersion, version.value ?? versions.value[0] ?? null)
+      if (seq !== modeSeq) return
+      if (!st.usable || !modeVersion) {
+        modeBuildInfo.value = { championId: id, opggMode: bm.opggMode, version: modeVersion, usable: false, outdated: st.outdated, loading: false }
+        return
+      }
+      const { data } = await og.api.getChampion(region.value, bm.opggMode, id, 'none', {
+        tier: tier.value,
+        version: modeVersion
+      })
+      if (seq !== modeSeq) return
+      const ok = data?.data?.summary?.id === id && (data.data.core_items?.length ?? 0) > 0
+      modeChampion.value = ok ? data : null
+      modeBuildInfo.value = { championId: id, opggMode: bm.opggMode, version: modeVersion, usable: ok, outdated: st.outdated, loading: false }
+    } catch {
+      if (seq !== modeSeq) return
+      modeChampion.value = null
+      modeBuildInfo.value = { championId: id, opggMode: bm.opggMode, version: null, usable: false, outdated: false, loading: false }
+    }
+  }
+  // 离开选人：清掉模式（英雄出装页签按大乱斗显示）
+  watch(
+    () => lcs.gameflow.phase,
+    (ph) => {
+      if (ph !== 'ChampSelect' && ph !== 'GameStart' && ph !== 'InProgress') {
+        buildMode.value = null
+        modeChampion.value = null
+        modeBuildInfo.value = null
+      }
+    }
+  )
+
+  const viewMax = 5
+  const buildSet = computed<BuildSet>(() => {
+    const id = championId.value
+    const empty: BuildSet = { origin: null, views: [], sourceLabel: '', aramFallback: false }
+    if (!id) return empty
+    const bm = buildMode.value
+    const opts = { tagsOf, isBoots, isFinished, max: viewMax }
+    if (bm?.kind === 'special' && modeChampion.value?.data.summary?.id === id) {
+      const views = buildVariantViews('opgg', modeChampion.value.data as any, opts)
+      if (views.length) {
+        const v = modeBuildInfo.value?.version
+        return {
+          origin: 'mode',
+          views,
+          sourceLabel: `OP.GG ${bm.label}${v ? ` ${v}` : ''}`,
+          aramFallback: false
+        }
+      }
+    }
+    const tViews =
+      tencentAram.value?.championId === id
+        ? buildVariantViews('tencent', tencentAram.value?.build ?? null, opts)
+        : []
+    const oViews =
+      champion.value?.data.summary?.id === id ? buildVariantViews('opgg', champion.value.data as any, opts) : []
+    const r = resolveBuildSource(preferredBuildSource.value, { tencent: !!tViews.length, opgg: !!oViews.length })
+    const views = r.source === 'tencent' ? tViews : r.source === 'opgg' ? oViews : []
+    const special = bm?.kind === 'special'
+    const base = r.source === 'tencent' ? '国服大乱斗' : 'OP.GG 大乱斗'
+    return {
+      origin: r.source,
+      views,
+      sourceLabel: special ? `${bm!.label}暂无专属数据 · ${base}` : base,
+      aramFallback: special
+    }
+  })
+
+  const currentMapId = () => buildMode.value?.mapId ?? 12
+
   /** 同一局同一英雄只自动注入一次 */
   let injectedKey: string | null = null
   const autoInjectItemSet = async (id: number) => {
     const key = `${lcs.gameflow.session?.gameData?.gameId ?? ''}|${id}`
     if (injectedKey === key) return
-    const view = currentBuildView(id)
-    if (!view) return
+    if (loadedChampionId !== id) return
+    const bs = buildSet.value
+    if (!bs.views.length) return
     injectedKey = key
     try {
-      const title = await haruItemSets.inject(id, view)
-      if (title) {
+      const titles = await haruItemSets.inject(id, bs.views, {
+        mapId: currentMapId(),
+        sourceLabel: bs.sourceLabel,
+        limit: itemSetsPerChampion.value
+      })
+      if (titles.length) {
         toast({
           kind: 'success',
           key: 'aram-itemset',
-          title: `已写入装备页「${title}」`,
-          sub: '商店左侧「推荐」里能看到 · 你自己的装备页没动'
+          title: titles.length > 1 ? `已写入 ${titles.length} 套装备页` : `已写入装备页「${titles[0]}」`,
+          sub:
+            titles.length > 1
+              ? titles.map((t) => t.split(' · ').slice(1).join(' · ')).join(' / ')
+              : '商店左侧「推荐」里能看到 · 你自己的装备页没动'
         })
       }
     } catch (e: any) {
@@ -735,20 +862,25 @@ export function provideOpgg() {
     }
   }
 
-  const writeBuildItemSets = async (view: AramBuildView) => {
+  const writeBuildItemSets = async (views: AramBuildView[]) => {
     const id = championId.value
-    if (!id) return
+    if (!id || !views.length) return
     // 1.6.38：先用 LCU 装备页接口（立即生效），失败再按旧办法写文件
     try {
-      const title = await haruItemSets.inject(id, view)
-      if (title) {
-        message.success(`已写入装备页「${title}」`)
+      const titles = await haruItemSets.inject(id, views, {
+        mapId: currentMapId(),
+        sourceLabel: buildSet.value.sourceLabel || (views[0].source === 'tencent' ? '国服大乱斗' : 'OP.GG 大乱斗'),
+        limit: itemSetsPerChampion.value
+      })
+      if (titles.length) {
+        message.success(titles.length > 1 ? `已写入 ${titles.length} 套装备页` : `已写入装备页「${titles[0]}」`)
         return
       }
     } catch {
-      // 回退到写文件
+      // 回退到写文件（只写第一套）
     }
-    if (view.source === 'opgg' && champion.value) {
+    const view = views[0]
+    if (view.source === 'opgg' && champion.value && buildSet.value.origin !== 'mode') {
       await writeItemSets(champion.value, {
         position: position.value,
         mode: mode.value,
@@ -758,7 +890,7 @@ export function provideOpgg() {
       return
     }
     await writeItemGroups(id, buildItemGroups(view), {
-      uidSuffix: `tencent-${tencentAram.value?.statDate ?? ''}`,
+      uidSuffix: `${view.source}-${tencentAram.value?.statDate ?? ''}`,
       position: 'none',
       mode: 'aram'
     })
@@ -802,6 +934,10 @@ export function provideOpgg() {
     reapplyLoadout,
     checkLoadoutManualChange,
     writeBuildItemSets,
+    buildMode,
+    modeChampion,
+    modeBuildInfo,
+    buildSet,
 
     changeMode,
     changePosition,

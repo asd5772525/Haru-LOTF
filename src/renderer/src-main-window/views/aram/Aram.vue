@@ -3,7 +3,7 @@
   <div class="h-full w-full">
     <Transition name="tab-fade" mode="out-in">
       <div v-if="inAramChampSelect" key="cs" class="aram">
-        <nav class="haru-subnav">
+        <nav v-if="!inSpecialChampSelect" class="haru-subnav">
           <button class="haru-subnav__tab" :class="{ 'is-on': csTab === 'pick' }" @click="pickCsTab('pick')">
             选人 · 替补席胜率
           </button>
@@ -12,8 +12,13 @@
           </button>
           <span class="haru-subnav__hint">英雄定下来后自动切到出装（换英雄 / 重随也会跟着切）；可随时点回「选人」</span>
         </nav>
+        <!-- 1.6.40：无限火力 / 克隆 / 极限闪击等娱乐模式：只有出装 -->
+        <nav v-else class="haru-subnav">
+          <span class="haru-subnav__tab is-on">{{ specialMode?.label }} · 英雄出装</span>
+          <span class="haru-subnav__hint">娱乐模式：有 OP.GG 模式数据就用，没有用大乱斗出装；装备页只在这个模式的地图显示</span>
+        </nav>
         <div class="aram__body">
-          <NScrollbar v-if="csTab === 'pick'" class="h-full">
+          <NScrollbar v-if="csTab === 'pick' && !inSpecialChampSelect" class="h-full">
             <AramChampSelect @open-build="pickCsTab('build')" />
           </NScrollbar>
           <OpggView v-else class="h-full max-w-[1488px] px-4" />
@@ -70,6 +75,7 @@ import AramChampionPool from './AramChampionPool.vue'
 import AramChampSelect from './AramChampSelect.vue'
 import AramMayhemRanking from './AramMayhemRanking.vue'
 import { ARAM_MODES } from './modes'
+import { resolveBuildMode } from '@shared/haru/build-modes'
 import { useAramAugmentPicks } from './use-aram-augment-picks'
 import { aramAugmentOverlayEnabled } from '@main-window/composables/haru-prefs'
 import { useInstance } from '@renderer-shared/shards'
@@ -98,11 +104,20 @@ const opgg = provideOpgg()
 
 const lcs = useLeagueClientStore()
 
-const inAramChampSelect = computed(
-  () =>
-    lcs.gameflow.phase === 'ChampSelect' &&
-    !!lcs.champSelect.session &&
-    ARAM_MODES.has(lcs.gameflow.session?.gameData.queue.gameMode ?? '')
+// 1.6.40：大乱斗类 + 轮换娱乐模式的选人都由这里接管（娱乐模式只显示出装）
+const csBuildMode = computed(() =>
+  lcs.gameflow.phase === 'ChampSelect' && !!lcs.champSelect.session
+    ? resolveBuildMode(lcs.gameflow.session?.gameData.queue.gameMode, {
+        queueId: lcs.gameflow.session?.gameData.queue.id,
+        mapId: (lcs.gameflow.session as any)?.map?.id
+      })
+    : null
+)
+const inAramChampSelect = computed(() => !!csBuildMode.value)
+const specialMode = computed(() => (csBuildMode.value?.kind === 'special' ? csBuildMode.value : null))
+const inSpecialChampSelect = computed(() => !!specialMode.value)
+const inAramLikeChampSelect = computed(
+  () => inAramChampSelect.value && ARAM_MODES.has(lcs.gameflow.session?.gameData.queue.gameMode ?? '')
 )
 
 // 选人：英雄定下来后自动切到「英雄出装」（用户手动点回「选人」后，这个英雄不再自动切）
@@ -138,7 +153,7 @@ onBeforeUnmount(() => jumpTimer && clearTimeout(jumpTimer))
 // 1.6.38：推荐海克斯 → 对局置顶小窗（只显示）。选人里英雄定下来、海克斯数据到了就写快照；回到大厅清空
 const wm = useInstance(WindowManagerRenderer)
 const tows = useTftOverlayWindowStore()
-const csChampionRef = computed(() => (inAramChampSelect.value ? myChampionId.value || null : null))
+const csChampionRef = computed(() => (inAramLikeChampSelect.value ? myChampionId.value || null : null))
 const { snapshot: augmentSnapshot, groups: augmentGroups } = useAramAugmentPicks(csChampionRef, 4, opgg)
 watch(
   [csChampionRef, augmentGroups, aramAugmentOverlayEnabled],

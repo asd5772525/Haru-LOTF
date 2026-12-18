@@ -28,7 +28,8 @@ export class AutoGameflowAramTeamSideController {
       const localPlayerCellId = leagueClient.data.champSelect.session?.localPlayerCellId
       const myTeam = leagueClient.data.champSelect.session?.myTeam
 
-      if (!myTeam || !localPlayerCellId) {
+      // localPlayerCellId 可以是 0（第一个格子），不能用真值判断（LeagueAkari a690ccc）
+      if (!myTeam || localPlayerCellId === undefined || localPlayerCellId === null) {
         return null
       }
 

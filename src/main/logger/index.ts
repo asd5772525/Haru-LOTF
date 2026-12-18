@@ -4,6 +4,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createLogger, format, transports } from 'winston'
 
+import { LOG_MAX_FILES, LOG_MAX_SIZE, pickLogsToPrune } from './prune'
+
 const STYLES = {
   reset: '\x1b[0m',
 
@@ -59,6 +61,31 @@ const LEVEL_COLORS = {
   error: STYLES.red
 }
 
+function pruneOldLogs(logsDir: string, currentFilename: string) {
+  try {
+    const files = fs
+      .readdirSync(logsDir)
+      .map((name) => {
+        try {
+          const st = fs.statSync(path.join(logsDir, name))
+          return st.isFile() ? { name, size: st.size, mtimeMs: st.mtimeMs } : null
+        } catch {
+          return null
+        }
+      })
+      .filter((f): f is { name: string; size: number; mtimeMs: number } => f !== null)
+    for (const name of pickLogsToPrune(files, currentFilename)) {
+      try {
+        fs.rmSync(path.join(logsDir, name), { force: true })
+      } catch {
+        // 被占用就下次再删
+      }
+    }
+  } catch {
+    // 清理失败不影响启动
+  }
+}
+
 export function initAppLogger(level: string = 'info') {
   // macOS 下应用通常安装在 /Applications（对普通用户不可写），不能把日志写进 .app bundle 内。
   // Windows（NSIS per-user）等场景下保留原逻辑：写到可执行文件目录旁的 logs。
@@ -84,11 +111,17 @@ export function initAppLogger(level: string = 'info') {
 
   const filename = `LA_${dayjs().format('YYYYMMDD_HHmmssSSS')}.log`
 
+  // 1.6.43：以前启动留下的旧日志只留最近的一部分（见 prune.ts）
+  pruneOldLogs(logsDir, filename)
+
   const fileTransport = new transports.File({
     filename,
     dirname: logsDir,
     level,
-    maxsize: 1024 * 1024 * 128, // 128MB
+    // 1.6.43：原来 128 MB 才切、不限个数；现在 5 MB × 最多 5 个，tailable 让当前文件名里永远是最新日志
+    maxsize: LOG_MAX_SIZE,
+    maxFiles: LOG_MAX_FILES,
+    tailable: true,
     format: format.combine(
       format.timestamp(),
       format.printf(({ level, message, namespace, timestamp }) => {

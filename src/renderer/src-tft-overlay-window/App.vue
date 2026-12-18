@@ -1,7 +1,7 @@
 <template>
-  <div class="ov" :class="{ 'is-through': s.settings.clickThrough }">
-    <!-- 1.6.38：大乱斗推荐海克斯（只显示，不点击游戏） -->
-    <template v-if="aram">
+  <!-- 1.6.42：云顶用设计 B（TftOverlayB.vue）；大乱斗推荐海克斯沿用原样式 -->
+  <TftOverlayB v-if="!aram" />
+  <div v-else class="ov" :class="{ 'is-through': s.settings.clickThrough }">
       <div class="ov-head">
         <img v-if="aram.championIcon" class="ova-champ" :src="aram.championIcon" draggable="false" />
         <span class="ov-name">{{ aram.championName }} · 推荐海克斯</span>
@@ -36,187 +36,7 @@
         {{ aram.source === 'opgg' ? 'OP.GG 海克斯大乱斗' : '国服掌盟海克斯大乱斗' }}{{ aram.statDate ? ` · ${aram.statDate}` : '' }}
         · 只显示，不点击游戏 · Alt+Shift+T 开关
       </div>
-    </template>
-    <template v-else>
-    <div class="ov-head">
-      <span v-if="lineup?.quality" class="ov-q">{{ lineup.quality }}</span>
-      <span class="ov-name" :title="lineup?.name">{{ lineup?.name ?? '云顶小窗' }}</span>
-      <span v-if="lineup?.tempo" class="ov-tempo">{{ lineup.tempo }}</span>
-      <span class="ov-spacer" />
-      <span class="ov-actions" @mouseenter="hoverControls(true)" @mouseleave="hoverControls(false)">
-        <template v-if="hasImages">
-          <button class="ov-btn" title="缩小图片" :disabled="imgZoom <= 1" @click="zoomBy(-1)">图−</button>
-          <button class="ov-btn" title="放大图片（放大后可滚动查看）" @click="zoomBy(1)">图+</button>
-        </template>
-        <template v-if="cycleCount > 1">
-          <button class="ov-btn" title="上一个阵容（Alt+Shift+←）" @click="wm.tftOverlayWindow.cycleLineup(-1)">‹</button>
-          <button class="ov-btn" title="下一个阵容（Alt+Shift+→）" @click="wm.tftOverlayWindow.cycleLineup(1)">›</button>
-        </template>
-        <button v-if="lineup?.code" class="ov-btn" title="复制阵容码，去云顶阵容规划器粘贴导入" @click="copyCode">
-          {{ codeCopied ? '已复制' : '复制码' }}
-        </button>
-        <button
-          class="ov-btn"
-          :title="expanded ? '收起：只看成型阵容' : '展开：看过渡阵容、运营和阵容图'"
-          @click="toggleExpanded"
-        >
-          {{ expanded ? '收起' : '展开' }}
-        </button>
-        <button
-          class="ov-btn"
-          :class="{ 'is-active': s.settings.clickThrough }"
-          :title="s.settings.clickThrough ? '点一下关闭鼠标穿透' : '开启鼠标穿透（点击会落到游戏里，按钮仍可点）'"
-          @click="toggleThrough"
-        >
-          {{ s.settings.clickThrough ? '穿透中' : '穿透' }}
-        </button>
-        <button class="ov-btn" title="隐藏（Alt+Shift+T 可再打开）" @click="wm.tftOverlayWindow.hide()">
-          ✕
-        </button>
-      </span>
-    </div>
-
-    <Transition name="ov-toast">
-      <div v-if="cycleToast" class="ov-cycle-toast">
-        <template v-if="cycleCount">
-          <small>{{ cycleToast.kind }} · {{ cycleToast.index }} / {{ cycleCount }}</small>
-          <b>{{ cycleToast.name }}</b>
-          <small v-if="cycleToast.copied">阵容码已复制</small>
-        </template>
-        <template v-else>
-          <b>没有可切换的阵容</b>
-          <small>先在主窗口收藏阵容，或添加「我的阵容」</small>
-        </template>
-      </div>
-    </Transition>
-
-    <div v-if="showImportHint" class="ov-hint">
-      阵容码已复制：打开云顶客户端的「阵容规划器」→ 导入 / Ctrl+V 粘贴，即可开启拿牌提醒
-    </div>
-
-    <Transition name="ov-mode" mode="out-in">
-      <div v-if="expanded && lineup" key="detail" class="ov-detail">
-        <!-- 阵容图（我的阵容 / 公众号一图） -->
-        <img
-          v-for="(img, i) in lineup.images ?? []"
-          :key="`img${i}`"
-          class="ov-image"
-          :style="imgStyle"
-          :src="img"
-          draggable="false"
-          title="点击放大 / 还原"
-          @click="toggleZoom"
-        />
-
-        <!-- 过渡：前期 → 中期 → 成型，标出每一步新上的棋子 -->
-        <section v-if="stages.length" class="ov-sec">
-          <div class="ov-sec-title">过渡路线</div>
-          <div v-for="(st, i) in stages" :key="st.label" class="ov-stage">
-            <div class="ov-stage-head">
-              <b>{{ st.label }}</b>
-              <span v-if="st.level">{{ st.level }} 级</span>
-              <span v-if="st.round">{{ st.round }}</span>
-              <span v-if="i > 0 && st.added.length" class="ov-stage-diff">
-                +{{ st.added.length }} 换 {{ st.removed.length }}
-              </span>
-            </div>
-            <div class="ov-stage-heroes">
-              <div
-                v-for="h in st.heroes"
-                :key="h.heroId"
-                class="ov-mini"
-                :class="{ 'is-new': i > 0 && st.addedIds.has(h.heroId), 'is-carry': h.carry }"
-                :title="h.name"
-              >
-                <img v-if="h.image" :src="h.image" draggable="false" :style="{ '--cc': costColor(h.cost) }" />
-                <span>{{ h.name }}</span>
-              </div>
-            </div>
-            <div v-if="i > 0 && st.removed.length" class="ov-stage-out">
-              卖掉：{{ st.removed.map((h) => h.name).join('、') }}
-            </div>
-          </div>
-        </section>
-
-        <!-- 成型阵容 + 装备 -->
-        <section v-if="lineup.heroes.length" class="ov-sec">
-          <div class="ov-sec-title">成型与装备</div>
-          <div class="ov-grid ov-grid--flat">
-            <div
-              v-for="h in lineup.heroes"
-              :key="h.heroId"
-              class="ov-hero"
-              :class="{ 'is-carry': h.carry }"
-            >
-              <div class="ov-avatar" :style="{ '--cc': costColor(h.cost) }">
-                <img v-if="h.image" :src="h.image" draggable="false" />
-                <span v-if="h.cost" class="ov-cost">{{ h.cost }}</span>
-              </div>
-              <div class="ov-hero-name">{{ h.name }}</div>
-              <div v-if="h.items.length" class="ov-items">
-                <img v-for="(it, j) in h.items" :key="j" :src="it.image" :title="it.name" />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- 运营 / D 牌 / 装备 / 站位 -->
-        <section v-for="t in lineup.tips ?? []" :key="t.label" class="ov-sec">
-          <div class="ov-sec-title">{{ t.label }}</div>
-          <p class="ov-tip">{{ t.text }}</p>
-        </section>
-
-        <div v-if="!stages.length && !(lineup.tips ?? []).length && !(lineup.images ?? []).length" class="ov-empty">
-          这套阵容没有过渡数据。从「阵容排行」设为小窗的阵容会带前期、中期过渡和运营说明。
-        </div>
-      </div>
-
-      <div v-else key="grid" class="ov-mode-wrap">
-    <div v-if="lineup && lineup.heroes.length" class="ov-grid">
-        <div
-          v-for="h in lineup.heroes"
-          :key="h.heroId"
-          class="ov-hero"
-          :class="{ 'is-carry': h.carry }"
-        >
-          <div class="ov-avatar" :style="{ '--cc': costColor(h.cost) }">
-            <img v-if="h.image" :src="h.image" draggable="false" />
-            <span v-if="h.cost" class="ov-cost">{{ h.cost }}</span>
-          </div>
-          <div class="ov-hero-name">{{ h.name }}</div>
-          <div v-if="h.items.length" class="ov-items">
-            <img v-for="(it, i) in h.items" :key="i" :src="it.image" :title="it.name" />
-          </div>
-        </div>
-      </div>
-      <!-- 只有阵容图、没解析出棋子（比如导入时没连客户端）：收起时也直接显示图 -->
-      <div v-else-if="lineup && (lineup.images ?? []).length" class="ov-detail">
-        <img
-          v-for="(img, i) in lineup.images"
-          :key="`cimg${i}`"
-          class="ov-image"
-          :style="imgStyle"
-          :src="img"
-          draggable="false"
-          title="点击放大 / 还原"
-          @click="toggleZoom"
-        />
-      </div>
-      <div v-else-if="lineup" class="ov-empty">
-        这套阵容没有棋子信息和阵容图。连上客户端后在「我的阵容」里重新设为小窗即可。
-      </div>
-      <div v-else class="ov-empty">
-        还没有选定阵容。<br />在 Haru-LOTF「云顶之弈」里点阵容的「设为小窗阵容」。
-      </div>
-      </div>
-    </Transition>
-
-    <div v-if="!lineup" class="ov-foot">
-      只显示你选定的阵容，不读取游戏画面。游戏需用「无边框」模式，全屏独占时看不到小窗。
-    </div>
-
-    </template>
-
+    
     <!-- 右下角拖动调整大小（透明窗口不能拖边框） -->
     <div
       class="ov-grip"
@@ -232,96 +52,27 @@
 import { useInstance } from '@renderer-shared/shards'
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import { useTftOverlayWindowStore } from '@renderer-shared/shards/window-manager/store'
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed } from 'vue'
+
+import TftOverlayB from './TftOverlayB.vue'
 
 const s = useTftOverlayWindowStore()
 const wm = useInstance(WindowManagerRenderer)
-const lineup = computed(() => s.settings.lineup)
 /** 1.6.38：有大乱斗海克斯快照时显示海克斯 */
 const aram = computed(() => s.settings.aramAugments)
 
-const COST_COLORS: Record<number, string> = {
-  1: '#9aa4af',
-  2: '#1bc660',
-  3: '#0b8bd6',
-  4: '#c440da',
-  5: '#ffb93b'
-}
-const costColor = (c: number) => COST_COLORS[c] ?? '#666'
 const toggleThrough = () => wm.tftOverlayWindow.setClickThrough(!s.settings.clickThrough)
-
-const expanded = computed(() => !!s.settings.expanded)
-const toggleExpanded = () => wm.tftOverlayWindow.setExpanded(!expanded.value)
 
 // 穿透模式下，鼠标移到按钮 / 把手上临时接收点击（否则关不掉穿透）
 let hovering = false
+let resizing = false
 const hoverControls = (v: boolean) => {
   if (resizing && !v) return
   hovering = v
   void wm.tftOverlayWindow.setHoverControls(v)
 }
 
-// 图片缩放：1 = 铺满宽度；放大后可滚动
-const ZOOMS = [1, 1.5, 2, 3]
-const imgZoom = ref(Number(localStorage.getItem('haru-ov-img-zoom')) || 1)
-const setZoom = (z: number) => {
-  imgZoom.value = z
-  localStorage.setItem('haru-ov-img-zoom', String(z))
-}
-const zoomBy = (d: number) => {
-  const i = Math.max(0, ZOOMS.indexOf(imgZoom.value))
-  setZoom(ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, i + d))])
-}
-const toggleZoom = () => setZoom(imgZoom.value > 1 ? 1 : 2)
-const imgStyle = computed(() => ({
-  width: `${imgZoom.value * 100}%`,
-  maxWidth: 'none',
-  cursor: imgZoom.value > 1 ? 'zoom-out' : 'zoom-in'
-}))
-const hasImages = computed(() => (lineup.value?.images ?? []).length > 0)
-
-// 阵容码：设为小窗时主窗口已自动复制，这里显示提示，也能再复制
-const now = ref(Date.now())
-const tick = setInterval(() => (now.value = Date.now()), 250)
-onBeforeUnmount(() => clearInterval(tick))
-const showImportHint = computed(
-  () => !!lineup.value?.copiedAt && now.value - lineup.value.copiedAt < 15_000
-)
-// 快捷键切换阵容后，小窗中间显示 2 秒阵容名
-const cycleCount = computed(() => s.settings.cycle?.length ?? 0)
-const cycleToast = computed(() => {
-  const l = lineup.value
-  if (!l?.cycledAt || now.value - l.cycledAt > 2000) return null
-  const idx = (s.settings.cycle ?? []).findIndex((x) => x.name === l.name)
-  return {
-    name: l.name,
-    index: idx + 1,
-    kind: l.cycleKind === 'mine' ? '我的阵容' : '收藏',
-    copied: !!l.copiedAt && Math.abs(l.copiedAt - l.cycledAt) < 1000
-  }
-})
-
-const codeCopied = ref(false)
-const copyCode = async () => {
-  const code = lineup.value?.code
-  if (!code) return
-  try {
-    await navigator.clipboard.writeText(code)
-  } catch {
-    // 窗口没焦点时可能失败，用老办法
-    const ta = document.createElement('textarea')
-    ta.value = code
-    document.body.appendChild(ta)
-    ta.select()
-    document.execCommand('copy')
-    ta.remove()
-  }
-  codeCopied.value = true
-  setTimeout(() => (codeCopied.value = false), 1500)
-}
-
 // 右下角把手调整大小
-let resizing = false
 let start = { x: 0, y: 0, w: 0, h: 0 }
 let raf = 0
 const startResize = (e: PointerEvent) => {
@@ -345,18 +96,6 @@ const startResize = (e: PointerEvent) => {
   el.addEventListener('pointermove', move)
   el.addEventListener('pointerup', up)
 }
-
-/** 每个阶段相对上一阶段：新上了谁、卖了谁 */
-const stages = computed(() => {
-  const list = lineup.value?.stages ?? []
-  return list.map((st, i) => {
-    const prev = new Set((list[i - 1]?.heroes ?? []).map((h) => h.heroId))
-    const cur = new Set(st.heroes.map((h) => h.heroId))
-    const added = st.heroes.filter((h) => !prev.has(h.heroId))
-    const removed = i > 0 ? list[i - 1].heroes.filter((h) => !cur.has(h.heroId)) : []
-    return { ...st, added, removed, addedIds: new Set(added.map((h) => h.heroId)) }
-  })
-})
 </script>
 
 <style>

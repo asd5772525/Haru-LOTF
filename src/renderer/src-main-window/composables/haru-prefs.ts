@@ -15,3 +15,5 @@ export const wegameCustomPath = useLocalStorage('haru-wegame-path-v1', '')
 export const aramAutoItemSetEnabled = useLocalStorage('haru-aram-auto-itemset-v1', true)
 /** 大乱斗对局中在置顶小窗显示推荐海克斯，默认开 */
 export const aramAugmentOverlayEnabled = useLocalStorage('haru-aram-augment-overlay-v1', true)
+/** 1.6.40：自动注入 / 导入装备页时每个英雄最多写入几套（1–5，默认 3） */
+export const itemSetsPerChampion = useLocalStorage('haru-itemset-limit-v1', 3)

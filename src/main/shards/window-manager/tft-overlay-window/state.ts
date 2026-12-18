@@ -37,6 +37,15 @@ export class TftOverlayWindowSettings {
   prevLineupShortcut: string | null = TFT_OVERLAY_PREV_SHORTCUT
   nextLineupShortcut: string | null = TFT_OVERLAY_NEXT_SHORTCUT
 
+  /**
+   * 1.6.42 小窗 B：第二个钉住的阵容（设新的小窗阵容时，原来的自动挪到这里）。
+   * 小窗里两个圆点切换看哪个；散件推荐两个阵容一起算。
+   */
+  lineup2: OverlayLineup | null = null
+
+  /** 1.6.42：小窗布局版本。旧版本记住的窗口大小（360×260 / 560×760）在升级时作废 */
+  layoutRev: number = 0
+
   /** 可切换的阵容（收藏 + 我的阵容，主窗口写入；不含图片） */
   cycle: OverlayLineup[] = []
 
@@ -47,7 +56,12 @@ export class TftOverlayWindowSettings {
   aramAugments: AramOverlayAugments | null = null
 
   constructor() {
-    makeAutoObservable(this, { lineup: observable.ref, cycle: observable.ref, aramAugments: observable.ref })
+    makeAutoObservable(this, {
+      lineup: observable.ref,
+      lineup2: observable.ref,
+      cycle: observable.ref,
+      aramAugments: observable.ref
+    })
   }
 }
 

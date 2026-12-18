@@ -19,7 +19,8 @@
         {
             "target_name": "akari-tools-win64",
             "sources": [
-                "./src/tools/tools.cc"
+                "./src/tools/tools.cc",
+                "./src/tools/tft_window.cc"
             ],
             "cflags!": ["-fno-exceptions"],
             "cflags_cc!": ["-fno-exceptions"],
@@ -30,7 +31,7 @@
                 "./src"
             ],
             "dependencies": ["<!(node -p \"require('node-addon-api').gyp\")"],
-            "libraries": ["-lntdll"],
+            "libraries": ["-lntdll", "-luser32", "-lgdi32", "-ldwmapi", "-lwintrust", "-lcrypt32"],
         }
     ]
 }

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildHaruItemSet, isHaruItemSet, mergeHaruItemSet } from './item-sets'
+import {
+  buildHaruItemSet,
+  clampItemSetLimit,
+  isHaruItemSet,
+  mergeHaruItemSet,
+  mergeHaruItemSets,
+  uniqueTitles
+} from './item-sets'
 
 describe('haru item sets', () => {
   const groups = [
@@ -41,5 +48,40 @@ describe('haru item sets', () => {
     expect(isHaruItemSet(user)).toBe(false)
     expect(isHaruItemSet(oldHaru2)).toBe(true)
     expect(mergeHaruItemSet(null, set).itemSets).toHaveLength(1)
+  })
+
+  it('1.6.40: writes several variants with map + uid suffix, replaces every old Haru set', () => {
+    const user = { uid: 'u1', title: '我的厄运小姐', blocks: [] } as any
+    const oldHaru = { uid: 'haru-103', title: '[Haru] 阿狸 · 国服大乱斗', blocks: [] } as any
+    const mk = (label: string, i: number) =>
+      buildHaruItemSet({
+        championId: 21,
+        championName: '厄运小姐',
+        groups,
+        sourceLabel: label,
+        uidSuffix: String(i + 1),
+        associatedMaps: [12],
+        sortrank: i
+      })
+    const sets = ['AP 法强', 'AD 暴击', 'AD 穿甲'].map(mk)
+    expect(sets[0]!.uid).toBe('haru-21-1')
+    expect(sets[1]!.title).toBe('[Haru] 厄运小姐 · AD 暴击')
+    expect(sets[2]!.associatedMaps).toEqual([12])
+    expect(sets[2]!.sortrank).toBe(2)
+    const merged = mergeHaruItemSets({ itemSets: [oldHaru, user] }, [...sets, sets[0], null], 5)
+    expect(merged.itemSets.map((s) => s.title)).toEqual([
+      '[Haru] 厄运小姐 · AP 法强',
+      '[Haru] 厄运小姐 · AD 暴击',
+      '[Haru] 厄运小姐 · AD 穿甲',
+      '我的厄运小姐'
+    ])
+  })
+
+  it('clamps the per-champion limit and dedupes titles', () => {
+    expect(clampItemSetLimit(0)).toBe(1)
+    expect(clampItemSetLimit(9)).toBe(5)
+    expect(clampItemSetLimit('2')).toBe(2)
+    expect(clampItemSetLimit(undefined)).toBe(3)
+    expect(uniqueTitles(['AP 法强', 'AP 法强', 'AD'])).toEqual(['AP 法强', 'AP 法强 2', 'AD'])
   })
 })

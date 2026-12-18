@@ -198,3 +198,22 @@ export function getLeagueClientWindowPlacement() {
     throw new NotSupportedPlatformError('getLeagueClientWindowPlacement', process.platform)
   }
 }
+
+/**
+ * 云顶「画面点击兜底」用的窗口函数（1.6.43 起在原生模块里，替代常驻 PowerShell 助手）。
+ * 非 Windows、原生模块没初始化、或预编译的 akari-tools-win64.node 太旧（没有这些函数）时返回 null，
+ * 调用方据此关闭画面点击兜底。
+ *
+ * @platform win32
+ */
+export function getTftWindowApi() {
+  if (process.platform !== 'win32' || !win32Addons) {
+    return null
+  }
+
+  try {
+    return win32Addons.tools.getTftWindowApi()
+  } catch {
+    return null
+  }
+}

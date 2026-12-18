@@ -3,6 +3,7 @@ import { hasLineupChanges, lineupRefreshMessage } from '@shared/tft/lineup-diff'
 import { onBeforeUnmount } from 'vue'
 
 import { startTftDataAutoSync, useTftData } from '@main-window/views/tft/use-tft-data'
+import { startTftMetaAutoSync } from '@main-window/views/tft/use-tft-meta'
 
 /**
  * 主窗口启动即开始后台同步腾讯云顶数据（启动 / 每 30 分钟 / 窗口回到前台），
@@ -34,6 +35,9 @@ export function useTftDataAutoSync() {
             : '阵容已刷新'
     })
   })
+
+  // 1.6.42 高分段阵容：主进程启动 + 每 6 小时拉取，这里只订阅推送、检查版本键
+  startTftMetaAutoSync()
 
   onBeforeUnmount(stop)
 }

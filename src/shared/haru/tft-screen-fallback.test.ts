@@ -135,3 +135,35 @@ describe('TftScreenFallback', () => {
     expect(h.probes()).toBe(1)
   })
 })
+
+describe('TftScreenFallback 1.6.41', () => {
+  it('窗口没通过云顶客户端核对（untrusted）→ 立即停止，不再截图、不点', async () => {
+    const h = make([{ kind: 'untrusted', detail: '签名者「Foo」不是 Riot / 腾讯' }, found(), found()])
+    h.fb.onLogEvent(AFK)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(h.probes()).toBe(1)
+    expect(h.fb.active).toBe(false)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(h.probes()).toBe(1)
+    expect(h.clicks).toHaveLength(0)
+    expect(h.logs.join('\n')).toMatch(/核对/)
+  })
+
+  it('对局开始 / 退出时丢掉内存里的截图', () => {
+    const released: string[] = []
+    const fb = new TftScreenFallback({
+      isEnabled: () => true,
+      probe: async () => none,
+      click: async () => ({ ok: true, detail: '' }),
+      releaseCaptures: (r) => released.push(r),
+      log: () => {}
+    })
+    fb.onLogEvent({ kind: 'joining' } as any)
+    fb.onLogEvent({ kind: 'exit' } as any)
+    fb.onLogEvent({ kind: 'party', name: 'CHAMPION_SELECT' } as any)
+    expect(released).toHaveLength(3)
+    // 回到排队不丢（需要基准画面）
+    fb.onLogEvent({ kind: 'party', name: 'MATCHMAKING' } as any)
+    expect(released).toHaveLength(3)
+  })
+})

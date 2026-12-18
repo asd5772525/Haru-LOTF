@@ -1,3 +1,4 @@
+import { pickFieldPayload } from './field-payload'
 /**
  * 掌上英雄联盟（mlol.qt.qq.com）海克斯大乱斗：单英雄强化符文排行
  * 返回结构：data._fieldValues.<任意key> = JSON 字符串，其中 augment_json_irank 形如
@@ -40,16 +41,9 @@ export interface TencentHextechRank {
   stale?: boolean
 }
 
-function parseFieldPayload(raw: any): Record<string, string> | null {
-  const values = raw?.data?._fieldValues
-  if (!values || typeof values !== 'object') return null
-  const first = Object.values(values)[0]
-  if (typeof first !== 'string') return null
-  try {
-    return JSON.parse(first)
-  } catch {
-    return null
-  }
+/** 按字段名找含 augment_json_irank 的那一段，找不到才退回第一个 */
+function parseFieldPayload(raw: any): Record<string, any> | null {
+  return pickFieldPayload(raw, 'augment_json_irank')
 }
 
 export function parseTencentHextechRank(raw: any, championId: number): TencentHextechRank | null {

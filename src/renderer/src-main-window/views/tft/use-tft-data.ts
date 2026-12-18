@@ -25,10 +25,9 @@ import {
   isOlderLineupCopy,
   maxLineupUpdateTime
 } from '@shared/tft/lineup-diff'
-import { filterByMaxAge, maxAgeEmptyHint } from '@shared/tft/lineup-freshness'
+import { isCurrentVersionLineup } from '@shared/tft/lineup-freshness'
+import { shouldCheckOnFocus } from './focus-throttle'
 import { computed, ref, shallowRef } from 'vue'
-
-import { lineupMaxAge } from './use-lineup-age'
 
 /**
  * 云顶数据：腾讯官方资料库 + 客户端 Team Planner 英雄表
@@ -52,8 +51,6 @@ const CACHE_KEY = 'tft-tencent-data-v1'
 
 /** 定时检查间隔 */
 export const TFT_SYNC_INTERVAL = 30 * 60 * 1000
-/** 窗口获得焦点时，距上次检查至少间隔这么久才再查 */
-const FOCUS_MIN_GAP = 5 * 60 * 1000
 /** HEAD 说没变时，阵容文件也至少这么久整份校验一次 */
 const LINEUP_VERIFY_EVERY = 2 * 60 * 60 * 1000
 
@@ -77,15 +74,26 @@ const equips = shallowRef<TftEquip[]>([])
 /** 腾讯阵容库全部阵容（未按时间过滤，缓存里也是全量，改设置后立即重新过滤） */
 const allLineups = shallowRef<TftLineup[]>([])
 const nowTick = ref(Date.now())
-/** 按「只收近 N 天」过滤后的阵容：各页面、小窗只用这个 */
-const lineups = computed(
-  () => filterByMaxAge(allLineups.value, (l) => l.updatedAt, lineupMaxAge.value, nowTick.value).kept
-)
+/**
+ * 1.6.42：攻略（专家推荐）改为「当前版本全部 + 显示更新日期」，不再按近 7 天硬过滤
+ * （腾讯攻略本来就更新稀疏，7 天窗口一筛只剩 1–2 套）。各页面、小窗只用这个。
+ */
+const lineups = computed(() => {
+  void nowTick.value
+  return allLineups.value.filter((l) => isCurrentVersionLineup(l, meta.value))
+})
 const lineupAgeStats = computed(() => {
   const total = allLineups.value.length
   const kept = lineups.value.length
-  const days = lineupMaxAge.value
-  return { total, kept, dropped: total - kept, days, hint: maxAgeEmptyHint(kept, total, days) }
+  return {
+    total,
+    kept,
+    dropped: total - kept,
+    /** 兼容旧界面：0 = 不按天数过滤 */
+    days: 0,
+    version: meta.value?.version ?? '',
+    hint: kept === 0 && total > 0 ? `腾讯攻略里没有 ${meta.value?.version ?? '当前'} 版本的阵容` : ''
+  }
 })
 const hexes = shallowRef<TftHex[]>([])
 const meta = shallowRef<TftDataMeta | null>(null)
@@ -189,6 +197,8 @@ export interface TftSyncResult {
 }
 
 let syncPromise: Promise<TftSyncResult> | null = null
+/** 上次开始检查的时间（任何触发、不论成功失败），切回窗口节流用（1.6.43） */
+let lastAttemptAt: number | null = null
 
 /**
  * 检查并同步腾讯数据。
@@ -198,6 +208,7 @@ let syncPromise: Promise<TftSyncResult> | null = null
 function sync(full = false): Promise<TftSyncResult> {
   if (syncPromise) return syncPromise
 
+  lastAttemptAt = Date.now()
   syncPromise = (async () => {
     const base = current
     const hadData = chess.value.length > 0
@@ -342,9 +353,18 @@ async function autoCheck() {
   if (r.updated) for (const fn of listeners) fn(r)
 }
 
+/** 切回窗口：距上次开始检查不到 5 分钟、或正在检查时跳过（1.6.43，见 focus-throttle.ts） */
 const onFocus = () => {
-  if (document.visibilityState === 'hidden') return
-  if (lastCheckedAt.value && Date.now() - lastCheckedAt.value < FOCUS_MIN_GAP) return
+  if (
+    !shouldCheckOnFocus({
+      now: Date.now(),
+      hidden: document.visibilityState === 'hidden',
+      inFlight: syncPromise !== null,
+      lastAttemptAt,
+      lastCheckedAt: lastCheckedAt.value
+    })
+  )
+    return
   void autoCheck()
 }
 

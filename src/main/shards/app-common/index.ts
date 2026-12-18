@@ -1,8 +1,9 @@
 import elevateExecutablePath from '@resources/elevate.exe?asset&asarUnpack'
+import { ADMINISTRATOR_RELAUNCH_SWITCH, supportsAdministratorRelaunch } from '@main/administrator-relaunch'
 import { IAkariShardInitDispose, Shard, SharedGlobalShard } from '@shared/akari-shard'
 import { APP_THEME_VALUES } from '@shared/types/app-theme'
 import { app, clipboard, shell } from 'electron'
-import { exec } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import os from 'node:os'
 import { promisify } from 'node:util'
 import { z } from 'zod'
@@ -20,7 +21,7 @@ import { RendererLinkProtocol } from './renderer-link-protocol'
 import { AppCommonSettings, AppCommonState } from './state'
 import { AppCommonThemeController } from './theme-controller'
 
-const execAsync = promisify(exec)
+const execFileAsync = promisify(execFile)
 
 /**
  * 一些不知道如何分类的通用功能, 可以放到这里
@@ -149,14 +150,41 @@ export class AppCommonMain implements IAkariShardInitDispose {
     return clipboard.readText()
   }
 
-  async relaunchAsAdministrator() {
-    const appPath = process.execPath
+  private _adminRelaunchPending: Promise<void> | null = null
 
-    await execAsync(`"${elevateExecutablePath}" "${appPath}"`, {
-      shell: 'cmd'
-    })
+  /**
+   * 以管理员身份重启（LeagueAkari 17178c9 的思路）：
+   * - 新进程带上本进程 pid，启动时先等本进程退出再抢单实例锁；
+   * - 用 execFile 直接调用 elevate.exe，避免安装路径里的 % & ^ 被 cmd 展开；
+   * - UAC 被取消时不退出本进程，可以再点一次；
+   * - 本进程走正常 quit（设置落盘、各模块 dispose），不再 app.exit()。
+   */
+  relaunchAsAdministrator() {
+    if (!supportsAdministratorRelaunch()) {
+      return Promise.reject(new Error('Administrator relaunch is only supported on Windows'))
+    }
 
-    app.exit()
+    if (!this._adminRelaunchPending) {
+      this._adminRelaunchPending = this._launchAsAdministrator().catch((error) => {
+        this._adminRelaunchPending = null
+        this._logger.warn('Administrator relaunch failed or was cancelled', error)
+        throw error
+      })
+    }
+
+    return this._adminRelaunchPending
+  }
+
+  private async _launchAsAdministrator() {
+    // 开发模式下 execPath 是 electron.exe，需要带上应用路径；elevate.exe 原样拼接参数，路径要自带引号
+    const args = process.defaultApp ? [`"${app.getAppPath()}"`] : []
+    args.push(`--${ADMINISTRATOR_RELAUNCH_SWITCH}=${process.pid}`)
+
+    this._logger.info('Requesting administrator relaunch')
+    await execFileAsync(elevateExecutablePath, [process.execPath, ...args], { windowsHide: true })
+
+    this._logger.info('Administrator launch accepted; shutting down the previous instance')
+    this._shared.global.quit()
   }
 
   async getRuntimeInfo() {

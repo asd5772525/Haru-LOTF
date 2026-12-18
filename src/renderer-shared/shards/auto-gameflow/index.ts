@@ -62,6 +62,10 @@ export class AutoGameflowRenderer implements IAkariShardInitDispose {
     return this._settingUtils.set(MAIN_SHARD_NAMESPACE, 'tftScreenClickFallback', enabled)
   }
 
+  setTftScreenClickSaveFrames(enabled: boolean) {
+    return this._settingUtils.set(MAIN_SHARD_NAMESPACE, 'tftScreenClickSaveFrames', enabled)
+  }
+
   setAutoReconnectEnabled(enabled: boolean) {
     return this._settingUtils.set(MAIN_SHARD_NAMESPACE, 'autoReconnectEnabled', enabled)
   }

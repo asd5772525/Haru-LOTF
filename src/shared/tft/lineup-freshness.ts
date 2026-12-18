@@ -112,3 +112,25 @@ export function parsePatchReleaseAt(text: string, publishedAt: string | null | u
 export function tencentVideoUrl(vid: string | null | undefined) {
   return vid && /^[a-z0-9]{6,20}$/i.test(vid) ? `https://v.qq.com/x/page/${vid}.html` : null
 }
+
+// ---------------------------------------------------------------- 1.6.42 按版本筛攻略
+
+const seasonNo = (s: string) => {
+  const m = /s\s*(\d+)/i.exec(s || '')
+  return m ? Number(m[1]) : null
+}
+
+/**
+ * 攻略是否属于当前版本（1.6.42 起替代「只收近 7 天」）：
+ * 有版本号的按版本号比（16.24）；没有版本号的按赛季比（2026.S19 / s19）；当前版本未知时全部保留。
+ */
+export function isCurrentVersionLineup(
+  l: { version?: string; season?: string },
+  current: { version?: string; season?: string } | null | undefined
+) {
+  if (!current || (!current.version && !current.season)) return true
+  if (l.version && current.version) return l.version === current.version
+  const a = seasonNo(l.season ?? '')
+  const b = seasonNo(current.season ?? '')
+  return a === null || b === null || a === b
+}
