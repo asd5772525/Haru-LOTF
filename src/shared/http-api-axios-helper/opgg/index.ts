@@ -1,7 +1,6 @@
 import {
   ModeType,
   OpggAramBalanceResponse,
-  OpggAramMayhemChampionAugmentsResponse,
   OpggAramMayhemTierResponse,
   OpggChampionBuildResponse,
   OpggChampionsResponse,
@@ -71,15 +70,6 @@ export class OpggHttpApiAxiosHelper {
     return this._http.get<OpggVersionsResponse>(`/api/${region}/champions/${mode}/versions`, {
       signal: options.signal
     })
-  }
-
-  getAramMayhemChampionAugments(championId: number, options: HttpApiRequestOptions = {}) {
-    return this._http.get<OpggAramMayhemChampionAugmentsResponse>(
-      `/api/contents/stats/champions/${championId}/aram-augments`,
-      {
-        signal: options.signal
-      }
-    )
   }
 
   getAramMayhemTiers(options: HttpApiRequestOptions = {}) {

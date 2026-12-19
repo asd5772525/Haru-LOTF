@@ -47,3 +47,13 @@ Haru-LOTF 1.6.44 起的「连接成功音效」（src/renderer-shared/assets/sou
 - 许可证：Creative Commons Attribution-ShareAlike 4.0 International（CC BY-SA 4.0），
   https://creativecommons.org/licenses/by-sa/4.0/
 - 按 CC BY-SA 4.0，该音效文件（haru-connect.ogg）本身同样以 CC BY-SA 4.0 提供；本项目其它部分的许可证不受影响。
+- 1.6.45 起同一音色还用于 haru-update-available.ogg（“A new version is available.”）和 haru-accepted.ogg
+  （“Match accepted. Good luck.”），这两个文件同样以 CC BY-SA 4.0 提供（生成方法见 scripts/gen-voice.sh）。
+
+## Piper voice — zh_CN huayan (medium)
+
+Haru-LOTF 1.6.45 起的「哈鲁哥真帅」语音（src/renderer-shared/assets/sound/haru-praise.ogg）由 Piper TTS
+用音色 zh_CN-huayan-medium 合成（语速 1.2、noise-scale 0.5，加柔和 C6 提示音、均衡、回声，方法见 scripts/gen-voice.sh 末尾）。
+
+- 音色来源：rhasspy/piper-voices，https://huggingface.co/rhasspy/piper-voices/tree/main/zh/zh_CN/huayan/medium
+- 许可证：模型说明里标为 **Unknown（未知）**。本文件仅供个人自用，不保证可再分发；如需公开发布，请换成许可证明确的音色。

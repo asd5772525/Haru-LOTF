@@ -7,8 +7,16 @@ import { useLocalStorage } from '@vueuse/core'
 export const connectSoundEnabled = useLocalStorage('haru-connect-sound-v1', true)
 /** 音效音量 0–1 */
 export const connectSoundVolume = useLocalStorage('haru-connect-sound-volume-v1', 0.6)
-/** 云顶自动接受成功时也播放同一个音效，默认关 */
-export const tftAcceptSoundEnabled = useLocalStorage('haru-tft-accept-sound-v1', false)
+/** 1.6.45 语音提示：自动接受成功（英雄联盟 + 云顶）播「已接受，祝好运」，默认开（替代 1.6.38 云顶接受复用连接音效） */
+export const acceptSoundEnabled = useLocalStorage('haru-accept-sound-v1', true)
+/** 1.6.45 语音提示：Haru 有新版本可用，默认开 */
+export const updateSoundEnabled = useLocalStorage('haru-update-sound-v1', true)
+/** 1.6.45 语音提示：每次打开 Haru（含升级后第一次打开）播「哈鲁哥真帅」，默认开 */
+export const praiseSoundEnabled = useLocalStorage('haru-praise-sound-v1', true)
+/** 上次运行的版本（判断是否刚升级） */
+export const lastRunVersion = useLocalStorage<string | null>('haru-last-run-version-v1', null)
+/** 已经语音提示过的新版本号 */
+export const announcedUpdateVersion = useLocalStorage<string | null>('haru-announced-update-v1', null)
 /** 手动选择的 WeGame 路径（wegame.exe）；空 = 自动查找 */
 export const wegameCustomPath = useLocalStorage('haru-wegame-path-v1', '')
 /** 大乱斗选人后自动把推荐出装写进客户端装备页，默认开 */

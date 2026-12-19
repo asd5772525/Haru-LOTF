@@ -203,7 +203,7 @@ watch(
 const wm = useInstance(WindowManagerRenderer)
 const tows = useTftOverlayWindowStore()
 const csChampionRef = computed(() => (inAramLikeChampSelect.value ? myChampionId.value || null : null))
-const { snapshot: augmentSnapshot, groups: augmentGroups } = useAramAugmentPicks(csChampionRef, 4, opgg)
+const { snapshot: augmentSnapshot, groups: augmentGroups } = useAramAugmentPicks(csChampionRef, opgg)
 watch(
   [csChampionRef, augmentGroups, aramAugmentOverlayEnabled],
   () => {

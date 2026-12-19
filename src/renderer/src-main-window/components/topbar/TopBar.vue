@@ -220,7 +220,7 @@ import HaruMenu, { type HaruMenuAction } from './HaruMenu.vue'
 import SelfCheckModal from '../SelfCheckModal.vue'
 import { openWhatsNew } from '../help/help-state'
 import { useUpdateActions } from '@main-window/composables/useUpdateActions'
-import { onTftAcceptedSound, useConnectChime } from '@main-window/composables/useConnectChime'
+import { onTftAcceptedSound, useConnectChime, useVoiceCues } from '@main-window/composables/useConnectChime'
 import { useWeGame } from '@main-window/composables/useWeGame'
 import { useTftClientStatus } from '@main-window/composables/useTftClientStatus'
 import { browseOffline } from '@main-window/views/home/use-disconnected-home'
@@ -572,6 +572,13 @@ const { launch: launchWeGame, launching: wegameLaunching } = useWeGame({
 useConnectChime({
   lcu: () => lcs.isConnected,
   tft: () => !!tftStatus.value?.clientActive
+})
+// 1.6.45：语音提示（启动 / 英雄联盟自动接受成功 / 新版本可用），和连接音效同一个队列
+useVoiceCues({
+  appVersion: () => as.version,
+  readyCheckResponse: () => lcs.matchmaking.readyCheck?.playerResponse ?? null,
+  autoAcceptEnabled: () => ags.settings.autoAcceptEnabled,
+  update: () => sus.releaseInfo
 })
 
 const goMe = () => {

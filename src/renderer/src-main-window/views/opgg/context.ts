@@ -7,12 +7,10 @@ import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import {
   TENCENT_DATA_NAMESPACE as TENCENT_DATA_MAIN_NAMESPACE,
-  type TencentHextechRank,
-  tencentRankToKiwiAugments
+  type TencentHextechRank
 } from '@shared/tencent/hextech-rank'
 import {
   ModeType,
-  OpggAramMayhemChampionAugmentsResponse,
   OpggChampionBuildResponse,
   OpggChampionsResponse,
   PositionType,
@@ -83,22 +81,13 @@ export type OpggContext = {
   champions: Ref<OpggChampionsResponse | null>
   champion: Ref<OpggChampionBuildResponse | null>
 
-  kiwiAugments: Ref<OpggAramMayhemChampionAugmentsResponse | null>
-  /** 海克斯大乱斗强化符文排行的数据来源 */
-  kiwiAugmentsSource: Ref<'tencent' | 'opgg' | null>
-  /** 腾讯数据的统计日期，如 20261210 */
-  kiwiAugmentsStatDate: Ref<string | null>
-  /** 掌盟海克斯大乱斗原始数据（含国服出装），用于出装与海克斯搭配 */
+  /** 掌盟海克斯大乱斗原始数据（国服出装 + 海克斯排行）。1.6.45 起海克斯推荐只用这一份 */
   tencentAram: Ref<TencentHextechRank | null>
 
   isLoading: Ref<boolean>
 
   /** 1.6.35 出装区：用户选的来源（国服掌盟 / OP.GG），一次只显示一个；没有数据时自动用另一个 */
   preferredBuildSource: Ref<BuildSource>
-  /** OP.GG 的海克斯强化（国服有数据时不会自动取，切到 OP.GG 来源时按需取） */
-  opggKiwiAugments: Ref<OpggAramMayhemChampionAugmentsResponse | null>
-  opggKiwiAugmentsLoading: Ref<boolean>
-  ensureOpggAugments: () => Promise<void>
   /** 最近一次加载失败的原因（成功后清空） */
   loadError: Ref<string | null>
   /** 选人阶段 Haru 自动换符文 / 技能的结果 */
@@ -200,10 +189,6 @@ export function provideOpgg() {
   const champions = shallowRef<OpggChampionsResponse | null>(null)
   const champion = shallowRef<OpggChampionBuildResponse | null>(null)
 
-  // 目前 op.gg 榜单依然采用 aram 总榜，但额外加了 Kiwi 模式的 augments 榜单
-  const kiwiAugments = shallowRef<OpggAramMayhemChampionAugmentsResponse | null>(null)
-  const kiwiAugmentsSource = ref<'tencent' | 'opgg' | null>(null)
-  const kiwiAugmentsStatDate = ref<string | null>(null)
   const tencentAram = shallowRef<TencentHextechRank | null>(null)
   const ipc = useInstance(AkariIpcRenderer)
 
@@ -212,9 +197,6 @@ export function provideOpgg() {
   const isLoading = ref(false)
   const loadError = ref<string | null>(null)
   const preferredBuildSource = useLocalStorage<BuildSource>('haru-aram-build-source-v1', 'tencent')
-  const opggKiwiAugments = shallowRef<OpggAramMayhemChampionAugmentsResponse | null>(null)
-  const opggKiwiAugmentsFor = ref<number | null>(null)
-  const opggKiwiAugmentsLoading = ref(false)
   const buildMode = ref<ResolvedBuildMode | null>(null)
   const modeChampion = shallowRef<OpggChampionBuildResponse | null>(null)
   const modeBuildInfo = ref<ModeBuildInfo | null>(null)
@@ -283,9 +265,6 @@ export function provideOpgg() {
     if (reqChampionId !== loadedChampionId || reqChampionId !== championId.value) {
       loadedChampionId = null
       champion.value = null
-      kiwiAugments.value = null
-      kiwiAugmentsSource.value = null
-      kiwiAugmentsStatDate.value = null
       tencentAram.value = null
     }
     // 腾讯国服数据和 OP.GG 分开取：OP.GG 连不上时也能显示
@@ -307,13 +286,6 @@ export function provideOpgg() {
       loadedChampionId = reqChampionId
       mode.value = reqMode
       tencentAram.value = tencent
-      if (tencent && tencent.augments.length) {
-        kiwiAugments.value = tencentRankToKiwiAugments(tencent)
-        kiwiAugmentsSource.value = 'tencent'
-        kiwiAugmentsStatDate.value = tencent.stale
-          ? `${tencent.statDate ?? ''}|stale`
-          : tencent.statDate
-      }
     }
 
     try {
@@ -387,35 +359,11 @@ export function provideOpgg() {
         updatedChampionData = championData
       }
 
-      let updatedKiwiAugmentsData: OpggAramMayhemChampionAugmentsResponse | null = null
-      let updatedKiwiAugmentsSource: 'tencent' | 'opgg' | null = null
-      let updatedKiwiAugmentsStatDate: string | null = null
       let updatedTencentAram: TencentHextechRank | null = null
 
-      // 海克斯大乱斗：优先使用腾讯掌盟的国服数据，失败时回退到 OP.GG
+      // 海克斯大乱斗：国服掌盟（出装 + 海克斯排行）。1.6.45 起海克斯不再取 OP.GG
       if (targetChampionId && targetMode === 'aram') {
-        const tencent = await tencentTask
-
-        if (tencent) updatedTencentAram = tencent
-        if (tencent && tencent.augments.length) {
-          updatedKiwiAugmentsData = tencentRankToKiwiAugments(tencent)
-          updatedKiwiAugmentsSource = 'tencent'
-          updatedKiwiAugmentsStatDate = tencent.stale
-            ? `${tencent.statDate ?? ''}|stale`
-            : tencent.statDate
-        } else {
-          const { data: kiwiAugmentsData } = await queueKeeper.add(
-            'default',
-            'opgg-load-kiwi-augments',
-            ({ signal }) => og.api.getAramMayhemChampionAugments(targetChampionId, { signal }),
-            { tags: ['opgg-group'] }
-          )
-
-          updatedKiwiAugmentsData = kiwiAugmentsData
-          updatedKiwiAugmentsSource = 'opgg'
-          opggKiwiAugments.value = kiwiAugmentsData
-          opggKiwiAugmentsFor.value = targetChampionId
-        }
+        updatedTencentAram = await tencentTask
       }
 
       if (isStale()) return
@@ -439,9 +387,6 @@ export function provideOpgg() {
 
       loadError.value = null
       // 会在模式不匹配时主动清空
-      kiwiAugments.value = updatedKiwiAugmentsData
-      kiwiAugmentsSource.value = updatedKiwiAugmentsSource
-      kiwiAugmentsStatDate.value = updatedKiwiAugmentsStatDate
       tencentAram.value = updatedTencentAram
     } catch (error) {
       if (isAbortError(error) || isStale()) {
@@ -684,29 +629,6 @@ export function provideOpgg() {
     return !!b && (b.cores.length > 0 || b.items.length > 0 || b.shoes.length > 0)
   })
 
-  /** 切到 OP.GG 来源时按需取 OP.GG 的海克斯强化（国服有数据时 update 不会取） */
-  const ensureOpggAugments = async () => {
-    const id = championId.value
-    if (!id || opggKiwiAugmentsFor.value === id || opggKiwiAugmentsLoading.value) return
-    opggKiwiAugmentsLoading.value = true
-    try {
-      const { data } = await og.api.getAramMayhemChampionAugments(id)
-      if (championId.value !== id) return
-      opggKiwiAugments.value = data
-      opggKiwiAugmentsFor.value = id
-    } catch {
-      if (championId.value === id) {
-        opggKiwiAugments.value = null
-        opggKiwiAugmentsFor.value = id
-      }
-    } finally {
-      opggKiwiAugmentsLoading.value = false
-    }
-  }
-  watch(championId, (id) => {
-    if (id !== opggKiwiAugmentsFor.value) opggKiwiAugments.value = null
-  })
-
   const champSelectChampionId = computed(() => activeSession.value?.championId ?? null)
 
   const reapplyLoadout = async (runeIndex: number) => {
@@ -925,18 +847,12 @@ export function provideOpgg() {
     champions,
     champion,
 
-    kiwiAugments,
-    kiwiAugmentsSource,
-    kiwiAugmentsStatDate,
     tencentAram,
     hasTencentBuild,
 
     isLoading,
 
     preferredBuildSource,
-    opggKiwiAugments,
-    opggKiwiAugmentsLoading,
-    ensureOpggAugments,
     loadError,
     loadoutStatus: aramAutoLoadout.status,
     champSelectChampionId,

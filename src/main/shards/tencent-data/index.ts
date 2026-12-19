@@ -9,6 +9,7 @@ import {
   TENCENT_DATA_NAMESPACE,
   TENCENT_HEXTECH_RANK_URL,
   type TencentHextechRank,
+  HEXTECH_PARSE_VERSION,
   parseTencentHextechRank
 } from '@shared/tencent/hextech-rank'
 import { app } from 'electron'
@@ -156,7 +157,7 @@ export class TencentDataMain implements IAkariShardInitDispose {
     }
 
     const cached = this._cache.get(championId)
-    if (cached && cached.value.build && Date.now() - cached.at < CACHE_TTL) {
+    if (cached && cached.value.v === HEXTECH_PARSE_VERSION && Date.now() - cached.at < CACHE_TTL) {
       return cached.value
     }
 

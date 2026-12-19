@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest'
+
+import { createCueQueue, isAutoAcceptSuccess, launchCues, shouldAnnounceUpdate } from './voice-cues'
+
+const tick = () => new Promise((r) => setTimeout(r, 0))
+
+describe('voice cue queue (1.6.45)', () => {
+  it('plays cues one after another, never overlapping', async () => {
+    const log: string[] = []
+    let release: (() => void)[] = []
+    const q = createCueQueue(
+      (c) =>
+        new Promise<void>((r) => {
+          log.push(`start:${c}`)
+          release.push(() => {
+            log.push(`end:${c}`)
+            r()
+          })
+        }),
+      () => 0
+    )
+    q.push('accept')
+    q.push('praise')
+    await tick()
+    expect(log).toEqual(['start:accept'])
+    release.shift()!()
+    await tick()
+    expect(log).toEqual(['start:accept', 'end:accept', 'start:praise'])
+    release.shift()!()
+    await tick()
+    expect(q.pending()).toEqual([])
+  })
+
+  it('dedupes the same cue within 5 s, force bypasses', async () => {
+    let t = 0
+    const played: string[] = []
+    const q = createCueQueue(async (c) => void played.push(c), () => t)
+    expect(q.push('accept')).toBe(true)
+    t = 4000
+    expect(q.push('accept')).toBe(false)
+    expect(q.push('accept', { force: true })).toBe(true)
+    await tick()
+    await tick()
+    t = 9500
+    expect(q.push('accept')).toBe(true)
+    await tick()
+    await tick()
+    expect(played).toEqual(['accept', 'accept', 'accept'])
+  })
+
+  it('keeps going after a failed play', async () => {
+    const played: string[] = []
+    const q = createCueQueue(async (c) => {
+      if (c === 'update') throw new Error('no device')
+      played.push(c)
+    })
+    q.push('update')
+    q.push('praise')
+    await tick()
+    await tick()
+    expect(played).toEqual(['praise'])
+  })
+})
+
+describe('triggers (1.6.45)', () => {
+  it('praise on every launch, once; upgrade launch does not double-play', () => {
+    expect(launchCues('1.6.44', '1.6.45', { praise: true, alreadyPlayedThisLaunch: false })).toEqual({
+      cues: ['praise'],
+      upgraded: true
+    })
+    expect(launchCues('1.6.45', '1.6.45', { praise: true, alreadyPlayedThisLaunch: false }).cues).toEqual(['praise'])
+    expect(launchCues(null, '1.6.45', { praise: true, alreadyPlayedThisLaunch: false }).upgraded).toBe(false)
+    expect(launchCues('1.6.44', '1.6.45', { praise: true, alreadyPlayedThisLaunch: true }).cues).toEqual([])
+    expect(launchCues('1.6.44', '1.6.45', { praise: false, alreadyPlayedThisLaunch: false }).cues).toEqual([])
+  })
+
+  it('LOL auto-accept success = response turns Accepted with auto accept on', () => {
+    expect(isAutoAcceptSuccess('None', 'Accepted', true)).toBe(true)
+    expect(isAutoAcceptSuccess('Accepted', 'Accepted', true)).toBe(false)
+    expect(isAutoAcceptSuccess('None', 'Accepted', false)).toBe(false)
+    expect(isAutoAcceptSuccess('None', 'Declined', true)).toBe(false)
+  })
+
+  it('announces a new version once', () => {
+    expect(shouldAnnounceUpdate(true, '1.6.46', null)).toBe(true)
+    expect(shouldAnnounceUpdate(true, '1.6.46', '1.6.46')).toBe(false)
+    expect(shouldAnnounceUpdate(false, '1.6.46', null)).toBe(false)
+  })
+})

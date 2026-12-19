@@ -79,8 +79,8 @@
       </SettingsRow>
       <SettingsRow
         data-sid="general.connectSound"
-        label="连接成功音效"
-        label-description="连上英雄联盟客户端、打开云顶客户端时各播放一次：HUD 提示音 + 英文语音 “Connection established. All systems online.”（约 4 秒）。断线后很快重连不会重复响"
+        label="语音提示 · 连接成功"
+        label-description="连上英雄联盟客户端、打开云顶客户端时各播放一次：HUD 提示音 + 英文语音 “Connection established. All systems online.”（约 4 秒）。断线后很快重连不会重复响。所有语音提示排队播放，不会叠在一起；音量对下面几条都生效"
         :label-width="400"
       >
         <div class="flex items-center gap-2">
@@ -92,9 +92,41 @@
             :step="0.05"
             :format-tooltip="(v: number) => `${Math.round(v * 100)}%`"
             style="width: 120px"
-            :disabled="!connectSoundEnabled && !tftAcceptSoundEnabled"
           />
-          <NButton size="tiny" secondary @click="playConnectSound(true)">试听</NButton>
+          <NButton size="tiny" secondary @click="playCue('connect', true)">试听</NButton>
+        </div>
+      </SettingsRow>
+      <SettingsRow
+        data-sid="general.acceptSound"
+        label="语音提示 · 自动接受成功"
+        label-description="英雄联盟自动接受对局、云顶自动接受成功时播放英文语音 “Match accepted. Good luck.”（约 3 秒）"
+        :label-width="400"
+      >
+        <div class="flex items-center gap-2">
+          <NSwitch v-model:value="acceptSoundEnabled" size="small" />
+          <NButton size="tiny" secondary @click="playCue('accept', true)">试听</NButton>
+        </div>
+      </SettingsRow>
+      <SettingsRow
+        data-sid="general.updateSound"
+        label="语音提示 · 新版本可用"
+        label-description="检查到 Haru 新版本时播放英文语音 “A new version is available.”（同一个版本只提示一次）"
+        :label-width="400"
+      >
+        <div class="flex items-center gap-2">
+          <NSwitch v-model:value="updateSoundEnabled" size="small" />
+          <NButton size="tiny" secondary @click="playCue('update', true)">试听</NButton>
+        </div>
+      </SettingsRow>
+      <SettingsRow
+        data-sid="general.praiseSound"
+        label="语音提示 · 哈鲁哥真帅"
+        label-description="每次打开 Haru 时播放一次中文女声「哈鲁哥真帅」（升级后第一次打开也只播这一次）；排在其它提示后面，不重叠"
+        :label-width="400"
+      >
+        <div class="flex items-center gap-2">
+          <NSwitch v-model:value="praiseSoundEnabled" size="small" />
+          <NButton size="tiny" secondary @click="playCue('praise', true)">试听</NButton>
         </div>
       </SettingsRow>
       <SettingsRow
@@ -192,10 +224,12 @@ import { computed, onMounted, ref } from 'vue'
 import {
   connectSoundEnabled,
   connectSoundVolume,
-  tftAcceptSoundEnabled,
+  acceptSoundEnabled,
+  updateSoundEnabled,
+  praiseSoundEnabled,
   wegameCustomPath
 } from '@main-window/composables/haru-prefs'
-import { playConnectSound } from '@main-window/composables/useConnectChime'
+import { playCue } from '@main-window/composables/useConnectChime'
 import { useWeGame } from '@main-window/composables/useWeGame'
 
 import { useHaruBackground } from '@main-window/composables/useHaruBackground'

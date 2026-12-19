@@ -4,7 +4,7 @@
     头部 → 推荐出装 → 符文·技能 → 海克斯强化 → 搭配建议；窗口 ≥1100px 两列，右列（海克斯）跟随滚动。
     一次只显示一个来源（国服掌盟 / OP.GG）。
   -->
-  <div ref="rootEl" class="bp" :class="{ 'is-wide': wide }">
+  <div ref="rootEl" class="bpw"><div class="bp" :class="{ 'is-wide': wide }">
     <!-- 没有英雄 / 选人里数据还是上一个英雄 -->
     <section v-if="!targetChampionId" class="card">
       <div class="empty">
@@ -189,7 +189,7 @@
               <div v-if="build.late.length" class="grp">
                 <span class="grp__label">后期可选（按胜率）</span>
                 <div class="grp__items">
-                  <BuildItemCell v-for="x in build.late.slice(0, wide ? 4 : 3)" :key="`l${x.id}`" :item="x" />
+                  <BuildItemCell v-for="x in build.late.slice(0, wide ? 5 : 3)" :key="`l${x.id}`" :item="x" />
                 </div>
               </div>
             </div>
@@ -234,7 +234,7 @@
         <!-- ③ 符文 · 召唤师技能 · 技能加点 -->
         <section class="card card--loadout">
           <div class="sec-h">
-            <span class="eyebrow">符文 · 召唤师技能</span>
+            <span class="eyebrow">召唤师 · 加点 · 符文</span>
             <span class="sp" />
             <button
               v-if="runesList.length > 1"
@@ -274,6 +274,20 @@
                   <i v-if="i">›</i>{{ k }}
                 </template>
               </div>
+              <span v-if="skillOrder?.winRate != null" class="meta"
+                >{{ pct(skillOrder.winRate) }}{{ skillOrder.pickRate != null ? ` · ${pct0(skillOrder.pickRate)}` : '' }}</span
+              >
+              <div v-if="wide && skillOrder && skillOrder.levels.length >= 6" class="skg">
+                <template v-for="r in SKILL_ROWS" :key="r">
+                  <span class="kl">{{ r }}</span>
+                  <i
+                    v-for="(x, n) in skillOrder.levels.slice(0, 15)"
+                    :key="n"
+                    :class="{ on: x === r, r: x === r && r === 'R' }"
+                    >{{ x === r ? n + 1 : '' }}</i
+                  >
+                </template>
+              </div>
             </template>
             <div class="loadout__st">
               <template v-if="loadoutView.kind === 'applied'">
@@ -304,107 +318,71 @@
           </div>
         </section>
 
-        <!-- ⑤ 搭配建议（窄窗时用 order 排到海克斯后面） -->
-        <section v-if="synRows.length" class="card card--syn">
-          <div class="sec-h">
-            <span class="eyebrow">搭配建议</span>
-            <span class="meta">海克斯 × 装备</span>
-            <span class="sp" />
-            <span class="meta">按强化描述与装备属性匹配，仅供参考</span>
-          </div>
-          <div
-            v-for="r in showAllSyn ? synRows : synRows.slice(0, 3)"
-            :key="`${r.augmentId}-${r.hot}`"
-            class="syn-row"
-            :class="{ hot: r.hot }"
-          >
-            <AugmentDisplay :augment-id="r.augmentId" :size="26" />
-            <span class="nm">{{ augName(r.augmentId) }}</span>
-            <span class="to">→</span>
-            <ItemDisplay v-for="id in r.items" :key="id" :item-id="id" :size="24" />
-            <span v-if="r.why" class="why" :class="{ named: r.named }">{{ r.why }}</span>
-          </div>
-          <div v-if="synRows.length > 3" class="mt-1.5">
-            <button type="button" class="linkbtn" @click="showAllSyn = !showAllSyn">
-              {{ showAllSyn ? '收起 ▴' : `展开另外 ${synRows.length - 3} 条 ▾` }}
-            </button>
-          </div>
-        </section>
       </div>
 
-      <div class="col" :class="{ 'col--sticky': wide }">
-        <!-- ④ 海克斯强化 -->
-        <section class="card card--aug">
-          <div class="sec-h">
-            <span class="eyebrow">海克斯强化</span>
-            <span class="sp" />
-            <div v-if="augCounts.total" class="seg">
+      <!-- ④ 海克斯推荐（1.6.45：唯一一处，只用国服掌盟；行内带和本套出装的搭配装备） -->
+      <section class="card card--aug">
+        <div class="sec-h">
+          <span class="eyebrow">海克斯推荐</span>
+          <span class="meta"
+            >国服掌盟{{ augStatDate ? ` · ${augStatDate}` : '' }}{{ augStale ? '（离线缓存）' : '' }} · 同品质 S→C，再按选取率</span
+          >
+          <span class="sp" />
+          <span v-if="augTotal" class="meta hide-narrow">右侧小图 = 和本套出装的搭配</span>
+        </div>
+        <div v-if="augLoading" class="ags">
+          <div v-for="i in 3" :key="i" class="ag">
+            <div v-for="j in 5" :key="j" class="ar"><div class="skel" style="width: 100%; height: 14px" /></div>
+          </div>
+        </div>
+        <div v-else-if="!augTotal" class="meta">掌盟暂无{{ championName }}的海克斯数据</div>
+        <div v-else class="ags">
+          <div v-for="g in augGroups" :key="g.rarity" class="ag" :class="`is-${g.rarity}`">
+            <div class="agh">
+              <span class="rb" />{{ g.label }}<span class="sp" />
               <button
-                v-for="tb in AUGMENT_RARITY_TABS"
-                :key="tb.key"
-                type="button"
-                :class="{ on: augTab === tb.key, off: !augCounts[tb.key] }"
-                :disabled="!augCounts[tb.key]"
-                @click="augTab = tb.key"
-              >
-                {{ tb.label }}
-              </button>
-            </div>
-          </div>
-          <div v-if="isAugLoading && !augCounts.total" class="aug-grid">
-            <div v-for="i in wide ? 12 : 8" :key="i" class="aug">
-              <div class="skel" style="width: 18px; height: 18px" />
-              <div class="skel" style="width: 28px; height: 28px" />
-              <div class="skel" style="width: 56px; height: 10px" />
-            </div>
-          </div>
-          <div v-else-if="!augCounts.total" class="meta">
-            暂时没有这个英雄的海克斯强化数据{{ activeSource === 'tencent' ? '（国服）' : '（OP.GG）' }}
-          </div>
-          <template v-else>
-            <div class="aug-grid">
-              <div
-                v-for="a in visibleAugs"
-                :key="a.id"
-                class="aug"
-                v-tip="augTip(a.id)"
-              >
-                <span class="t" :class="`t${Math.min(a.tier, 3)}`">{{ AUGMENT_TIER_LETTER[a.tier] ?? '?' }}</span>
-                <LcuImage
-                  v-if="augIcon(a.id)"
-                  class="aug__img"
-                  :src="augIcon(a.id)!"
-                />
-                <span v-else class="aug__img aug__img--empty" />
-                <span class="nm">{{ augName(a.id) }}</span>
-                <i v-if="synergyIds.has(a.id)" class="syn" />
-              </div>
-            </div>
-            <div class="aug-foot">
-              <button
-                v-if="augsOfTab.length > augLimit"
+                v-if="g.rows.length > 5"
                 type="button"
                 class="linkbtn"
-                @click="showAllAugs = !showAllAugs"
+                @click="openGroups[g.rarity] = !openGroups[g.rarity]"
               >
-                {{ showAllAugs ? '收起 ▴' : `全部 ${augsOfTab.length} 个 ▾` }}
+                {{ openGroups[g.rarity] ? '收起 ▴' : `全部 ${g.rows.length} ▾` }}
               </button>
-              <span v-if="synergyIds.size" class="legend meta"><i />和推荐出装有搭配</span>
-              <span class="sp" />
-              <span class="meta">{{ activeSource === 'tencent' ? '国服排名' : 'OP.GG 排名' }} · 悬停看效果</span>
             </div>
-          </template>
-        </section>
-
-      </div>
+            <div v-if="!g.rows.length" class="meta ar">掌盟暂无</div>
+            <div
+              v-for="(a, k) in openGroups[g.rarity] ? g.rows : g.rows.slice(0, 6)"
+              :key="a.id"
+              class="ar"
+              :class="{ x6: k === 5 && !openGroups[g.rarity], 'is-hot': pairing.get(a.id)?.hot }"
+              v-tip="augTip(a.id, a.pickRate, a.tierLetter)"
+            >
+              <span class="tr" :class="`t${a.tierLetter}`">{{ a.tierLetter }}</span>
+              <span class="ai">
+                <LcuImage v-if="augIcon(a.id)" :src="augIcon(a.id)!" />
+              </span>
+              <span class="an"
+                ><span class="nm">{{ augName(a.id) }}</span
+                ><span v-if="pairing.get(a.id)?.hot" class="hot">选到就赚</span></span
+              >
+              <span v-if="pairing.get(a.id)" class="syn">
+                <ItemDisplay v-for="id in pairing.get(a.id)!.items" :key="id" :item-id="id" :size="18" />
+              </span>
+              <i v-if="pairing.get(a.id)" class="sd" />
+              <span class="pk"
+                ><b>{{ pct(a.pickRate) }}</b><i :style="{ width: `${(a.pickRate / maxPick(g.rows)) * 100}%` }"
+              /></span>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
-  </div>
+  </div></div>
 </template>
 
 <script setup lang="tsx">
 import { vTip } from '@renderer-shared/components/haru-hints/tip'
 import LcuImage from '@renderer-shared/components/LcuImage.vue'
-import AugmentDisplay from '@renderer-shared/components/widgets/AugmentDisplay.vue'
 import ChampionIcon from '@renderer-shared/components/widgets/ChampionIcon.vue'
 import ItemDisplay from '@renderer-shared/components/widgets/ItemDisplay.vue'
 import PerkDisplay from '@renderer-shared/components/widgets/PerkDisplay.vue'
@@ -417,52 +395,38 @@ import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { getOpggAramBalanceAdjustments } from '@shared/data-adapter/opgg-aram-balance'
 import {
-  AUGMENT_RARITY_TABS,
-  AUGMENT_TIER_LETTER,
-  type AugmentRarity,
   type BuildItem,
   augmentPlainText,
-  augmentsOfRarity,
-  defaultRarityTab,
   fromOpggBuild,
   fromTencentBuild,
   resolveBuildSource,
   tierOfRank,
   winRateClass
 } from '@shared/haru/aram-build'
-import {
-  SYNERGY_TAG_NAME,
-  type SynergyAugment,
-  type SynergyItem,
-  augmentItemSynergies,
-  upgradeAugmentsForChampion
-} from '@shared/haru/augment-items'
+import { type SynergyAugment, type SynergyItem, pairAugmentsWithBuild } from '@shared/haru/augment-items'
 import type { AramHeroRank } from '@shared/tencent/aram-hero-rank'
 import { TENCENT_DATA_NAMESPACE } from '@shared/tencent/hextech-rank'
 import { useElementSize, useIntervalFn } from '@vueuse/core'
 import { useTranslation } from 'i18next-vue'
-import { computed, defineComponent, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, defineComponent, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 
 import { useHaruNews } from '@main-window/composables/useHaruNews'
 import { itemSetsPerChampion } from '@main-window/composables/haru-prefs'
 import { clampItemSetLimit } from '@shared/haru/item-sets'
 import { aramAutoLoadoutEnabled } from '@main-window/views/aram/auto-loadout'
+import { useAramAugmentPicks } from '@main-window/views/aram/use-aram-augment-picks'
 
 import { useOpgg } from '../context'
 import { useLoadout } from '../utils/loadout'
 
+const opggCtx = useOpgg()
 const {
   championId,
   champion,
   tencentAram,
-  kiwiAugments,
-  kiwiAugmentsSource,
   isLoading,
   loadError,
   preferredBuildSource,
-  opggKiwiAugments,
-  opggKiwiAugmentsLoading,
-  ensureOpggAugments,
   loadoutStatus,
   champSelectChampionId,
   reapplyLoadout,
@@ -472,7 +436,7 @@ const {
   buildSet,
   buildMode,
   modeBuildInfo
-} = useOpgg()
+} = opggCtx
 
 const { t } = useTranslation()
 const lcs = useLeagueClientStore()
@@ -483,7 +447,7 @@ const { setRunes } = useLoadout()
 
 const rootEl = ref<HTMLElement>()
 const { width } = useElementSize(rootEl)
-const wide = computed(() => width.value >= 1100)
+const wide = computed(() => width.value >= 980)
 
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`
 const pct0 = (v: number) => `${(v * 100).toFixed(0)}%`
@@ -667,17 +631,14 @@ const runesList = computed(() => opggData.value?.runes ?? [])
 const runeIdx = ref(0)
 const runes = computed(() => runesList.value[runeIdx.value] ?? null)
 const spells = computed(() => opggData.value?.summoner_spells?.[0]?.ids ?? [])
-const skills = computed(() =>
-  (opggData.value?.skill_masteries?.[0]?.ids ?? []).filter((k) => /^[QWE]$/.test(String(k))).map(String)
-)
+const skills = computed(() => skillOrder.value?.main ?? [])
 const appliedIdx = ref(0)
 const busyApply = ref(false)
 watch(targetChampionId, () => {
   runeIdx.value = 0
   appliedIdx.value = 0
   showCombos.value = false
-  showAllAugs.value = false
-  showAllSyn.value = false
+  for (const k of Object.keys(openGroups)) delete openGroups[k]
 })
 const inChampSelect = computed(
   () => !!champSelectChampionId.value && champSelectChampionId.value === targetChampionId.value
@@ -717,56 +678,20 @@ useIntervalFn(() => {
     void checkLoadoutManualChange()
 }, 3000)
 
-// ===== 海克斯强化 =====
-const augData = computed(() => {
-  if (!synced.value) return []
-  if (activeSource.value === 'tencent' && kiwiAugmentsSource.value === 'tencent')
-    return kiwiAugments.value?.data ?? []
-  if (activeSource.value === 'opgg') {
-    if (kiwiAugmentsSource.value === 'opgg') return kiwiAugments.value?.data ?? []
-    return opggKiwiAugments.value?.data ?? []
-  }
-  return kiwiAugments.value?.data ?? []
-})
-watch(
-  [activeSource, targetChampionId, kiwiAugmentsSource],
-  ([src]) => {
-    if (src === 'opgg' && kiwiAugmentsSource.value !== 'opgg') void ensureOpggAugments()
-  },
-  { immediate: true }
-)
-const isAugLoading = computed(
-  () => isLoading.value || !synced.value || (activeSource.value === 'opgg' && opggKiwiAugmentsLoading.value)
-)
-const rarityOf = (id: number) => lcs.gameData.augments?.[id]?.rarity ?? null
-const augCounts = computed(() => {
-  const c = { kPrismatic: 0, kGold: 0, kSilver: 0, total: 0 }
-  for (const a of augData.value) {
-    const r = rarityOf(a.id)
-    if (r === 'kPrismatic' || r === 'kGold' || r === 'kSilver') {
-      c[r]++
-      c.total++
-    }
-  }
-  return c
-})
-const augTab = ref<AugmentRarity>('kPrismatic')
-watch(
-  () => [targetChampionId.value, augCounts.value.total] as const,
-  () => {
-    if (!augCounts.value[augTab.value]) augTab.value = defaultRarityTab(augCounts.value)
-  },
-  { immediate: true }
-)
-const showAllAugs = ref(false)
-const augLimit = computed(() => (wide.value ? 12 : 8))
-const augsOfTab = computed(() => augmentsOfRarity(augData.value, rarityOf, augTab.value))
-const visibleAugs = computed(() => (showAllAugs.value ? augsOfTab.value : augsOfTab.value.slice(0, augLimit.value)))
-const augName = (id: number) =>
-  extra.kiwiAugmentsMap?.[id]?.name_cn || lcs.gameData.augments?.[id]?.nameTRA || String(id)
+// ===== 海克斯推荐（1.6.45：只用国服掌盟）=====
+const {
+  groups: augGroups,
+  total: augTotal,
+  loading: augLoading,
+  statDate: augStatDate,
+  stale: augStale,
+  nameOf: augName
+} = useAramAugmentPicks(targetChampionId, opggCtx)
+const openGroups = reactive<Record<string, boolean>>({})
+const maxPick = (rows: { pickRate: number }[]) => Math.max(0.0001, ...rows.map((r) => r.pickRate))
 const augIcon = (id: number) => resources.augments.display(id)?.iconPath ?? null
 
-// ===== 搭配（海克斯 × 装备）=====
+// 行内搭配装备（原「搭配建议」卡）：按当前这套出装算
 const allItems = computed<SynergyItem[]>(() =>
   Object.values(lcs.gameData.items ?? {})
     .filter((i) => i?.name && i.priceTotal >= 1500)
@@ -782,57 +707,42 @@ const augmentOf = (id: number): SynergyAugment | null => {
 const championItems = computed(() => {
   const b = build.value
   if (!b) return []
-  return [
-    ...b.core.map((i) => i.id),
-    ...b.late.map((i) => i.id),
-    ...b.combos.flatMap((c) => c.ids)
-  ]
+  return [...b.core.map((i) => i.id), ...b.late.map((i) => i.id), ...b.combos.flatMap((c) => c.ids)]
 })
-const upgrades = computed(() => {
-  const ids = Object.keys(extra.kiwiAugmentsMap ?? {}).map(Number)
-  const list = ids.map(augmentOf).filter((a): a is SynergyAugment => !!a)
-  return upgradeAugmentsForChampion(augmentItemSynergies(list, allItems.value, []), championItems.value).slice(0, 4)
+const pairing = computed(() => {
+  const ids = augGroups.value.flatMap((g) => g.rows.map((r) => r.id))
+  const augs = ids.map(augmentOf).filter((a): a is SynergyAugment => !!a)
+  return pairAugmentsWithBuild(augs, allItems.value, championItems.value)
 })
-const synergyRows = computed(() => {
-  const top = augData.value
-    .slice()
-    .sort((a, b) => a.tier - b.tier)
-    .slice(0, 16)
-  const augs = top.map((a) => augmentOf(a.id)).filter((a): a is SynergyAugment => !!a)
-  const upgradeIds = new Set(upgrades.value.map((u) => u.augmentId))
-  return augmentItemSynergies(augs, allItems.value, championItems.value)
-    .filter((s) => !upgradeIds.has(s.augmentId) && (s.named.length || s.fits.length))
-    .map((s) => ({
-      augmentId: s.augmentId,
-      items: [...s.named, ...s.fits.map((f) => f.itemId)].slice(0, 3),
-      why: s.named.length
-        ? '描述点名'
-        : [...new Set(s.fits.flatMap((f) => f.tags))].map((tg) => SYNERGY_TAG_NAME[tg]).slice(0, 2).join(' · '),
-      named: s.named.length > 0
-    }))
-    .slice(0, 8)
-})
-/** 选到就赚置顶，其余按强化排名 */
-const synRows = computed(() => [
-  ...upgrades.value.map((u) => ({
-    augmentId: u.augmentId,
-    items: u.itemIds,
-    why: '选到就赚 · 常出这件',
-    named: true,
-    hot: true
-  })),
-  ...synergyRows.value.map((r) => ({ ...r, hot: false }))
-])
-const synergyIds = computed(() => new Set(synRows.value.map((r) => r.augmentId)))
-const synItemsOf = (augId: number) => synRows.value.find((r) => r.augmentId === augId)?.items ?? []
-const augTip = (id: number) => {
+const augTip = (id: number, pickRate: number, letter: string) => {
   const desc = augmentPlainText(extra.kiwiAugmentsMap?.[id]?.tooltip || extra.kiwiAugmentsMap?.[id]?.desc)
-  const items = synItemsOf(id)
-  const body = [desc, items.length ? `搭配：${items.map(itemName).join('、')}` : ''].filter(Boolean).join('\n')
-  return { title: augName(id), body: body || undefined }
+  const p = pairing.value.get(id)
+  const body = [
+    desc,
+    p ? `搭配：${p.items.map(itemName).join('、')}（${p.why}）` : '',
+    `${letter} 级 · 选取率 ${pct(pickRate)}`
+  ]
+    .filter(Boolean)
+    .join('\n')
+  return { title: augName(id), body }
 }
-const showAllSyn = ref(false)
 
+// ===== 技能加点（掌盟 skill_json 优先，否则 OP.GG）=====
+const skillOrder = computed(() => {
+  const t = synced.value ? tencentAram.value?.build?.skills?.[0] : null
+  const o = opggData.value?.skill_masteries?.[0]
+  const fromOpgg = o
+    ? {
+        main: o.ids.map(String).filter((k) => /^[QWE]$/.test(k)),
+        winRate: o.play ? o.win / o.play : null,
+        pickRate: o.pick_rate ?? null,
+        levels: (o.builds?.[0]?.order ?? opggData.value?.skills?.[0]?.order ?? []).map(String)
+      }
+    : null
+  const fromT = t ? { main: t.main, winRate: t.winRate, pickRate: t.pickRate, levels: t.levels } : null
+  return activeSource.value === 'opgg' ? (fromOpgg ?? fromT) : (fromT ?? fromOpgg)
+})
+const SKILL_ROWS = ['Q', 'W', 'E', 'R']
 </script>
 
 <style scoped>
@@ -847,47 +757,261 @@ const showAllSyn = ref(false)
   --meta: #8c8778;
   --meta-hi: rgba(236, 230, 214, 0.74);
   --panel2: rgba(28, 31, 40, 0.78);
+  /* 1.6.45：尺寸跟内容区宽度走（容器查询），装备 28→38、海克斯 22→28 */
+  --gap: clamp(6px, 0.7cqi, 10px);
+  --pad: clamp(8px, 0.9cqi, 14px);
+  --ic: clamp(28px, 1.6cqi + 15px, 38px);
+  --aic: clamp(22px, 0.8cqi + 16px, 28px);
+  --sic: clamp(16px, 0.5cqi + 12px, 20px);
   padding: 4px 2px 20px;
   color: #ece6d6;
-  font-size: 13px;
+  font-size: clamp(12px, 0.2cqi + 10.4px, 13.5px);
+}
+.bpw {
+  container: bp / inline-size;
+}
+.bp:not(.is-wide) .hide-narrow {
+  display: none;
+}
+.path :deep(.it .item) {
+  width: var(--ic) !important;
+  height: var(--ic) !important;
+}
+.path :deep(.it) {
+  width: calc(var(--ic) + 12px) !important;
+}
+.alt :deep(.item) {
+  width: var(--sic) !important;
+  height: var(--sic) !important;
+}
+/* 海克斯推荐 */
+.ags {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--gap);
+}
+.ag {
+  container: ag / inline-size;
+  min-width: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+  padding: 6px 6px 4px;
+}
+.agh {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 0 2px 4px;
+  color: var(--meta-hi);
+}
+.rb {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: #b9c0cc;
+}
+.is-kPrismatic .rb {
+  background: conic-gradient(#8f7bff, #43e0f0, #ffb3f2, #8f7bff);
+}
+.is-kGold .rb {
+  background: #d8b25a;
+}
+.ar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: calc(var(--aic) + 6px);
+  padding: 0 4px;
+  border-radius: 6px;
+  min-width: 0;
+  cursor: default;
+}
+.ar:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.bp:not(.is-wide) .ar.x6 {
+  display: none;
+}
+.tr {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  font: 800 11px/16px sans-serif;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--meta);
+}
+.tr.tS {
+  background: rgba(212, 175, 55, 0.22);
+  color: var(--gold-1);
+}
+.tr.tA {
+  background: rgba(63, 208, 194, 0.18);
+  color: var(--teal);
+}
+.tr.tB {
+  background: rgba(130, 150, 220, 0.18);
+  color: #a9b8ff;
+}
+.ai {
+  flex: none;
+  width: var(--aic);
+  height: var(--aic);
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #22252b, #16181c);
+  box-shadow: inset 0 0 0 1.5px #8d95a3;
+}
+.is-kPrismatic .ai {
+  background: linear-gradient(135deg, #231d3a, #14283a);
+  box-shadow: inset 0 0 0 1.5px #9b8cff;
+}
+.is-kGold .ai {
+  background: linear-gradient(135deg, #2a2213, #17140c);
+  box-shadow: inset 0 0 0 1.5px #c9a24a;
+}
+.ai :deep(img),
+.ai > * {
+  width: 82%;
+  height: 82%;
+}
+.an {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.an .nm {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.ar.is-hot .nm {
+  color: var(--gold-1);
+}
+.hot {
+  flex: none;
+  font-size: 11px;
+  padding: 0 4px;
+  border-radius: 3px;
+  border: 1px solid rgba(212, 175, 55, 0.6);
+  color: var(--gold-1);
+  line-height: 15px;
+}
+.syn {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+.syn :deep(.item) {
+  width: var(--sic) !important;
+  height: var(--sic) !important;
+  border-radius: 3px;
+}
+.sd {
+  display: none;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gold-2);
+}
+.pk {
+  flex: none;
+  width: clamp(40px, 3.2cqi, 64px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.pk b {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--meta-hi);
+  line-height: 1;
+}
+.pk i {
+  display: block;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--gold-3);
+  opacity: 0.7;
+  align-self: flex-start;
+}
+@container ag (max-width: 250px) {
+  .syn {
+    display: none;
+  }
+  .sd {
+    display: block;
+  }
+}
+@container ag (max-width: 290px) {
+  .hot {
+    display: none;
+  }
+}
+/* 15 级加点表（宽窗） */
+.skg {
+  display: grid;
+  grid-template-columns: 14px repeat(15, 1fr);
+  gap: 2px;
+  width: 100%;
+}
+.skg .kl {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--gold-3);
+  text-align: center;
+  line-height: 14px;
+}
+.skg i {
+  height: 14px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.04);
+  font: 700 9px/14px sans-serif;
+  text-align: center;
+  color: #1b1710;
+  font-style: normal;
+}
+.skg i.on {
+  background: var(--gold-2);
+}
+.skg i.r {
+  background: var(--teal);
+}
+.bp.is-wide .loadout {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.bp.is-wide .loadout .vsep {
+  display: none;
+}
+.bp.is-wide .loadout__st {
+  margin-left: 0;
 }
 .bp__grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: var(--gap);
 }
 .bp.is-wide .bp__grid {
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 25cqi, 380px);
   align-items: start;
 }
-.bp.is-wide .bp__head {
+.bp.is-wide .bp__head,
+.bp.is-wide .card--aug {
   grid-column: 1 / -1;
 }
 .col {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-.bp:not(.is-wide) .col {
   display: contents;
-}
-/* 窄窗一列：出装 → 符文 → 海克斯 → 搭配 */
-.bp:not(.is-wide) .card--build {
-  order: 1;
-}
-.bp:not(.is-wide) .card--loadout {
-  order: 2;
-}
-.bp:not(.is-wide) .card--aug {
-  order: 3;
-}
-.bp:not(.is-wide) .card--syn {
-  order: 4;
-}
-.col--sticky {
-  position: sticky;
-  top: 0;
 }
 .card {
   position: relative;
@@ -899,7 +1023,7 @@ const showAllSyn = ref(false)
   box-shadow:
     0 10px 30px rgba(0, 0, 0, 0.4),
     inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  padding: 14px 16px;
+  padding: var(--pad);
 }
 .sec-h {
   display: flex;
@@ -1364,140 +1488,6 @@ const showAllSyn = ref(false)
   align-items: center;
   gap: 8px;
   margin-left: auto;
-}
-
-/* 海克斯强化 */
-.aug-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 6px;
-}
-.aug {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  height: 38px;
-  padding: 0 8px 0 5px;
-  border-radius: 8px;
-  background: var(--panel2);
-  border: 1px solid rgba(255, 255, 255, 0.04);
-  min-width: 0;
-  position: relative;
-  cursor: default;
-}
-.aug:hover {
-  border-color: rgba(212, 175, 55, 0.3);
-}
-.aug__img {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  flex-shrink: 0;
-}
-.aug__img--empty {
-  background: rgba(255, 255, 255, 0.06);
-}
-.aug .nm {
-  font-size: 13px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-.aug .syn {
-  position: absolute;
-  top: 3px;
-  right: 4px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--gold-2);
-  box-shadow: 0 0 5px var(--gold-2);
-}
-.t {
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.t.t0 {
-  color: #1b1608;
-  background: linear-gradient(180deg, #f3d27a, #b8901f);
-}
-.t.t1 {
-  color: #0c2421;
-  background: #3fd0c2;
-}
-.t.t2 {
-  color: #dfe6ff;
-  background: #3a4566;
-}
-.t.t3 {
-  color: #bbb;
-  background: #34343a;
-}
-.aug-foot {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 10px;
-}
-.legend {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.legend i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--gold-2);
-  box-shadow: 0 0 5px var(--gold-2);
-}
-
-/* 搭配建议 */
-.syn-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 8px;
-  border-radius: 8px;
-  min-width: 0;
-}
-.syn-row + .syn-row {
-  border-top: 1px solid rgba(255, 255, 255, 0.04);
-}
-.syn-row.hot {
-  background: linear-gradient(90deg, rgba(212, 175, 55, 0.09), transparent 70%);
-}
-.syn-row .nm {
-  font-size: 13px;
-  white-space: nowrap;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 140px;
-}
-.syn-row .to {
-  color: var(--gold-3);
-}
-.syn-row .why {
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--meta-hi);
-  border: 1px solid var(--hair);
-  border-radius: 4px;
-  padding: 1px 6px;
-  white-space: nowrap;
-}
-.syn-row .why.named {
-  color: var(--gold-1);
-  border-color: rgba(212, 175, 55, 0.45);
 }
 
 /* 状态 */

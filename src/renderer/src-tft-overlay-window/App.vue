@@ -33,7 +33,7 @@
         </section>
       </div>
       <div class="ov-foot">
-        {{ aram.source === 'opgg' ? 'OP.GG 海克斯大乱斗' : '国服掌盟海克斯大乱斗' }}{{ aram.statDate ? ` · ${aram.statDate}` : '' }}
+        国服掌盟海克斯大乱斗{{ aram.statDate ? ` · ${aram.statDate}` : '' }}
         · 只显示，不点击游戏 · Alt+Shift+T 开关
       </div>
     

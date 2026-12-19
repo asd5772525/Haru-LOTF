@@ -287,25 +287,57 @@ export const AUGMENT_RARITY_TABS: { key: AugmentRarity; label: string }[] = [
   { key: 'kSilver', label: '白银' }
 ]
 
-/** 某个品质的强化，按 S→C 排；tier 相同按原排名 */
-export function augmentsOfRarity<T extends { id: number; tier: number }>(
-  augs: readonly T[],
-  rarityOf: (id: number) => string | null | undefined,
+/** 1.6.45 海克斯推荐的一行（国服掌盟） */
+export interface AugmentRecRow {
+  id: number
+  /** 0=S 1=A 2=B 3=C 4=D，5=未评级 */
+  tier: number
+  tierLetter: string
+  /** 选取率 0..1 */
+  pickRate: number
   rarity: AugmentRarity
-): T[] {
-  return augs
-    .map((a, i) => ({ a, i }))
-    .filter(({ a }) => rarityOf(a.id) === rarity)
-    .sort((x, y) => x.a.tier - y.a.tier || x.i - y.i)
-    .map(({ a }) => a)
 }
 
-/** 默认显示的品质页：棱彩有就棱彩，否则第一个有数据的 */
-export function defaultRarityTab(counts: Record<AugmentRarity, number>): AugmentRarity {
-  return AUGMENT_RARITY_TABS.find((t) => counts[t.key] > 0)?.key ?? 'kPrismatic'
+export interface AugmentRecGroup {
+  rarity: AugmentRarity
+  label: string
+  rows: AugmentRecRow[]
 }
 
-export const AUGMENT_TIER_LETTER = ['S', 'A', 'B', 'C', 'D', 'E', 'F']
+const isRarity = (r: unknown): r is AugmentRarity => r === 'kPrismatic' || r === 'kGold' || r === 'kSilver'
+
+/**
+ * 1.6.45：掌盟海克斯排行 → 棱彩 / 黄金 / 白银 三组（总是三组，可能为空）。
+ * 组内 S→C，同级按选取率从高到低，再按原顺序。品质优先用接口给的，没有再用游戏数据。
+ */
+export function augmentRecGroups(
+  augs: readonly { id: number; tier: number; pickRate?: number | null; rarity?: string | null }[],
+  rarityOf: (id: number) => string | null | undefined = () => null
+): AugmentRecGroup[] {
+  const groups = AUGMENT_RARITY_TABS.map((t) => ({ rarity: t.key, label: t.label, rows: [] as (AugmentRecRow & { i: number })[] }))
+  augs.forEach((a, i) => {
+    const r = isRarity(a.rarity) ? a.rarity : rarityOf(a.id)
+    if (!isRarity(r)) return
+    const g = groups.find((x) => x.rarity === r)!
+    if (g.rows.some((x) => x.id === a.id)) return
+    g.rows.push({
+      id: a.id,
+      tier: a.tier,
+      tierLetter: AUGMENT_TIER_LETTER[a.tier] ?? '?',
+      pickRate: a.pickRate ?? 0,
+      rarity: r,
+      i
+    })
+  })
+  return groups.map((g) => ({
+    ...g,
+    rows: g.rows
+      .sort((x, y) => x.tier - y.tier || y.pickRate - x.pickRate || x.i - y.i)
+      .map(({ i: _i, ...row }) => row)
+  }))
+}
+
+export const AUGMENT_TIER_LETTER = ['S', 'A', 'B', 'C', 'D']
 
 /** 去掉强化描述里的 HTML，留给悬停提示（纯文本） */
 export function augmentPlainText(html: string | null | undefined): string {
@@ -346,7 +378,8 @@ export interface AramOverlayAugments {
   championId: number
   championName: string
   championIcon: string | null
-  source: 'tencent' | 'opgg' | null
+  /** 1.6.45 起只有国服掌盟 */
+  source: 'tencent' | null
   statDate: string | null
   groups: AugmentPickGroup[]
   /** 写入时间 */
@@ -355,41 +388,35 @@ export interface AramOverlayAugments {
 }
 
 /**
- * 每个品质取前 perRarity 个（S→C，同级按原排名），棱彩 → 黄金 → 白银；
- * 理由 = 等级 + 同品质名次 + 选取率（有就写）
+ * 对局置顶小窗：每个品质取前 perRarity 个（与出装页「海克斯推荐」同一份排序），棱彩 → 黄金 → 白银；
+ * 理由 = 等级 + 同品质名次 + 选取率
  */
-export function pickAugmentsByTier<T extends { id: number; tier: number; popular?: number | null }>(
-  augs: readonly T[],
+export function pickAugmentsByTier(
+  groups: readonly AugmentRecGroup[],
   opts: {
-    rarityOf: (id: number) => string | null | undefined
     nameOf: (id: number) => string
     iconOf?: (id: number) => string | null
     perRarity?: number
   }
 ): AugmentPickGroup[] {
   const per = opts.perRarity ?? 4
-  const out: AugmentPickGroup[] = []
-  for (const tab of AUGMENT_RARITY_TABS) {
-    const list = augmentsOfRarity(augs, opts.rarityOf, tab.key).slice(0, per)
-    if (!list.length) continue
-    out.push({
-      rarity: tab.key,
-      label: tab.label,
-      items: list.map((a, i) => {
-        const letter = AUGMENT_TIER_LETTER[Math.max(0, a.tier)] ?? '?'
-        const parts = [`${letter} 级`, `同品质第 ${i + 1}`]
-        if (a.popular != null && a.popular > 0) parts.push(`选取率 ${Number(a.popular).toFixed(1)}%`)
+  return groups
+    .filter((g) => g.rows.length)
+    .map((g) => ({
+      rarity: g.rarity,
+      label: g.label,
+      items: g.rows.slice(0, per).map((a, i) => {
+        const parts = [`${a.tierLetter} 级`, `同品质第 ${i + 1}`]
+        if (a.pickRate > 0) parts.push(`选取率 ${(a.pickRate * 100).toFixed(1)}%`)
         return {
           id: a.id,
           name: opts.nameOf(a.id),
           icon: opts.iconOf?.(a.id) ?? null,
-          rarity: tab.key,
+          rarity: g.rarity,
           tier: a.tier,
-          tierLetter: letter,
+          tierLetter: a.tierLetter,
           reason: parts.join(' · ')
         }
       })
-    })
-  }
-  return out
+    }))
 }

@@ -179,3 +179,43 @@ export function upgradeAugmentsForChampion(
     .map((s) => ({ augmentId: s.augmentId, itemIds: s.named.filter((id) => pool.has(id)) }))
     .filter((s) => s.itemIds.length)
 }
+
+export interface AugmentPairing {
+  /** 和本套出装搭配的装备（最多 3 件） */
+  items: number[]
+  /** 选到就赚：装备强化点名的正是英雄常出的装备 */
+  hot: boolean
+  /** 简短说明（悬停用） */
+  why: string
+}
+
+/**
+ * 1.6.45：海克斯推荐每一行右侧的「搭配装备」（原「搭配建议」卡并入行内）。
+ * 选到就赚优先；否则描述点名的装备 + 英雄常出装备里属性契合的。没有搭配的强化不在结果里。
+ */
+export function pairAugmentsWithBuild(
+  augments: SynergyAugment[],
+  allItems: SynergyItem[],
+  championItemIds: number[]
+): Map<number, AugmentPairing> {
+  const syn = augmentItemSynergies(augments, allItems, championItemIds)
+  const hot = new Map(upgradeAugmentsForChampion(syn, championItemIds).map((u) => [u.augmentId, u.itemIds]))
+  const out = new Map<number, AugmentPairing>()
+  for (const s of syn) {
+    const h = hot.get(s.augmentId)
+    if (h) {
+      out.set(s.augmentId, { items: h.slice(0, 3), hot: true, why: '选到就赚 · 常出这件' })
+      continue
+    }
+    const items = [...new Set([...s.named, ...s.fits.map((f) => f.itemId)])].slice(0, 3)
+    if (!items.length) continue
+    const why = s.named.length
+      ? '描述点名'
+      : [...new Set(s.fits.flatMap((f) => f.tags))]
+          .map((t) => SYNERGY_TAG_NAME[t])
+          .slice(0, 2)
+          .join(' · ')
+    out.set(s.augmentId, { items, hot: false, why })
+  }
+  return out
+}

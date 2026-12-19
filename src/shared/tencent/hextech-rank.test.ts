@@ -16,6 +16,14 @@ describe('tencent hextech augment rank', () => {
       expect(r.augments[i].tier).toBeGreaterThanOrEqual(r.augments[i - 1].tier)
     }
     expect(r.augments.every((a) => a.pickRate >= 0 && a.pickRate <= 1)).toBe(true)
+    // 1.6.45：品质来自 augment_json
+    expect(r.augments.find((a) => a.id === 1030)!.rarity).toBe('kPrismatic')
+    expect(r.augments.find((a) => a.id === 2132)!.rarity).toBe('kGold')
+    expect(r.v).toBe(2)
+    const sk = r.build!.skills![0]
+    expect(sk.main).toEqual(['Q', 'E', 'W'])
+    expect(sk.pickRate).toBeCloseTo(0.372)
+    expect(sk.levels.slice(0, 6)).toEqual(['Q', 'W', 'E', 'Q', 'Q', 'R'])
   })
 
   it('falls back to per-rarity segments', () => {
