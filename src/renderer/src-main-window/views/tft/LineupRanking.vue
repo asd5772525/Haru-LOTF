@@ -262,7 +262,6 @@
           <div v-else class="la-meta py-10 text-center text-sm">点左侧阵容查看详情</div>
         </div>
       </NScrollbar>
-      <MiniCalc class="lr__calc" />
     </aside>
   </div>
 </template>
@@ -283,7 +282,6 @@ import { groupLineupsByCode } from '@shared/tft/lineup-group'
 import LineupSourceLine from './LineupSourceLine.vue'
 import { useLineupFreshness } from './use-lineup-freshness'
 import LineupDetail from './LineupDetail.vue'
-import MiniCalc from './MiniCalc.vue'
 import OverlayButton from './OverlayButton.vue'
 import TempoBadge from './TempoBadge.vue'
 import TempoCard from './TempoCard.vue'
@@ -497,9 +495,6 @@ onMounted(() => load())
   border-radius: 10px;
   border: 1px solid rgba(212, 175, 55, 0.25);
   background: rgba(16, 16, 19, 0.92);
-}
-.lr__calc {
-  flex-shrink: 0;
 }
 .hero-stats {
   background: rgba(255, 255, 255, 0.05);

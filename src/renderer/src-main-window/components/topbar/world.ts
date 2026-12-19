@@ -43,7 +43,7 @@ export function savedWorld(raw?: string | null): World | null {
 }
 
 /**
- * 打开软件时进哪一页：上次用的世界（云顶 → 阵容 · 全部阵容，大乱斗 → 胜率榜）；
+ * 打开软件时进哪一页：上次用的世界（云顶 → 阵容 · 全部阵容，大乱斗 → 英雄出装）；
  * 从没用过两个世界时进「我的 › 战绩」。
  */
 export function startRoute(world: World | null):

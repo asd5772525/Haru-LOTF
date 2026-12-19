@@ -1,4 +1,5 @@
 import type { AramOverlayAugments } from '@shared/haru/aram-build'
+import type { AramOverlayBench } from '@shared/haru/aram-bench-overlay'
 import type { OverlayLineup } from '@shared/tft/lineup-insights'
 
 import { BaseAkariWindowRenderer } from './base-akari-window'
@@ -45,6 +46,15 @@ export class AkariMainWindow extends BaseAkariWindowRenderer<
 
   closeForce() {
     return this._context.ipc.call(MAIN_SHARD_NAMESPACE_MAIN_WINDOW, 'closeMainWindowForce')
+  }
+
+  /** 1.6.46：显示主窗口并跳转路由（route location 需可序列化） */
+  navigate(to: { name: string; params?: Record<string, string>; query?: Record<string, string> }) {
+    return this._context.ipc.call(MAIN_SHARD_NAMESPACE_MAIN_WINDOW, 'navigate', to)
+  }
+
+  onNavigate(fn: (to: any) => void) {
+    return this._context.ipc.onEventVue(MAIN_SHARD_NAMESPACE_MAIN_WINDOW, 'navigate', fn)
   }
 
   setTrafficLightPosition(x: number, y: number) {
@@ -231,6 +241,15 @@ export class AkariTftOverlayWindow extends BaseAkariWindowRenderer<
     return this._context.setting.set(
       MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW,
       'aramAugments',
+      value ? JSON.parse(JSON.stringify(value)) : null
+    )
+  }
+
+  /** 1.6.46：大乱斗选人替补席胜率快照（不为空时小窗显示它） */
+  setAramBench(value: AramOverlayBench | null) {
+    return this._context.setting.set(
+      MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW,
+      'aramBench',
       value ? JSON.parse(JSON.stringify(value)) : null
     )
   }

@@ -117,6 +117,12 @@ export class AkariMainWindow extends BaseAkariWindow<MainWindowState, MainWindow
       this._window?.close()
     })
 
+    // 1.6.46：大厅助手等其它窗口 → 打开主窗口并跳到某个页面
+    this._ipc.onCall(this._namespace, 'navigate', async (_, to: unknown) => {
+      this.showOrRestore()
+      this._ipc.sendEvent(this._namespace, 'navigate', to)
+    })
+
     this._ipc.onCall(this._namespace, 'closeMainWindowForce', async () => {
       this.close(true)
     })

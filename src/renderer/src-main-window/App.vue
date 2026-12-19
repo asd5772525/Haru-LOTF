@@ -68,6 +68,7 @@ import { useOpggAutoJump } from '@main-window/composables/useOpggAutoJump'
 import { useTftDataAutoSync } from '@main-window/composables/useTftDataAutoSync'
 import { useOverlayCycleSync } from '@main-window/views/tft/use-overlay-cycle'
 import { useInstance } from '@renderer-shared/shards'
+import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import { AppCommonRenderer } from '@renderer-shared/shards/app-common'
 import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
 import { SetupInAppScope } from '@renderer-shared/shards/setup-in-app-scope/setup-in-app-scope-component'
@@ -83,12 +84,20 @@ import MainWindowCloseConfirmModal from './components/MainWindowCloseConfirmModa
 import SettingsModal from './components/settings-modal/SettingsModal.vue'
 import { useMicaAvailability } from './composables/useMicaAvailability'
 import { provideMainWindowAppContext } from './context'
+import { router } from './routes'
 import { MainWindowUiRenderer } from './shards/main-window-ui'
 import { useMainWindowUiStore } from './shards/main-window-ui/store'
 
 const mui = useInstance(MainWindowUiRenderer)
 
 const app = useInstance(AppCommonRenderer)
+
+// 1.6.46：大厅助手的快捷按钮 → 主窗口跳转
+useInstance(WindowManagerRenderer).mainWindow.onNavigate((to) => {
+  if (to && typeof to === 'object' && typeof to.name === 'string') {
+    router.push(to).catch(() => {})
+  }
+})
 const as = useAppCommonStore()
 useOpggAutoJump()
 // 弹窗里按 Enter 确认

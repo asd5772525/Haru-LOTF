@@ -10,7 +10,7 @@ describe('savedWorld / startRoute', () => {
     expect(savedWorld('events')).toBeNull()
   })
 
-  it('启动页：云顶进阵容，大乱斗进胜率榜，没存过进「我的」', () => {
+  it('启动页：云顶进阵容，大乱斗进英雄出装，没存过进「我的」', () => {
     expect(startRoute('tft')).toEqual({ name: 'tft', params: { section: 'lineups' } })
     expect(startRoute('aram')).toEqual({ name: 'aram' })
     expect(startRoute(null)).toEqual({ name: 'player-tabs' })

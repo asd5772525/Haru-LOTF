@@ -174,7 +174,7 @@
 
         <button type="button" class="dh__qa" @click="go({ name: 'aram' })">
           <div class="dh__qa-text">
-            <div class="dh__qa-ti">大乱斗胜率榜</div>
+            <div class="dh__qa-ti">大乱斗出装</div>
             <div class="dh__qa-ds">{{ aramDesc }}</div>
           </div>
           <div v-if="aramIcons.length" class="dh__av">
@@ -396,7 +396,7 @@ const lineupDesc = computed(() => {
   return t ? `${head} · ${t} 更新` : head
 })
 
-// 大乱斗胜率榜（主进程有缓存）
+// 大乱斗：掌盟英雄排行（主进程有缓存），卡片上显示前几名头像
 const aramRank = shallowRef<AramHeroRank | null>(null)
 const aramLoading = ref(true)
 const brokenIcons = reactive(new Set<number>())
@@ -415,7 +415,7 @@ const aramIcons = computed(() =>
 const onAramIconError = (id: number) => brokenIcons.add(id)
 const aramDesc = computed(() => {
   const r = aramRank.value
-  if (!r?.heroes.length) return aramLoading.value ? '正在获取胜率榜…' : '打开看腾讯官方胜率榜'
+  if (!r?.heroes.length) return aramLoading.value ? '正在获取掌盟数据…' : '打开看英雄出装'
   const d = shortStatDate(r.statDate)
   return `${d ? `数据 ${d} · ` : ''}${r.heroes.length} 位英雄${r.stale ? ' · 缓存' : ''}`
 })

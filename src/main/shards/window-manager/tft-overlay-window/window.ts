@@ -62,7 +62,8 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
         cycle: { default: settings.cycle, schema: z.array(z.any()) },
         lineup2: { default: settings.lineup2, schema: z.any().nullable() },
         layoutRev: { default: settings.layoutRev, schema: z.number() },
-        aramAugments: { default: settings.aramAugments, schema: z.any().nullable() }
+        aramAugments: { default: settings.aramAugments, schema: z.any().nullable() },
+        aramBench: { default: settings.aramBench, schema: z.any().nullable() }
       },
       browserWindowOptions: {
         title: AkariTftOverlayWindow.TITLE,
@@ -346,6 +347,30 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
       }
     )
 
+    // 1.6.46：大乱斗选人时有替补席快照就打开小窗显示；离开选人后由上面的对局逻辑接管（没有海克斯快照就收起）
+    let openedForBench = false
+    this._mobxUtils.reaction(
+      () => {
+        const lc = this._leagueClient.data.gameflow
+        const mode = lc.session?.gameData?.queue?.gameMode
+        return lc.phase === 'ChampSelect' && (mode === 'ARAM' || mode === 'KIWI') && !!this.settings.aramBench
+      },
+      (show) => {
+        if (show) {
+          if (this._window && !this._window.isDestroyed() && this._window.isVisible()) return
+          if (!this.settings.expanded) void this.setExpanded(true)
+          openedForBench = true
+          this.open()
+        } else if (openedForBench) {
+          openedForBench = false
+          const lc = this._leagueClient.data.gameflow
+          const inGame = lc.phase === 'InProgress' || lc.phase === 'GameStart' || lc.phase === 'Reconnect'
+          if (inGame && this.settings.aramAugments) return
+          if (this._window && !this._window.isDestroyed() && this._window.isVisible()) this.hide()
+        }
+      }
+    )
+
     this._ipc.onCall(this._namespace, 'toggle', () => this.toggle())
     this._ipc.onCall(this._namespace, 'cycleLineup', (_, dir: number) =>
       this.cycleLineup(dir < 0 ? -1 : 1)
@@ -440,7 +465,8 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
       'nextLineupShortcut',
       'cycle',
       'lineup2',
-      'aramAugments'
+      'aramAugments',
+      'aramBench'
     ] as const
   }
 }

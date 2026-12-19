@@ -1,11 +1,17 @@
 import { dialog } from 'electron'
 import cp from 'node:child_process'
-import fs from 'node:fs'
 import util from 'node:util'
 
 import type { ClientInstallationMainContext } from './context'
+import { fsExists } from './install-cache'
 import { shouldAllowWindowsOnlyLaunch } from './platform'
-import { WEGAME_REG_KEYS, firstExisting, parseRegQueryValue, wegameCandidates } from './wegame'
+import {
+  WEGAME_REG_KEYS,
+  firstExisting,
+  parseRegQueryValue,
+  toWeGameExe,
+  wegameCandidates
+} from './wegame'
 
 const execFileAsync = util.promisify(cp.execFile)
 
@@ -61,8 +67,17 @@ export class ClientInstallationLauncher {
   }
 
   /** 1.6.38：找 wegame.exe（手动路径 → 已检测 → 注册表 InstallPath → 常见目录） */
-  async resolveWeGamePath(customPath?: string | null) {
+  async resolveWeGamePath(customPath?: string | null, opts: { force?: boolean } = {}) {
     if (!shouldAllowWindowsOnlyLaunch()) return null
+    // 1.6.46：手动路径 → 缓存里上次找到的 → 才去查注册表 / 常见目录
+    const custom = toWeGameExe(customPath)
+    if (custom && (await fsExists(custom))) return custom
+    const cache = this._context.installCache
+    const cached = cache.data.resolvedWeGameExe
+    if (!opts.force && cached) {
+      if (await fsExists(cached)) return cached
+      cache.data.resolvedWeGameExe = null
+    }
     const regInstallPaths: string[] = []
     for (const key of WEGAME_REG_KEYS) {
       try {
@@ -82,14 +97,15 @@ export class ClientInstallationLauncher {
       regInstallPaths,
       drives: ['C:', 'D:', 'E:', 'F:', 'G:']
     })
-    return firstExisting(candidates, async (p) => {
-      try {
-        await fs.promises.access(p)
-        return true
-      } catch {
-        return false
-      }
-    })
+    const found = await firstExisting(candidates, fsExists)
+    if (found !== cached || opts.force) {
+      // 手动路径不写进缓存（它本来就存在设置里）
+      const auto = found && custom && found.toLowerCase() === custom.toLowerCase() ? cached : found
+      cache.save({ resolvedWeGameExe: auto }).catch((e) =>
+        this._context.logger.warn('Failed to save installation cache', e)
+      )
+    }
+    return found
   }
 
   /** 顶栏 Haru 图标：启动 WeGame（已开着时 WeGame 自己是单实例，会把已有窗口带到前面） */

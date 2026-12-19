@@ -1,5 +1,5 @@
 <template>
-  <!-- 大乱斗：选人时是一屏决策面板；其余时候是 胜率榜（默认）/ 英雄出装；版本改动从页签行右侧的抽屉打开 -->
+  <!-- 大乱斗：选人时是一屏决策面板；其余时候只有英雄出装（1.6.46 去掉胜率榜）；版本改动从页签行右侧的抽屉打开 -->
   <div class="h-full w-full">
     <Transition name="tab-fade" mode="out-in">
       <div v-if="inAramChampSelect" key="cs" class="aram">
@@ -24,17 +24,21 @@
           <OpggView v-else class="h-full max-w-[1488px] px-4" />
         </div>
       </div>
+      <!-- 1.6.46：去掉胜率榜，平时只有英雄出装；搜英雄放在页头 -->
       <div v-else key="data" class="aram">
         <nav class="haru-subnav">
-          <button
-            v-for="t in TABS"
-            :key="t.key"
-            class="haru-subnav__tab"
-            :class="{ 'is-on': tab === t.key }"
-            @click="tab = t.key"
-          >
-            {{ t.label }}
-          </button>
+          <span class="haru-subnav__tab is-on">英雄出装</span>
+          <NSelect
+            class="aram__search"
+            size="small"
+            filterable
+            clearable
+            placeholder="搜英雄看出装"
+            :value="null"
+            :options="championOptions"
+            :filter="filterChampion"
+            @update:value="(v: number | null) => v && openChampion(v)"
+          />
           <div class="haru-subnav__actions">
             <button
               type="button"
@@ -47,13 +51,7 @@
           </div>
         </nav>
         <div class="aram__body">
-          <NScrollbar v-if="tab === 'rank'" class="h-full">
-            <div class="la-page">
-              <AramChampionPool @pick="openChampion" />
-              <AramMayhemRanking @pick="openChampion" />
-            </div>
-          </NScrollbar>
-          <OpggView v-else class="h-full max-w-[1488px] px-4" />
+          <OpggView class="h-full max-w-[1488px] px-4" />
         </div>
       </div>
     </Transition>
@@ -63,7 +61,8 @@
 
 <script setup lang="ts">
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
-import { NScrollbar } from 'naive-ui'
+import { NScrollbar, NSelect, type SelectOption } from 'naive-ui'
+import { useExtraAssetsStore } from '@renderer-shared/shards/extra-assets/store'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { vTip } from '@renderer-shared/components/haru-hints/tip'
 
@@ -71,9 +70,8 @@ import PatchNewsDrawer from '@main-window/views/events/PatchNewsDrawer.vue'
 
 import OpggView from '../opgg/OpggView.vue'
 import { provideOpgg } from '../opgg/context'
-import AramChampionPool from './AramChampionPool.vue'
 import AramChampSelect from './AramChampSelect.vue'
-import AramMayhemRanking from './AramMayhemRanking.vue'
+import { useAramBenchOverlay } from './use-aram-bench-overlay'
 import { ARAM_MODES } from './modes'
 import { resolveBuildMode } from '@shared/haru/build-modes'
 import { useAramAugmentPicks } from './use-aram-augment-picks'
@@ -97,13 +95,6 @@ import {
 
 defineOptions({ name: 'AramPage' })
 
-const TABS = [
-  { key: 'rank', label: '胜率榜' },
-  { key: 'opgg', label: '英雄出装' }
-] as const
-
-// 每次打开默认显示胜率榜
-const tab = ref<(typeof TABS)[number]['key']>('rank')
 
 const opgg = provideOpgg()
 
@@ -156,9 +147,9 @@ watch(
 onBeforeUnmount(() => jumpTimer && clearTimeout(jumpTimer))
 
 // 1.6.44：选人结束进入对局（GameStart / InProgress / Reconnect）后停在「英雄出装」显示本局英雄。
-// 原来一离开 ChampSelect，上面的选人面板就换成普通页，普通页的页签默认是「胜率榜」，看起来就是跳走了。
+// 1.6.46 起普通页只有英雄出装（胜率榜已去掉），这里只负责切到本局英雄。
 // 本局英雄：gameflow session 里自己的英雄优先（换英雄 / 重随后的最终结果），其次选人时记下的最后一个。
-// 每局每个英雄只切一次（对局中自己点回「胜率榜」不会被拉回），对局结束后不再干预。逻辑见 @shared/haru/aram-champ-select
+// 每局每个英雄只切一次，对局结束后不再干预。逻辑见 @shared/haru/aram-champ-select
 let lastCsChampion: LastCsChampion | null = null
 watch(
   [inAramChampSelect, myChampionId],
@@ -191,7 +182,6 @@ watch(
     const key = inGameHoldKey(lcs.gameflow.session?.gameData?.gameId, id)
     if (key === inGameHeldKey) return
     inGameHeldKey = key
-    tab.value = 'opgg'
     // 同一个英雄只切页签，不重新加载（选人时已经加载好了）
     if (opgg.championId.value === id) opgg.setTab('champion')
     else opgg.setTab('champion', id)
@@ -235,9 +225,35 @@ watch(
   { immediate: true }
 )
 
-/** 胜率榜点英雄：切到出装页，用大乱斗数据打开这个英雄 */
+// 1.6.46：大乱斗选人时置顶小窗显示「我的英雄 + 替补席」掌盟胜率前 10；离开选人清空
+useAramBenchOverlay(inAramLikeChampSelect, myChampionId)
+
+// 1.6.46：页头搜英雄（没连客户端时用腾讯英雄列表）
+const eas = useExtraAssetsStore()
+const championOptions = computed<SelectOption[]>(() => {
+  const ids = new Set<number>([
+    ...Object.keys(lcs.gameData.champions).map(Number),
+    ...Object.keys(eas.heroListMap ?? {}).map(Number)
+  ])
+  const out: SelectOption[] = []
+  for (const id of ids) {
+    if (!(id > 0)) continue
+    const g = (eas.heroListMap as any)?.[id]
+    const c = lcs.gameData.champions[id]
+    const label = g?.title || c?.name
+    if (!label) continue
+    const kw = [g?.title, g?.name, g?.alias, c?.name, c?.alias, g?.keywords].filter(Boolean).join(',')
+    out.push({ label: g?.name && g.name !== label ? `${label} · ${g.name}` : label, value: id, kw })
+  }
+  return out.sort((a, b) => String(a.label).localeCompare(String(b.label), 'zh-CN'))
+})
+const filterChampion = (pattern: string, option: SelectOption) =>
+  String(option.kw ?? option.label)
+    .toLowerCase()
+    .includes(pattern.trim().toLowerCase())
+
+/** 搜英雄：用大乱斗数据打开这个英雄的出装 */
 const openChampion = async (championId: number) => {
-  tab.value = 'opgg'
   if (opgg.mode.value !== 'aram') {
     opgg.position.value = 'none'
     await opgg.changeMode('aram')
@@ -250,6 +266,11 @@ const showNews = ref(false)
 </script>
 
 <style scoped>
+.aram__search {
+  width: 200px;
+  margin-left: 8px;
+}
+
 .aram {
   display: flex;
   flex-direction: column;

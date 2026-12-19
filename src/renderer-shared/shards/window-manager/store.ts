@@ -1,4 +1,5 @@
 import { DownloadTask, MainWindowCloseAction } from '@shared/shards/window-manager'
+import type { AramOverlayBench } from '@shared/haru/aram-bench-overlay'
 import type { AramOverlayAugments } from '@shared/haru/aram-build'
 import type { OverlayLineup } from '@shared/tft/lineup-insights'
 import { defineStore } from 'pinia'
@@ -137,7 +138,9 @@ export const useTftOverlayWindowStore = defineStore(
       /** 1.6.42 第二个钉住的阵容 */
       lineup2: null as OverlayLineup | null,
       /** 1.6.38 大乱斗推荐海克斯快照 */
-      aramAugments: null as AramOverlayAugments | null
+      aramAugments: null as AramOverlayAugments | null,
+      /** 1.6.46 大乱斗选人替补席胜率 */
+      aramBench: null as AramOverlayBench | null
     })
 
     const basicWindowState = useBasicWindowStates()

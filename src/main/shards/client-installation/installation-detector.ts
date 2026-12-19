@@ -12,7 +12,12 @@ import {
   TENCENT_REG_INSTALL_VALUE,
   WEGAME_DEFAULTICON_PATH
 } from './context'
+import { fsExists, type InstallCache, scansNeeded, validateInstallCache } from './install-cache'
 import { shouldScanMacInstallations, shouldScanTencentInstallations } from './platform'
+
+/** 缓存里「没找到」的条目，超过这么久才在后台低优先级再找一次 */
+const MISSING_RECHECK_AFTER_MS = 7 * 24 * 3600 * 1000
+const BACKGROUND_RECHECK_DELAY_MS = 30 * 1000
 
 const execAsync = util.promisify(cp.exec)
 
@@ -27,6 +32,14 @@ if (regedit) {
 export class ClientInstallationDetector {
   constructor(private readonly _context: ClientInstallationMainContext) {}
 
+  private _bgTimer: NodeJS.Timeout | null = null
+  private _scanning: Promise<void> | null = null
+
+  dispose() {
+    if (this._bgTimer) clearTimeout(this._bgTimer)
+    this._bgTimer = null
+  }
+
   async runPlatformDetection() {
     if (shouldScanMacInstallations()) {
       await this.updateMacInstallationsByFile()
@@ -40,15 +53,132 @@ export class ClientInstallationDetector {
       return
     }
 
-    void this.updateTencentPathsByReg()
-    void this.updateTencentPathsByFile()
-    void this.updateLeagueClientInstallationByFile()
+    // 1.6.46：先读缓存 + fs.access 校验，只对失效条目重扫
+    const { installCache, logger } = this._context
+    let cache: InstallCache | null = null
+    try {
+      cache = await installCache.load()
+    } catch (e) {
+      logger.warn('Failed to load installation cache', e)
+    }
+
+    if (cache) {
+      const { valid, invalid } = await validateInstallCache(cache, fsExists)
+      installCache.data = valid
+      this._applyCacheToState(valid)
+      const need = scansNeeded(true, invalid)
+      logger.info('Installation cache loaded', { invalid })
+      if (need.tencent || need.wegameReg || need.league) {
+        this._scanning = this._runScans(need).finally(() => (this._scanning = null))
+      } else if (invalid.length) {
+        void this._saveCache()
+      }
+      this._scheduleMissingRecheck(valid)
+    } else {
+      logger.info('No installation cache, running full detection')
+      this._scanning = this._runScans(scansNeeded(false, [])).finally(
+        () => (this._scanning = null)
+      )
+    }
+  }
+
+  /** 设置里「重新扫描」：清空缓存和状态，全量重扫 */
+  async rescan() {
+    if (!shouldScanTencentInstallations()) {
+      await this.runPlatformDetection()
+      return
+    }
+    if (this._scanning) await this._scanning.catch(() => {})
+    this._context.state.resetDetected()
+    this._context.installCache.data = {
+      ...this._context.installCache.data,
+      tencentInstallationPath: null,
+      tclsExecutablePath: null,
+      weGameLauncherExecutablePath: null,
+      weGameExecutablePath: null,
+      resolvedWeGameExe: null,
+      officialRiotClientExecutablePath: null,
+      leagueClientExecutablePaths: []
+    }
+    await this._runScans(scansNeeded(false, []))
+  }
+
+  private _applyCacheToState(c: InstallCache) {
+    const { state } = this._context
+    state.setTencentInstallationPath(c.tencentInstallationPath)
+    state.setTclsExecutablePath(c.tclsExecutablePath)
+    state.setWeGameLauncherExecutablePath(c.weGameLauncherExecutablePath)
+    state.setWeGameExecutablePath(c.weGameExecutablePath)
+    state.setOfficialRiotClientExecutablePath(c.officialRiotClientExecutablePath)
+    state.setLeagueClientExecutablePaths(c.leagueClientExecutablePaths)
+  }
+
+  private async _runScans(need: { tencent: boolean; wegameReg: boolean; league: boolean }) {
+    const tasks: Promise<unknown>[] = []
+    if (need.tencent || need.wegameReg) {
+      tasks.push(this.updateTencentPathsByReg({ tencent: need.tencent, wegame: need.wegameReg }))
+    }
+    if (need.tencent) {
+      tasks.push(this._rederiveTencentExecutables())
+      tasks.push(this.updateTencentPathsByFile())
+    }
+    if (need.league) tasks.push(this.updateLeagueClientInstallationByFile())
+    await Promise.allSettled(tasks)
+    await this._saveCache()
+  }
+
+  /** 安装目录仍在、只是 Client.exe / launcher.exe 失效时，按目录重新推一次 */
+  private async _rederiveTencentExecutables() {
+    const { state } = this._context
+    const dir = state.tencentInstallationPath
+    if (!dir) return
+    const tcls = path.resolve(dir, 'Launcher', 'Client.exe')
+    const launcher = path.resolve(dir, 'WeGameLauncher', 'launcher.exe')
+    if (!state.tclsExecutablePath && (await fsExists(tcls))) {
+      state.setTclsExecutablePath(path.normalize(tcls))
+    }
+    if (!state.weGameLauncherExecutablePath && (await fsExists(launcher))) {
+      state.setWeGameLauncherExecutablePath(path.normalize(launcher))
+    }
+  }
+
+  private async _saveCache() {
+    const { state, installCache, logger } = this._context
+    try {
+      await installCache.save({
+        tencentInstallationPath: state.tencentInstallationPath,
+        tclsExecutablePath: state.tclsExecutablePath,
+        weGameLauncherExecutablePath: state.weGameLauncherExecutablePath,
+        weGameExecutablePath: state.weGameExecutablePath,
+        officialRiotClientExecutablePath: state.officialRiotClientExecutablePath,
+        leagueClientExecutablePaths: [...state.leagueClientExecutablePaths]
+      })
+    } catch (e) {
+      logger.warn('Failed to save installation cache', e)
+    }
+  }
+
+  /** 缓存里没找到的条目，每 7 天在启动 30 秒后后台再找一次（不跑全量） */
+  private _scheduleMissingRecheck(c: InstallCache) {
+    if (Date.now() - c.savedAt < MISSING_RECHECK_AFTER_MS) return
+    const need = {
+      tencent: !c.tencentInstallationPath,
+      wegameReg: !c.weGameExecutablePath,
+      league: !c.leagueClientExecutablePaths.length
+    }
+    if (!need.tencent && !need.wegameReg && !need.league) return
+    this._bgTimer = setTimeout(() => {
+      this._bgTimer = null
+      if (this._scanning) return
+      this._scanning = this._runScans(need).finally(() => (this._scanning = null))
+    }, BACKGROUND_RECHECK_DELAY_MS)
+    this._bgTimer.unref?.()
   }
 
   /**
    * 通过注册表来找寻位置
    */
-  async updateTencentPathsByReg() {
+  async updateTencentPathsByReg(opts: { tencent: boolean; wegame: boolean } = { tencent: true, wegame: true }) {
     if (!regedit) {
       return
     }
@@ -58,12 +188,16 @@ export class ClientInstallationDetector {
     try {
       const list: string[] = []
 
-      if (!state.tencentInstallationPath) {
+      if (opts.tencent && !state.tencentInstallationPath) {
         list.push(TENCENT_REG_INSTALL_PATH)
       }
 
-      if (!state.weGameExecutablePath) {
+      if (opts.wegame && !state.weGameExecutablePath) {
         list.push(WEGAME_DEFAULTICON_PATH)
+      }
+
+      if (!list.length) {
+        return
       }
 
       const result = await regedit.promisified.list(list)

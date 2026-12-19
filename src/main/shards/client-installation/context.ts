@@ -4,6 +4,7 @@ import type { AppCommonMain } from '../app-common'
 import type { AkariIpcMain } from '../ipc'
 import type { AkariLogger } from '../logger-factory'
 import type { MobxUtilsMain } from '../mobx-utils'
+import type { InstallCacheStore } from './install-cache'
 import type { ClientInstallationState } from './state'
 
 export const CLIENT_INSTALLATION_MAIN_NAMESPACE = 'client-installation-main'
@@ -36,4 +37,5 @@ export interface ClientInstallationMainContext {
   ipc: AkariIpcMain
   mobxUtils: MobxUtilsMain
   shared: SharedGlobalShard
+  installCache: InstallCacheStore
 }

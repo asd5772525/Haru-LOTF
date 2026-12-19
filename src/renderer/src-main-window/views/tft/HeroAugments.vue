@@ -1,88 +1,71 @@
 <template>
-  <div class="h-full w-full">
-    <NScrollbar class="relative h-full max-w-full">
-      <div class="max-w-[1248px] p-6">
-        <div class="la-meta mb-3 text-xs">
-          当前赛季的英雄强化海克斯（来自腾讯资料库）。点你拿到的那个，下面列出带这个英雄的阵容，推荐这个海克斯的排在前面。
-        </div>
-        <NEmpty
-          v-if="!list.length && !isLoading"
-          description="资料库里暂时没有英雄强化海克斯"
-          class="py-8"
-        />
-        <div class="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-2">
-          <button
-            v-for="a in list"
-            :key="a.hex.key"
-            class="la-card la-card--hover aug"
-            :class="{ 'is-on': selected === a.hex.key }"
-            @click="selected = selected === a.hex.key ? null : a.hex.key"
-          >
-            <TftChampionAvatar :champion="findChess(a.heroId)" :fallback="a.heroId" :size="40" />
-            <div class="min-w-0 flex-1 text-left">
-              <div class="truncate text-sm font-bold">{{ a.hex.name }}</div>
-              <div class="la-meta truncate text-xs">
-                {{ findChess(a.heroId)?.name ?? a.heroId }}
-              </div>
-            </div>
-          </button>
-        </div>
-
-        <Transition name="la-fade" mode="out-in">
-          <div v-if="current" :key="current.hex.key" class="mt-5">
-            <div class="la-card mb-3 p-3 text-xs leading-relaxed">
-              <span class="font-bold text-[var(--la-gold-1)]">{{ current.hex.name }}</span>
-              ：{{ current.hex.description }}
-            </div>
-            <NEmpty v-if="!related.length" description="没有包含这个英雄的阵容" class="py-6">
-              <template #extra>
-                <NButton size="small" secondary @click="copyTeamCode([current.heroId])"
-                  >只复制这个英雄的阵容码</NButton
-                >
-              </template>
-            </NEmpty>
-            <div class="flex flex-col gap-2">
-              <div v-for="r in related" :key="r.key" class="la-card la-card--hover p-3">
-                <div class="flex items-center gap-2">
-                  <span v-if="r.recommended" class="rec-tag">推荐此海克斯</span>
-                  <span class="src-tag">{{ r.mine ? '我的' : r.lineup?.quality || '腾讯' }}</span>
-                  <span class="flex-1 truncate font-bold" :title="r.name">{{ r.name }}</span>
-                  <NButton size="tiny" type="primary" secondary @click="copy(r)"
-                    >复制阵容码</NButton
-                  >
-                  <NButton v-if="r.lineup" size="tiny" quaternary @click="toggle(r.key)">
-                    {{ expanded.has(r.key) ? '收起' : '详情' }}
-                  </NButton>
-                </div>
-                <div class="mt-2 flex flex-wrap gap-1.5">
-                  <TftChampionAvatar
-                    v-for="id in r.heroIds"
-                    :key="id"
-                    :champion="findChess(id)"
-                    :fallback="id"
-                    :size="30"
-                  />
-                </div>
-                <Transition name="la-expand">
-                  <LineupDetail
-                    v-if="r.lineup && expanded.has(r.key)"
-                    :lineup="r.lineup"
-                    class="mt-3"
-                  />
-                </Transition>
-              </div>
-            </div>
-          </div>
-        </Transition>
+  <!-- 1.6.46：英雄强化从单独页签收进「阵容」页的一个可折叠板块；点海克斯 → 下面列出带这个英雄的阵容（推荐这个海克斯的排前面） -->
+  <section v-if="list.length" class="la-page ha">
+    <div class="ha__head" role="button" tabindex="0" :aria-expanded="open" @click="open = !open" @keydown.enter="open = !open">
+      <span class="ha__title">英雄强化</span>
+      <span class="la-meta ha__sum">
+        {{ current ? `已选：${current.hex.name}（${findChess(current.heroId)?.name ?? current.heroId}）` : `${list.length} 个 · 点你拿到的看对应阵容` }}
+      </span>
+      <span class="flex-1" />
+      <button v-if="current" type="button" class="la-meta ha__clear" @click.stop="selected = null">清除</button>
+      <span class="la-meta ha__more">{{ open ? '收起' : '展开' }} ›</span>
+    </div>
+    <div v-if="open" class="ha__chips">
+      <button
+        v-for="a in list"
+        :key="a.hex.key"
+        type="button"
+        class="ha__chip"
+        :class="{ 'is-on': selected === a.hex.key }"
+        :title="a.hex.description"
+        @click="selected = selected === a.hex.key ? null : a.hex.key"
+      >
+        <TftChampionAvatar :champion="findChess(a.heroId)" :fallback="a.heroId" :size="20" />
+        <span class="truncate">{{ a.hex.name }}</span>
+      </button>
+    </div>
+    <div v-if="open && current" class="ha__result">
+      <div class="la-meta mb-2 text-xs leading-relaxed">
+        <span class="font-bold text-[var(--la-gold-1)]">{{ current.hex.name }}</span>：{{ current.hex.description }}
       </div>
-    </NScrollbar>
-  </div>
+      <div v-if="!related.length" class="la-meta flex items-center gap-2 text-xs">
+        没有包含这个英雄的阵容
+        <NButton size="tiny" secondary @click="copyTeamCode([current.heroId])">只复制这个英雄的阵容码</NButton>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <div v-for="r in related" :key="r.key" class="la-card ha__row">
+          <div class="flex items-center gap-2">
+            <span v-if="r.recommended" class="rec-tag">推荐此海克斯</span>
+            <span class="src-tag">{{ r.mine ? '我的' : r.lineup?.quality || '腾讯' }}</span>
+            <span class="flex-1 truncate font-bold" :title="r.name">{{ r.name }}</span>
+            <span class="hidden gap-1 md:flex">
+              <TftChampionAvatar
+                v-for="id in r.heroIds.slice(0, 9)"
+                :key="id"
+                :champion="findChess(id)"
+                :fallback="id"
+                :size="22"
+              />
+            </span>
+            <NButton size="tiny" type="primary" secondary @click="copy(r)">复制阵容码</NButton>
+            <NButton v-if="r.lineup" size="tiny" quaternary @click="toggle(r.key)">
+              {{ expanded.has(r.key) ? '收起' : '详情' }}
+            </NButton>
+          </div>
+          <Transition name="la-expand">
+            <LineupDetail v-if="r.lineup && expanded.has(r.key)" :lineup="r.lineup" class="mt-2" />
+          </Transition>
+        </div>
+      </div>
+    </div>
+  </section>
 </template>
 
 <script setup lang="ts">
 import { normalizeCharacterId } from '@shared/tft/team-code'
 import { type TftLineup, heroAugments, qualityRank } from '@shared/tft/tencent-data'
-import { NButton, NEmpty, NScrollbar, useMessage } from 'naive-ui'
+import { useLocalStorage } from '@vueuse/core'
+import { NButton, useMessage } from 'naive-ui'
 import { computed, onMounted, reactive, ref } from 'vue'
 
 import LineupDetail from './LineupDetail.vue'
@@ -92,7 +75,8 @@ import { useTeamCode } from './use-team-code'
 import { useTftData } from './use-tft-data'
 
 const message = useMessage()
-const { chess, hexes, lineups, isLoading, load } = useTftData()
+const { chess, hexes, lineups, load } = useTftData()
+const open = useLocalStorage('haru-tft-hero-aug-open', false)
 const { copyTeamCode, ensureTeamPlanner } = useTeamCode()
 const { list: mine, ensureLoaded, markUsed } = useMyLineups()
 
@@ -166,19 +150,77 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.aug {
+.ha {
+  margin-top: 6px;
+  border-radius: 8px;
+  background: var(--la-card-muted-surface, rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--la-hairline, rgba(255, 255, 255, 0.08));
+  padding: 4px 10px;
+}
+.ha__head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 3px 0;
+  cursor: pointer;
 }
-.aug.is-on {
-  border-color: var(--la-gold-2);
-  box-shadow:
-    0 0 0 1px var(--la-gold-2),
-    0 0 16px rgba(212, 175, 55, 0.25);
+.ha__title {
+  font-weight: 700;
+  font-size: 13px;
+}
+.ha__sum,
+.ha__more,
+.ha__clear {
+  font-size: 12px;
+}
+.ha__clear {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.ha__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 0 6px;
+  max-height: 96px;
+  overflow-y: auto;
+}
+.ha__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 180px;
+  padding: 2px 8px 2px 3px;
+  border-radius: 999px;
+  border: 1px solid var(--la-hairline, rgba(255, 255, 255, 0.1));
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ha__chip:hover {
+  border-color: var(--la-gold-border, rgba(212, 175, 55, 0.5));
+}
+.ha__chip.is-on {
+  border-color: var(--la-gold-2, #d4af37);
+  background: var(--la-gold-soft, rgba(212, 175, 55, 0.14));
+}
+.ha__result {
+  padding: 4px 0 8px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.ha__row {
+  padding: 6px 8px;
 }
 .src-tag {
+
   padding: 0 6px;
   border-radius: 4px;
   font-size: 12px;

@@ -234,7 +234,7 @@ import { explainAcceptFailure, hms, lcuLight, tftLight } from './hint-status'
 import { ME_ROUTE_NAMES, type World, emptyLiveWorldNav, liveWorldNav, rememberWorld } from './world'
 
 const WORLDS: { key: World | 'events'; name: string; tip: string }[] = [
-  { key: 'aram', name: '海克斯大乱斗', tip: '胜率榜、英雄出装；进入选人会自动切过来' },
+  { key: 'aram', name: '海克斯大乱斗', tip: '英雄出装；选人时看替补席胜率，会自动切过来' },
   { key: 'tft', name: '云顶之弈', tip: '阵容、我的阵容、英雄强化、工具资料；进入云顶会自动切过来' },
   { key: 'events', name: '资讯活动', tip: '热点活动（白嫖标注）、客户端领取、版本资讯（大乱斗 / 云顶分开看）' }
 ]

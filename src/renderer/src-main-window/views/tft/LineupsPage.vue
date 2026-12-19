@@ -97,6 +97,8 @@
       <span class="flex-1" />
       <LineupDataStatus v-if="view !== 'meta'" :compact="barWidth < 1320" />
     </div>
+    <!-- 1.6.46：英雄强化（原单独页签）收成一个可折叠板块 -->
+    <HeroAugments />
     <div class="min-h-0 flex-1">
       <KeepAlive>
         <MetaLineups v-if="view === 'meta'" />
@@ -118,6 +120,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import CombinedRecommend from './CombinedRecommend.vue'
+import HeroAugments from './HeroAugments.vue'
 import HeroPickRecommend from './HeroPickRecommend.vue'
 import LineupDataStatus from './LineupDataStatus.vue'
 import LineupRanking from './LineupRanking.vue'

@@ -31,24 +31,34 @@ export class ClientInstallationState {
     this.leagueClientExecutablePaths = clients
   }
 
-  setTencentInstallationPath(path: string) {
+  setTencentInstallationPath(path: string | null) {
     this.tencentInstallationPath = path
   }
 
-  setWeGameExecutablePath(path: string) {
+  setWeGameExecutablePath(path: string | null) {
     this.weGameExecutablePath = path
   }
 
-  setOfficialRiotClientExecutablePath(path: string) {
+  setOfficialRiotClientExecutablePath(path: string | null) {
     this.officialRiotClientExecutablePath = path
   }
 
-  setTclsExecutablePath(path: string) {
+  setTclsExecutablePath(path: string | null) {
     this.tclsExecutablePath = path
   }
 
-  setWeGameLauncherExecutablePath(path: string) {
+  setWeGameLauncherExecutablePath(path: string | null) {
     this.weGameLauncherExecutablePath = path
+  }
+
+  /** 1.6.46：重新扫描前清空检测结果 */
+  resetDetected() {
+    this.leagueClientExecutablePaths = []
+    this.tencentInstallationPath = null
+    this.tclsExecutablePath = null
+    this.weGameLauncherExecutablePath = null
+    this.weGameExecutablePath = null
+    this.officialRiotClientExecutablePath = null
   }
 
   setDetectedLiveStreamingClients(clients: string[]) {

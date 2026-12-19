@@ -1,10 +1,12 @@
 import type { ClientInstallationLauncher } from './client-launcher'
 import type { ClientInstallationMainContext } from './context'
+import type { ClientInstallationDetector } from './installation-detector'
 
 export class ClientInstallationIpcHandlers {
   constructor(
     private readonly _context: ClientInstallationMainContext,
-    private readonly _launcher: ClientInstallationLauncher
+    private readonly _launcher: ClientInstallationLauncher,
+    private readonly _detector: ClientInstallationDetector
   ) {}
 
   register() {
@@ -23,6 +25,18 @@ export class ClientInstallationIpcHandlers {
     this._context.ipc.onCall(this._context.namespace, 'resolveWeGamePath', (_, customPath?: string | null) =>
       this._launcher.resolveWeGamePath(customPath)
     )
+
+    // 1.6.46：设置里「重新扫描」——清缓存，全量重扫客户端和 WeGame
+    this._context.ipc.onCall(this._context.namespace, 'rescanInstallations', async () => {
+      await this._detector.rescan()
+      const wegame = await this._launcher.resolveWeGamePath(null, { force: true })
+      const s = this._context.state
+      return {
+        tencentInstallationPath: s.tencentInstallationPath,
+        leagueClientCount: s.leagueClientExecutablePaths.length,
+        wegame
+      }
+    })
 
     this._context.ipc.onCall(this._context.namespace, 'pickWeGamePath', () => this._launcher.pickWeGamePath())
 

@@ -56,5 +56,31 @@ export function useWeGame(opts: { onNotFound?: () => void } = {}) {
   const detectPath = () =>
     ipc.call<string | null>(CLIENT_INSTALLATION_MAIN_NAMESPACE, 'resolveWeGamePath', wegameCustomPath.value || null)
 
-  return { launch, launching, pickPath, detectPath }
+  /** 1.6.46：强制重新扫描客户端和 WeGame（平时启动只校验缓存） */
+  const rescanning = ref(false)
+  const rescan = async () => {
+    if (rescanning.value) return null
+    rescanning.value = true
+    try {
+      const r = await ipc.call<{
+        tencentInstallationPath: string | null
+        leagueClientCount: number
+        wegame: string | null
+      }>(CLIENT_INSTALLATION_MAIN_NAMESPACE, 'rescanInstallations')
+      toast({
+        kind: 'success',
+        key: 'rescan',
+        title: '重新扫描完成',
+        sub: `英雄联盟：${r.tencentInstallationPath ? '已找到' : '未找到'}　WeGame：${r.wegame ? '已找到' : '未找到'}`
+      })
+      return r
+    } catch (e: any) {
+      toast({ kind: 'error', key: 'rescan', title: '重新扫描失败', sub: String(e?.message ?? e).slice(0, 80) })
+      return null
+    } finally {
+      rescanning.value = false
+    }
+  }
+
+  return { launch, launching, pickPath, detectPath, rescan, rescanning }
 }

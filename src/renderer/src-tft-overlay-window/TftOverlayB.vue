@@ -233,6 +233,32 @@
           <div class="ovb-tipbox" :class="{ open: tipOpen }">{{ tips[tipIdx]?.text }}</div>
         </section>
 
+        <!-- 1.6.46：升级提示（原「工具资料」里的等级 / 经验、各等级卡池概率）；等级手动选 -->
+        <section class="ovb-sec">
+          <div class="ovb-sh">
+            升级提示
+            <span class="ovb-lv">
+              <button class="ovb-ib ovb-ib--s ia" title="等级 −1" @click="setHintLevel(hintLevel - 1)">−</button>
+              <b>{{ hint.level }}级</b>
+              <button class="ovb-ib ovb-ib--s ia" title="等级 +1" @click="setHintLevel(hintLevel + 1)">+</button>
+            </span>
+            <button class="ovb-ar ia" @click="oddsOpen = !oddsOpen">{{ oddsOpen ? '收起' : '全部等级' }}</button>
+          </div>
+          <div class="ovb-odds">
+            <span v-for="(o, i) in hint.odds" :key="i" :class="`c${i + 1}`">{{ i + 1 }}费 {{ o }}%</span>
+          </div>
+          <div class="ovb-small">
+            {{ hint.xpToNext === null ? '已满级' : `升 ${hint.level + 1} 级要 ${hint.xpToNext} 经验（买 ${hint.buysToNext} 次）` }}
+          </div>
+          <table v-if="oddsOpen" class="ovb-oddtab">
+            <tr v-for="r in oddsRows" :key="r.level" :class="{ on: r.level === hint.level }">
+              <td>{{ r.level }}级</td>
+              <td v-for="(o, i) in r.odds" :key="i" :class="`c${i + 1}`">{{ o || '·' }}</td>
+              <td class="xp">{{ r.xpToNext ?? '—' }}</td>
+            </tr>
+          </table>
+        </section>
+
         <!-- 阵容图：跟随节点，点开放大，轮播只手动 -->
         <section v-if="images.length" class="ovb-sec">
           <button class="ovb-sh ia" @click="fold('imgs')">
@@ -282,6 +308,7 @@
 </template>
 
 <script setup lang="ts">
+import { levelHint } from '@shared/tft/odds'
 import { useInstance } from '@renderer-shared/shards'
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import { useTftOverlayWindowStore } from '@renderer-shared/shards/window-manager/store'
@@ -325,6 +352,17 @@ function readState(): OvState {
   }
   return fresh()
 }
+// 1.6.46：升级提示（静态资料，等级手动选，记在本地）
+const HINT_LEVEL_KEY = 'haru-ovb-hint-level'
+const hintLevel = ref(Number(localStorage.getItem(HINT_LEVEL_KEY)) || 6)
+const setHintLevel = (lv: number) => {
+  hintLevel.value = Math.min(Math.max(lv, 3), 10)
+  localStorage.setItem(HINT_LEVEL_KEY, String(hintLevel.value))
+}
+const hint = computed(() => levelHint(hintLevel.value))
+const oddsOpen = ref(false)
+const oddsRows = [3, 4, 5, 6, 7, 8, 9, 10].map((lv) => levelHint(lv))
+
 const st = reactive<OvState>(readState())
 // 超过 40 分钟没动过：视为新一局（回合 / 勾选 / 散件清零，折叠和页签保留）
 if (Date.now() - st.touchedAt > 40 * 60_000) Object.assign(st, { ...fresh(), folded: st.folded, tipTab: st.tipTab })
@@ -1350,5 +1388,59 @@ const startResize = (e: PointerEvent) => {
     animation: none !important;
     transition: none !important;
   }
+}
+.ovb-lv {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+}
+.ovb-odds {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.ovb-odds .c1,
+.ovb-oddtab .c1 {
+  color: #c9d3dc;
+}
+.ovb-odds .c2,
+.ovb-oddtab .c2 {
+  color: #6fdc8c;
+}
+.ovb-odds .c3,
+.ovb-oddtab .c3 {
+  color: #6fb6ff;
+}
+.ovb-odds .c4,
+.ovb-oddtab .c4 {
+  color: #d58cff;
+}
+.ovb-odds .c5,
+.ovb-oddtab .c5 {
+  color: #f0c75e;
+}
+.ovb-oddtab {
+  width: 100%;
+  margin-top: 4px;
+  border-collapse: collapse;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.ovb-oddtab td {
+  padding: 1px 3px;
+  text-align: right;
+}
+.ovb-oddtab td:first-child {
+  text-align: left;
+  opacity: 0.7;
+}
+.ovb-oddtab td.xp {
+  opacity: 0.6;
+}
+.ovb-oddtab tr.on {
+  background: rgba(212, 175, 55, 0.14);
 }
 </style>

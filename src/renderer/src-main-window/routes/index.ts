@@ -79,7 +79,10 @@ const TFT_LEGACY: Record<string, { section: string; query?: Record<string, strin
   combined: { section: 'lineups', query: { view: 'hand' } },
   owned: { section: 'lineups', query: { view: 'hand', mode: 'owned' } },
   items: { section: 'lineups', query: { view: 'hand', mode: 'items' } },
-  reference: { section: 'tools', query: { tool: 'reference' } },
+  // 1.6.46：英雄强化 / 工具资料页签去掉，旧地址回到阵容
+  reference: { section: 'lineups' },
+  tools: { section: 'lineups' },
+  'hero-augments': { section: 'lineups' },
   history: 'me-history'
 }
 

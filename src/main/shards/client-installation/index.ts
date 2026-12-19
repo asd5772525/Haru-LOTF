@@ -1,4 +1,5 @@
 import { IAkariShardInitDispose, Shard, SharedGlobalShard } from '@shared/akari-shard'
+import { app } from 'electron'
 
 import { AppCommonMain } from '../app-common'
 import { AkariIpcMain } from '../ipc'
@@ -16,6 +17,7 @@ import {
   WEGAME_DEFAULTICON_PATH as CLIENT_WEGAME_DEFAULTICON_PATH,
   type ClientInstallationMainContext
 } from './context'
+import { InstallCacheStore } from './install-cache'
 import { ClientInstallationDetector } from './installation-detector'
 import { ClientInstallationIpcHandlers } from './ipc-handlers'
 import { ClientInstallationJumpListController } from './jump-list-controller'
@@ -65,12 +67,17 @@ export class ClientInstallationMain implements IAkariShardInitDispose {
       appCommon: this._appCommon,
       ipc: this._ipc,
       mobxUtils: this._mobxUtils,
-      shared: this._shared
+      shared: this._shared,
+      installCache: new InstallCacheStore(() => app.getPath('userData'))
     }
 
     this._installationDetector = new ClientInstallationDetector(this._context)
     this._launcher = new ClientInstallationLauncher(this._context)
-    this._ipcHandlers = new ClientInstallationIpcHandlers(this._context, this._launcher)
+    this._ipcHandlers = new ClientInstallationIpcHandlers(
+      this._context,
+      this._launcher,
+      this._installationDetector
+    )
     this._jumpListController = new ClientInstallationJumpListController(
       this._context,
       this._launcher
@@ -99,6 +106,7 @@ export class ClientInstallationMain implements IAkariShardInitDispose {
   }
 
   async onDispose() {
+    this._installationDetector.dispose()
     if (this._liveStreamingTimer) {
       clearInterval(this._liveStreamingTimer)
     }

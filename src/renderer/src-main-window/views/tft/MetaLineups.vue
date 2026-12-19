@@ -124,7 +124,6 @@
           <div v-else class="la-meta py-10 text-center text-sm">点左侧阵容查看详情</div>
         </div>
       </NScrollbar>
-      <MiniCalc class="ml__calc" />
     </aside>
   </div>
 </template>
@@ -141,7 +140,6 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import CopyButton from './CopyButton.vue'
 import LineupDetail from './LineupDetail.vue'
 import MetaStatsBlock from './MetaStatsBlock.vue'
-import MiniCalc from './MiniCalc.vue'
 import OverlayButton from './OverlayButton.vue'
 import TempoBadge from './TempoBadge.vue'
 import TftChampionAvatar from './TftChampionAvatar.vue'
@@ -251,9 +249,6 @@ onMounted(() => {
   border-radius: 10px;
   border: 1px solid rgba(212, 175, 55, 0.25);
   background: rgba(16, 16, 19, 0.92);
-}
-.ml__calc {
-  flex-shrink: 0;
 }
 .ml-status {
   display: flex;

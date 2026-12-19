@@ -1,4 +1,5 @@
 import type { AramOverlayAugments } from '@shared/haru/aram-build'
+import type { AramOverlayBench } from '@shared/haru/aram-bench-overlay'
 import type { OverlayLineup } from '@shared/tft/lineup-insights'
 import { Rectangle } from 'electron'
 import { makeAutoObservable, observable } from 'mobx'
@@ -55,12 +56,16 @@ export class TftOverlayWindowSettings {
    */
   aramAugments: AramOverlayAugments | null = null
 
+  /** 1.6.46：大乱斗选人时的替补席胜率快照（选人阶段写入，离开选人清空；优先于海克斯显示） */
+  aramBench: AramOverlayBench | null = null
+
   constructor() {
     makeAutoObservable(this, {
       lineup: observable.ref,
       lineup2: observable.ref,
       cycle: observable.ref,
-      aramAugments: observable.ref
+      aramAugments: observable.ref,
+      aramBench: observable.ref
     })
   }
 }

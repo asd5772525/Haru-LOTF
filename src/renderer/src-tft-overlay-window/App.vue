@@ -1,7 +1,46 @@
 <template>
   <!-- 1.6.42：云顶用设计 B（TftOverlayB.vue）；大乱斗推荐海克斯沿用原样式 -->
-  <TftOverlayB v-if="!aram" />
+  <TftOverlayB v-if="!aram && !bench" />
   <div v-else class="ov" :class="{ 'is-through': s.settings.clickThrough }">
+    <!-- 1.6.46：大乱斗选人：我的英雄 + 替补席按掌盟胜率排序 -->
+    <template v-if="bench">
+      <div class="ov-head">
+        <span class="ov-name">选人 · 替补席胜率</span>
+        <span class="ov-spacer" />
+        <span class="ov-actions" @mouseenter="hoverControls(true)" @mouseleave="hoverControls(false)">
+          <button
+            class="ov-btn"
+            :class="{ 'is-active': s.settings.clickThrough }"
+            :title="s.settings.clickThrough ? '点一下关闭鼠标穿透' : '开启鼠标穿透（点击会落到游戏里，按钮仍可点）'"
+            @click="toggleThrough"
+          >
+            {{ s.settings.clickThrough ? '穿透中' : '穿透' }}
+          </button>
+          <button class="ov-btn" title="隐藏（Alt+Shift+T 可再打开）" @click="wm.tftOverlayWindow.hide()">✕</button>
+        </span>
+      </div>
+      <div class="ova-body">
+        <div v-for="(r, i) in bench.rows" :key="r.championId" class="ovb-row" :class="{ 'is-mine': r.mine }">
+          <span class="ovb-no">{{ i + 1 }}</span>
+          <img v-if="r.icon" class="ovb-icon" :src="r.icon" draggable="false" />
+          <span v-else class="ovb-icon" />
+          <b class="ovb-name">{{ r.name }}</b>
+          <span v-if="r.mine" class="ovb-mine">当前</span>
+          <span class="ov-spacer" />
+          <span v-if="r.tier" class="ovb-tier" :class="`is-${r.tier}`">{{ r.tier }}</span>
+          <span class="ovb-wr" :class="{ good: (r.winRate ?? 0) >= 0.53, bad: r.winRate !== null && r.winRate < 0.47 }">
+            {{ r.winRate === null ? '—' : `${(r.winRate * 100).toFixed(1)}%` }}
+          </span>
+        </div>
+        <div v-if="!bench.rows.length" class="ovb-empty">替补席是空的</div>
+      </div>
+      <div class="ov-foot">
+        国服掌盟海克斯大乱斗胜率{{ bench.statDate ? ` · ${bench.statDate}` : '' }}{{
+          bench.total > bench.rows.length ? ` · 共 ${bench.total} 个，显示前 ${bench.rows.length}` : ''
+        }}
+      </div>
+    </template>
+    <template v-else-if="aram">
       <div class="ov-head">
         <img v-if="aram.championIcon" class="ova-champ" :src="aram.championIcon" draggable="false" />
         <span class="ov-name">{{ aram.championName }} · 推荐海克斯</span>
@@ -36,7 +75,8 @@
         国服掌盟海克斯大乱斗{{ aram.statDate ? ` · ${aram.statDate}` : '' }}
         · 只显示，不点击游戏 · Alt+Shift+T 开关
       </div>
-    
+    </template>
+
     <!-- 右下角拖动调整大小（透明窗口不能拖边框） -->
     <div
       class="ov-grip"
@@ -60,6 +100,8 @@ const s = useTftOverlayWindowStore()
 const wm = useInstance(WindowManagerRenderer)
 /** 1.6.38：有大乱斗海克斯快照时显示海克斯 */
 const aram = computed(() => s.settings.aramAugments)
+/** 1.6.46：大乱斗选人替补席胜率（优先） */
+const bench = computed(() => s.settings.aramBench)
 
 const toggleThrough = () => wm.tftOverlayWindow.setClickThrough(!s.settings.clickThrough)
 
@@ -99,6 +141,80 @@ const startResize = (e: PointerEvent) => {
 </script>
 
 <style>
+.ovb-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 4px;
+  border-radius: 5px;
+  font-size: 12.5px;
+}
+.ovb-row.is-mine {
+  background: rgba(212, 175, 55, 0.14);
+  outline: 1px solid rgba(212, 175, 55, 0.45);
+}
+.ovb-no {
+  width: 14px;
+  text-align: right;
+  opacity: 0.55;
+  font-size: 11px;
+}
+.ovb-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.08);
+}
+.ovb-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ovb-mine {
+  font-size: 10.5px;
+  padding: 0 4px;
+  border-radius: 3px;
+  color: #1a1408;
+  background: #d4af37;
+}
+.ovb-tier {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.ovb-tier.is-T1 {
+  color: #ff8a65;
+}
+.ovb-tier.is-T2 {
+  color: #f0c75e;
+}
+.ovb-tier.is-T3 {
+  color: #c9d3dc;
+}
+.ovb-tier.is-T4,
+.ovb-tier.is-T5 {
+  opacity: 0.6;
+}
+.ovb-wr {
+  width: 46px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ovb-wr.good {
+  color: #6fdc8c;
+}
+.ovb-wr.bad {
+  color: #ff7a7a;
+}
+.ovb-empty {
+  opacity: 0.6;
+  padding: 8px 0;
+  text-align: center;
+}
 .ova-champ {
   width: 22px;
   height: 22px;

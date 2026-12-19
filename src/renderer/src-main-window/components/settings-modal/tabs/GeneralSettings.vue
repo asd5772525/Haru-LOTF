@@ -132,13 +132,16 @@
       <SettingsRow
         data-sid="general.wegamePath"
         label="WeGame 路径"
-        label-description="点左上角 Haru 图标会启动 WeGame。默认自动查找（注册表和常见安装目录）；找不到时在这里选 wegame.exe"
+        label-description="点左上角 Haru 图标会启动 WeGame。默认自动查找并记住结果（更新后不用重新扫描）；找不到时在这里选 wegame.exe，装了新位置可点「重新扫描」"
         :label-width="400"
       >
         <div class="flex items-center gap-2">
           <span class="wegame-path" :title="wegameShownPath">{{ wegameShownPath || '自动查找' }}</span>
           <NButton size="tiny" secondary @click="pickWeGame">选择…</NButton>
           <NButton v-if="wegameCustomPath" size="tiny" quaternary @click="wegameCustomPath = ''">恢复自动</NButton>
+          <NButton size="tiny" secondary :loading="wegame.rescanning.value" @click="rescanInstall">
+            重新扫描
+          </NButton>
         </div>
       </SettingsRow>
     </SettingsSection>
@@ -249,6 +252,10 @@ const refreshWeGameDetected = async () => {
   }
 }
 onMounted(refreshWeGameDetected)
+const rescanInstall = async () => {
+  await wegame.rescan()
+  void refreshWeGameDetected()
+}
 const pickWeGame = async () => {
   await wegame.pickPath()
   void refreshWeGameDetected()
