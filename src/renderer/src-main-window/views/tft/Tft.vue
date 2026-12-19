@@ -19,7 +19,8 @@
       >
         版本改动<b v-if="patchVersion">{{ patchVersion }}</b> ›
       </button>
-      <LineupsRefresh />
+      <!-- 1.6.47：「获取最新」只刷阵容数据；强化页有自己的「刷新」，这里不再放两个刷新 -->
+      <LineupsRefresh v-if="route.params.section !== 'augments'" />
     </template>
   </TabbedPage>
   <PatchNewsDrawer v-model:show="showNews" game="tft" />

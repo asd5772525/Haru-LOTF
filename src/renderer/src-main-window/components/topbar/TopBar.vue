@@ -23,7 +23,7 @@
         v-tip="{ title: w.name, body: w.tip }"
         @click="goWorld(w.key)"
       >
-        {{ w.name }}
+        <span class="worlds__long">{{ w.name }}</span><span class="worlds__short">{{ w.short }}</span>
         <i v-if="liveWorld === w.key && currentWorld !== w.key" class="worlds__live" />
       </button>
     </nav>
@@ -32,11 +32,11 @@
     <button ref="stripEl" class="strip" @click.stop="toggleDiag('strip')">
       <span v-tip="lcuTip" class="strip__item"
         ><i class="dot" :class="lcuState.light" /><span class="strip__long">英雄联盟</span
-        ><span class="strip__short">LOL</span>&nbsp;{{ lcuState.text }}</span
+        ><span class="strip__short">LOL</span><span class="strip__state">&nbsp;{{ lcuState.text }}</span></span
       >
       <span class="strip__sep" />
       <span v-tip="tftTip" class="strip__item"
-        ><i class="dot" :class="tftState.light" />云顶&nbsp;{{ tftState.text }}</span
+        ><i class="dot" :class="tftState.light" />云顶<span class="strip__state">&nbsp;{{ tftState.text }}</span></span
       >
     </button>
 
@@ -55,7 +55,7 @@
         :class="{ 'is-on': ags.settings.autoAcceptEnabled, 'pill--warn': autoAcceptBlocked }"
         @click="gameflow.setAutoAcceptEnabled(!ags.settings.autoAcceptEnabled)"
       >
-        <b class="switch" />自动接受
+        <b class="switch" /><span><span class="pill__pre">自动</span>接受</span>
       </button>
       <button
         v-tip="'自动接受诊断\n哪一环没准备好、上次为什么没接上'"
@@ -233,10 +233,10 @@ import { NCheckbox, NPopover, useMessage } from 'naive-ui'
 import { explainAcceptFailure, hms, lcuLight, tftLight } from './hint-status'
 import { ME_ROUTE_NAMES, type World, emptyLiveWorldNav, liveWorldNav, rememberWorld } from './world'
 
-const WORLDS: { key: World | 'events'; name: string; tip: string }[] = [
-  { key: 'aram', name: '海克斯大乱斗', tip: '英雄出装；选人时看替补席胜率，会自动切过来' },
-  { key: 'tft', name: '云顶之弈', tip: '阵容、我的阵容、英雄强化、工具资料；进入云顶会自动切过来' },
-  { key: 'events', name: '资讯活动', tip: '热点活动（白嫖标注）、客户端领取、版本资讯（大乱斗 / 云顶分开看）' }
+const WORLDS: { key: World | 'events'; name: string; short: string; tip: string }[] = [
+  { key: 'aram', name: '海克斯大乱斗', short: '大乱斗', tip: '英雄出装；选人时看替补席胜率，会自动切过来' },
+  { key: 'tft', name: '云顶之弈', short: '云顶', tip: '阵容（含英雄强化）、我的阵容、强化；进入云顶会自动切过来' },
+  { key: 'events', name: '资讯活动', short: '资讯', tip: '热点活动（白嫖标注）、客户端领取、版本资讯（大乱斗 / 云顶分开看）' }
 ]
 
 const lcs = useLeagueClientStore()
@@ -1018,7 +1018,8 @@ const goMe = () => {
   box-shadow: none;
 }
 
-.strip__short {
+.strip__short,
+.worlds__short {
   display: none;
 }
 .me__text,
@@ -1065,10 +1066,35 @@ const goMe = () => {
   }
 }
 
-@media (max-width: 900px) {
+/* 1.6.47：最小宽度 840 时顶栏会顶出关闭按钮。识别条只留灯（状态看灯色 / 悬浮提示），收紧间距 */
+@media (max-width: 960px) {
   .brand span,
-  .me__text small {
+  .me__text small,
+  .strip__state,
+  .worlds__long,
+  .pill__pre,
+  .pill__sub {
     display: none;
+  }
+  .topbar {
+    gap: 6px;
+  }
+  .worlds__short {
+    display: inline;
+  }
+  .pill {
+    gap: 5px;
+    padding: 5px 8px;
+  }
+  .strip {
+    padding: 5px 8px;
+  }
+  .worlds__item {
+    padding: 0 7px;
+  }
+  .worlds__item.is-on::after {
+    left: 7px;
+    right: 7px;
   }
 }
 </style>

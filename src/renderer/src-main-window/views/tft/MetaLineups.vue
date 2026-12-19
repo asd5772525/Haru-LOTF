@@ -84,7 +84,7 @@
               <div class="ml-row__actions" @click.stop>
                 <CopyButton label="复制码" :action="() => copyQuiet(l.heroes.map((h) => h.heroId))" />
                 <OverlayButton :lineup="l" short />
-                <NButton v-if="!wide" size="tiny" quaternary @click="toggle(l)">
+                <NButton v-if="!wide" size="tiny" secondary @click="toggle(l)">
                   {{ expanded.has(l.id) ? '收起' : '详情' }}
                 </NButton>
               </div>

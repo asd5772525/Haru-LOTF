@@ -149,7 +149,7 @@
                   :action="() => copyQuiet(l.heroes.map((h) => h.heroId))"
                 />
                 <OverlayButton :lineup="l" short />
-                <NButton v-if="!wide" size="tiny" quaternary @click="toggle(l.id)">
+                <NButton v-if="!wide" size="tiny" secondary @click="toggle(l.id)">
                   {{ expanded.has(l.id) ? '收起' : '详情' }}
                 </NButton>
               </div>

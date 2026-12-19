@@ -47,8 +47,8 @@
                 :size="22"
               />
             </span>
-            <NButton size="tiny" type="primary" secondary @click="copy(r)">复制阵容码</NButton>
-            <NButton v-if="r.lineup" size="tiny" quaternary @click="toggle(r.key)">
+            <NButton size="tiny" type="primary" secondary @click="copy(r)">复制码</NButton>
+            <NButton v-if="r.lineup" size="tiny" secondary @click="toggle(r.key)">
               {{ expanded.has(r.key) ? '收起' : '详情' }}
             </NButton>
           </div>
@@ -151,7 +151,9 @@ onMounted(async () => {
 
 <style scoped>
 .ha {
-  margin-top: 6px;
+  /* 1.6.47：和工具条、数据状态同一条左右边线（原来 padding 盖掉了 la-page 的 24px，边框贴满整宽） */
+  width: auto;
+  margin: 6px var(--la-page-pad) 0;
   border-radius: 8px;
   background: var(--la-card-muted-surface, rgba(255, 255, 255, 0.03));
   border: 1px solid var(--la-hairline, rgba(255, 255, 255, 0.08));

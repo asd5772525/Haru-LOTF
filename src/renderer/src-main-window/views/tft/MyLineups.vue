@@ -93,7 +93,7 @@
                   <NButton size="tiny" quaternary @click="openExternal(src.url)">原文</NButton>
                   <NButton size="tiny" quaternary @click="startEditSource(src)">换地址</NButton>
                   <NPopconfirm @positive-click="removeSource(src)">
-                    <template #trigger><NButton size="tiny" quaternary>移除</NButton></template>
+                    <template #trigger><NButton size="tiny" quaternary type="error">移除</NButton></template>
                     移除这个合集，并删除从它加入的 {{ countFrom(src) }} 套阵容？
                   </NPopconfirm>
                 </template>
@@ -360,7 +360,7 @@
                 </template>
                 <NButton size="tiny" quaternary @click="edit(item)">编辑</NButton>
                 <NPopconfirm @positive-click="remove(item.id)">
-                  <template #trigger><NButton size="tiny" quaternary>删除</NButton></template>
+                  <template #trigger><NButton size="tiny" quaternary type="error">删除</NButton></template>
                   删除这个阵容？
                 </NPopconfirm>
               </div>

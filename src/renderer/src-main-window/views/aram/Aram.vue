@@ -21,7 +21,7 @@
           <NScrollbar v-if="csTab === 'pick' && !inSpecialChampSelect" class="h-full">
             <AramChampSelect @open-build="pickCsTab('build')" />
           </NScrollbar>
-          <OpggView v-else class="h-full max-w-[1488px] px-4" />
+          <OpggView v-else class="h-full max-w-[1488px] px-6" />
         </div>
       </div>
       <!-- 1.6.46：去掉胜率榜，平时只有英雄出装；搜英雄放在页头 -->
@@ -51,7 +51,7 @@
           </div>
         </nav>
         <div class="aram__body">
-          <OpggView class="h-full max-w-[1488px] px-4" />
+          <OpggView class="h-full max-w-[1488px] px-6" />
         </div>
       </div>
     </Transition>

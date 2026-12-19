@@ -64,7 +64,7 @@
         :options="versionOptions"
         @update:value="changeVersion"
         :render-label="renderLabel"
-        class="w-18!"
+        class="w-24!"
         :consistent-menu-width="false"
         :disabled="isLoading"
       />
