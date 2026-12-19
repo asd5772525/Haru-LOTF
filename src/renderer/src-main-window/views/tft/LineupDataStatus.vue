@@ -131,8 +131,12 @@ const cacheAge = computed(() => {
 <style scoped>
 .ds-chip {
   max-width: 420px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
 .ds-chip__text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }

@@ -3,7 +3,7 @@
     阵容（1.6.36 紧凑版）：一行工具条 = 视图分段 + 搜索 + 评级 / 英雄·来源 / 收藏 / 隐藏旧版本胶囊 + 右侧「数据状态」胶囊。
     说明和提示都收进「数据状态」浮层；版本改动、获取最新在页签行右侧。
   -->
-  <div ref="rootEl" class="flex h-full w-full flex-col">
+  <div ref="rootEl" class="flex h-full w-full min-w-0 flex-col overflow-hidden">
     <div class="la-page lp-bar">
       <div class="la-segmented shrink-0">
         <button
@@ -95,7 +95,7 @@
       <span v-else class="la-meta min-w-0 flex-1 truncate text-xs">{{ VIEWS.find((v) => v.key === view)?.hint }}</span>
 
       <span class="flex-1" />
-      <LineupDataStatus v-if="view !== 'meta'" :compact="barWidth < 1320" />
+      <LineupDataStatus v-if="view !== 'meta'" :compact="barWidth < 1600" />
     </div>
     <!-- 1.6.46：英雄强化（原单独页签）收成一个可折叠板块 -->
     <HeroAugments />
@@ -203,9 +203,12 @@ const extraLabel = computed(() => {
 .lp-bar {
   /* 和下面列表 + 右侧详情栏同宽（两栏时详情栏贴右边） */
   max-width: none;
+  min-width: 0;
   display: flex;
+  /* 1.6.49：Windows 字体更宽，1460 宽时一行放不下会把整页撑宽 → 放不下就折到第二行 */
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 8px;
   min-height: 44px;
   padding-top: 10px;
   padding-bottom: 6px;

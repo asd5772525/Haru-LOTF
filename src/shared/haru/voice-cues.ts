@@ -6,7 +6,7 @@
 export type VoiceCue = 'connect' | 'update' | 'accept' | 'praise'
 
 /** 同一种提示两次之间的最小间隔（两个客户端差不多同时连上 / 两次接受事件） */
-export const CUE_DEDUPE_MS = 5_000
+export const CUE_DEDUPE_MS = 7_000
 
 export interface CueQueue {
   /** 加入队列；返回是否真的排上了（被去重时 false） */

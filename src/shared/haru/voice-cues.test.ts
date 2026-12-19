@@ -31,7 +31,7 @@ describe('voice cue queue (1.6.45)', () => {
     expect(q.pending()).toEqual([])
   })
 
-  it('dedupes the same cue within 5 s, force bypasses', async () => {
+  it('dedupes the same cue within 7 s (1.6.49, clips got longer), force bypasses', async () => {
     let t = 0
     const played: string[] = []
     const q = createCueQueue(async (c) => void played.push(c), () => t)
@@ -41,7 +41,7 @@ describe('voice cue queue (1.6.45)', () => {
     expect(q.push('accept', { force: true })).toBe(true)
     await tick()
     await tick()
-    t = 9500
+    t = 11500
     expect(q.push('accept')).toBe(true)
     await tick()
     await tick()

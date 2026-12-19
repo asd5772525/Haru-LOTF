@@ -20,7 +20,7 @@
       </NButton>
 
 
-      <NTabs class="tabs" :value="currentTab" type="segment" size="small" @update:value="setTab">
+      <NTabs class="tabs max-w-90" :value="currentTab" type="segment" size="small" @update:value="setTab">
         <NTab name="champions" :tab="t('opgg.filters.champions')" />
         <NTab :title="t('opgg.filters.champion')" name="champion" :disabled="!championId">
           <div v-if="championId" class="flex items-center gap-2">
@@ -33,7 +33,10 @@
     </div>
 
     <!-- filters：只影响 OP.GG 的数据；英雄出装页用国服来源时收起（1.6.35） -->
-    <div v-if="currentTab === 'champions' || preferredBuildSource === 'opgg'" class="flex gap-1">
+    <div
+      v-if="currentTab === 'champions' || preferredBuildSource === 'opgg'"
+      class="flex flex-wrap items-center gap-1"
+    >
       <span class="self-center px-1 text-xs opacity-70" title="只看海克斯大乱斗 / 极地大乱斗">大乱斗</span>
       <NSelect
         size="small"
@@ -42,7 +45,7 @@
         :value="region"
         @update:value="changeRegion"
         :render-label="renderLabel"
-        class="w-0! flex-1"
+        class="w-36!"
         :consistent-menu-width="false"
         :disabled="isLoading"
       />
@@ -53,7 +56,7 @@
         :value="tier"
         @update:value="changeTier"
         :render-label="renderLabel"
-        class="w-0! flex-1"
+        class="w-36!"
         :consistent-menu-width="false"
         :disabled="isLoading"
       />
@@ -67,6 +70,15 @@
         class="w-24!"
         :consistent-menu-width="false"
         :disabled="isLoading"
+      />
+      <!-- 1.6.49：搜索框跟筛选同一行，不再整行铺满 -->
+      <NInput
+        v-if="currentTab === 'champions'"
+        v-model:value="championFilterText"
+        :placeholder="t('opgg.championTable.searchPlaceholder')"
+        size="small"
+        class="ml-auto w-52! text-xs"
+        clearable
       />
     </div>
   </div>
@@ -82,9 +94,10 @@ import ChampionIcon from '@renderer-shared/components/widgets/ChampionIcon.vue'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { RefreshSharp } from '@vicons/ionicons5'
 import { useTranslation } from 'i18next-vue'
-import { NButton, NIcon, NSelect, NTab, NTabs, SelectRenderLabel } from 'naive-ui'
+import { NButton, NIcon, NInput, NSelect, NTab, NTabs, SelectRenderLabel } from 'naive-ui'
 import { computed } from 'vue'
 
+import { championFilterText } from './champion-filter'
 import { useOpgg } from './context'
 
 const { t } = useTranslation()

@@ -2,11 +2,11 @@
   <header ref="barEl" class="topbar" :class="{ 'is-mac': as.isMacOS }">
     <!-- 1.6.38：左上角 Haru 图标 = 启动 WeGame；原来的 Haru 菜单（设置、更新、自检…）移到右边「我的」旁的 ▾ -->
     <button
-      v-tip="{ title: '启动 WeGame', body: '已经开着会切到 WeGame 窗口。找不到时可在「设置 › 通用 › WeGame 路径」手动选择' }"
+      v-tip="{ title: '回到「打开游戏」页', body: 'WeGame / 英雄联盟 / 云顶没开时顺便启动 WeGame；已经开着就只切回首页。找不到 WeGame 时可在「设置 › 通用 › WeGame 路径」手动选择' }"
       class="brand"
       :class="{ 'is-busy': wegameLaunching }"
-      aria-label="启动 WeGame"
-      @click="launchWeGame"
+      aria-label="回到首页 / 启动 WeGame"
+      @click="onBrandClick"
     >
       <img :src="logo" alt="" />
       <span>HARU</span>
@@ -223,7 +223,10 @@ import { useUpdateActions } from '@main-window/composables/useUpdateActions'
 import { onTftAcceptedSound, useConnectChime, useVoiceCues } from '@main-window/composables/useConnectChime'
 import { useWeGame } from '@main-window/composables/useWeGame'
 import { useTftClientStatus } from '@main-window/composables/useTftClientStatus'
-import { browseOffline } from '@main-window/views/home/use-disconnected-home'
+import { browseOffline, showDisconnectedHomeAgain } from '@main-window/views/home/use-disconnected-home'
+import { HOME_ROUTE_NAMES } from '@main-window/views/home/disconnected-home'
+import { CLIENT_INSTALLATION_MAIN_NAMESPACE } from '@renderer-shared/shards/client-installation/context'
+import { anyLauncherRunning, type LauncherProcs } from '@shared/haru/launcher-procs'
 import { SimpleNotificationsRenderer } from '@main-window/shards/simple-notifications'
 import { LeagueClientRenderer } from '@renderer-shared/shards/league-client'
 import { useLeagueClientUxStore } from '@renderer-shared/shards/league-client-ux/store'
@@ -567,6 +570,37 @@ const goWorld = (w: World | 'events') => {
 const { launch: launchWeGame, launching: wegameLaunching } = useWeGame({
   onNotFound: () => openSettingsModal('general.wegamePath')
 })
+
+// 1.6.49：HARU 图标 = 回到「打开游戏，Haru 随时就位」页；WeGame / 英雄联盟 / 云顶都没开时才启动 WeGame
+const brandChecking = ref(false)
+const goLaunchHome = () => {
+  showDisconnectedHomeAgain()
+  if (!HOME_ROUTE_NAMES.has(String(route.name ?? ''))) {
+    void router.push({ name: currentWorld.value === 'tft' ? 'tft' : 'aram' })
+  }
+}
+const onBrandClick = async () => {
+  if (brandChecking.value || wegameLaunching.value) return
+  brandChecking.value = true
+  try {
+    goLaunchHome()
+    const procs = await ipc
+      .call<LauncherProcs | null>(CLIENT_INSTALLATION_MAIN_NAMESPACE, 'getLauncherProcesses')
+      .catch(() => null)
+    if (lcs.isConnected || anyLauncherRunning(procs)) {
+      toast({
+        kind: 'info',
+        key: 'wegame',
+        title: lcs.isConnected || procs?.lol || procs?.tft ? '游戏已经开着' : 'WeGame 已经开着',
+        sub: '不再重复启动，已切回首页'
+      })
+      return
+    }
+    await launchWeGame()
+  } finally {
+    brandChecking.value = false
+  }
+}
 
 // 1.6.38：连接成功音效（英雄联盟客户端连上 / 云顶客户端打开，各一次）
 useConnectChime({
@@ -1028,6 +1062,16 @@ const goMe = () => {
 }
 
 /* 窄窗口：先收「我的」的文字，再缩短识别条和世界标签的间距，保证不换行、不挤成点 */
+/* 1.6.49：右侧窗口按钮永远不被挤出屏幕；放不下时中间的识别条先收 */
+.topbar > .traffic,
+.topbar > :deep(.common-buttons) {
+  flex-shrink: 0;
+}
+.topbar > .strip {
+  min-width: 0;
+  overflow: hidden;
+}
+
 @media (max-width: 1320px) {
   .topbar {
     gap: 10px;

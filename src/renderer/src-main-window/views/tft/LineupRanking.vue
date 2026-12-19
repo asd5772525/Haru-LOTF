@@ -460,6 +460,8 @@ onMounted(() => load())
 .lr {
   display: flex;
   width: 100%;
+  min-width: 0;
+  overflow: hidden;
   height: 100%;
   min-height: 0;
 }
@@ -481,7 +483,10 @@ onMounted(() => load())
 /* 右侧详情栏：和列表各自滚动，高度 = 剩余视口，底部常驻追三 / 利息 */
 .lr__side {
   width: 440px;
+  max-width: 40%;
+  min-width: 360px;
   flex-shrink: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -509,7 +514,7 @@ onMounted(() => load())
 }
 .lr-row {
   display: grid;
-  grid-template-columns: 20px 28px auto minmax(170px, 300px) minmax(0, 1fr) auto;
+  grid-template-columns: 20px 28px auto minmax(180px, 320px) minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 8px;
 }
@@ -543,6 +548,8 @@ onMounted(() => load())
   min-width: 0;
 }
 .lr-row__actions {
+  flex-shrink: 0;
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -659,6 +666,9 @@ onMounted(() => load())
   color: var(--la-text-2);
 }
 .new-badge {
+  /* 1.6.49：窄时不再竖排成三行 */
+  flex-shrink: 0;
+  white-space: nowrap;
   margin-left: 6px;
   padding: 0 6px;
   border-radius: 4px;

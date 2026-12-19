@@ -110,7 +110,7 @@ export function createAkariGameResourceProvider(): GameResourceProviderValue {
           )
         }
 
-        return leagueClient.gameData.champions[id]?.name || id.toString()
+        return leagueClient.gameData.championName(id)
       },
       icon(id: number) {
         if (id === -3) {
@@ -119,6 +119,17 @@ export function createAkariGameResourceProvider(): GameResourceProviderValue {
             iconPath: braveryIcon,
             source: 'url',
             variant: 'bravery'
+          }
+        }
+
+        // 1.6.49：没连客户端时用腾讯头像（hero_list alias），离线也有图
+        const hero = (extra.heroListMap as Record<number, { alias?: string }>)[id]
+        if (!leagueClient.isConnected && hero?.alias) {
+          return {
+            id,
+            iconPath: `https://game.gtimg.cn/images/lol/act/img/champion/${hero.alias}.png`,
+            source: 'url',
+            variant: 'default'
           }
         }
 

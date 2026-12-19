@@ -22,6 +22,10 @@ export class ClientInstallationIpcHandlers {
       this._launcher.launchWeGameAuto(customPath)
     )
 
+    this._context.ipc.onCall(this._context.namespace, 'getLauncherProcesses', () =>
+      this._launcher.getLauncherProcesses()
+    )
+
     this._context.ipc.onCall(this._context.namespace, 'resolveWeGamePath', (_, customPath?: string | null) =>
       this._launcher.resolveWeGamePath(customPath)
     )

@@ -1,12 +1,5 @@
 <template>
   <div class="flex h-full flex-col">
-    <NInput
-      v-model:value="filterText"
-      :placeholder="t('opgg.championTable.searchPlaceholder')"
-      size="small"
-      class="mb-1 text-xs"
-      clearable
-    />
     <NDataTable
       class="flex-1"
       flex-height
@@ -31,9 +24,8 @@
 </template>
 
 <script lang="tsx" setup>
-import LcuImage from '@renderer-shared/components/LcuImage.vue'
+import ChampionIcon from '@renderer-shared/components/widgets/ChampionIcon.vue'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
-import { championIconUri } from '@renderer-shared/shards/league-client/game-data-assets'
 import { OpggChampionItem } from '@shared/types/opgg'
 import { useMediaQuery } from '@vueuse/core'
 import { useTranslation } from 'i18next-vue'
@@ -43,19 +35,19 @@ import {
   DataTableCreateRowProps,
   NButton,
   NDataTable,
-  NInput,
   NSpin
 } from 'naive-ui'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 
 import { useChampionNameMatch } from '@main-window/composables/useChampionNameMatch'
 
+import { championFilterText } from './champion-filter'
 import { useOpgg } from './context'
 import { getTierTextColorClass } from './utils/theme'
 
 const { t } = useTranslation()
 
-const filterText = ref('')
+const filterText = championFilterText
 
 const lcs = useLeagueClientStore()
 
@@ -82,11 +74,11 @@ const columns: DataTableColumns<OpggChampionItem> = [
   {
     title: () => t('opgg.championTable.columns.champion'),
     key: 'name',
-    align: 'center',
+    align: 'left',
     className: 'text-[13px] dark:text-white/80 text-black/80',
     sorter: (a, b) => {
-      const aName = lcs.gameData.champions[a.id]?.name
-      const bName = lcs.gameData.champions[b.id]?.name
+      const aName = lcs.gameData.championName(a.id)
+      const bName = lcs.gameData.championName(b.id)
 
       if (aName && bName) {
         return aName.localeCompare(bName)
@@ -96,10 +88,10 @@ const columns: DataTableColumns<OpggChampionItem> = [
     },
     render: (row) => {
       return (
-        <div class="flex items-center justify-center overflow-hidden">
-          <LcuImage class="size-8 shrink-0" src={championIconUri(row.id)} />
-          <div class="ml-2 w-25 truncate text-left text-[13px] text-black/80 dark:text-white/80">
-            {lcs.gameData.champions[row.id]?.name || row.id}
+        <div class="flex items-center overflow-hidden">
+          <ChampionIcon round class="size-7! shrink-0" championId={row.id} />
+          <div class="ml-2 min-w-0 truncate text-left text-[13px] text-black/80 dark:text-white/80">
+            {lcs.gameData.championName(row.id)}
           </div>
         </div>
       )
@@ -268,7 +260,7 @@ const countersColumn: DataTableColumn<OpggChampionItem> = {
       return (
         <div class="flex items-center justify-center gap-0.5">
           {positionData.counters.slice(0, 3).map((c) => (
-            <LcuImage class="size-[18px]" src={championIconUri(c.champion_id)} />
+            <ChampionIcon round class="size-[18px]!" championId={c.champion_id} />
           ))}
         </div>
       )
@@ -322,16 +314,26 @@ const banRateColumn: DataTableColumn<OpggChampionItem> = {
 const isLargeEnoughToShow = useMediaQuery('(min-width: 520px)')
 const isSuperLargeEnoughToShow = useMediaQuery('(min-width: 600px)')
 
+// 1.6.49：整列都是「-」就不显示（大乱斗没有禁用率 / 劣势对位）
+const hasBanRate = computed(() =>
+  (champions.value?.data ?? []).some((c) =>
+    mode.value === 'ranked' && position.value !== 'none'
+      ? c.positions?.some((p) => typeof p.stats?.ban_rate === 'number')
+      : typeof c.average_stats?.ban_rate === 'number'
+  )
+)
+const hasCounters = computed(
+  () =>
+    mode.value === 'ranked' &&
+    position.value !== 'none' &&
+    (champions.value?.data ?? []).some((c) => c.positions?.some((p) => p.counters?.length))
+)
+
 const combinedColumns = computed(() => {
-  if (isSuperLargeEnoughToShow.value) {
-    return [...columns, banRateColumn, countersColumn]
-  }
-
-  if (isLargeEnoughToShow.value) {
-    return [...columns, countersColumn]
-  }
-
-  return columns
+  const extra: DataTableColumn<OpggChampionItem>[] = []
+  if (isSuperLargeEnoughToShow.value && hasBanRate.value) extra.push(banRateColumn)
+  if (isLargeEnoughToShow.value && hasCounters.value) extra.push(countersColumn)
+  return [...columns, ...extra]
 })
 
 const { match } = useChampionNameMatch()
@@ -379,7 +381,7 @@ const data = computed(() => {
           return true
         }
 
-        return match(filterText.value, lcs.gameData.champions[value.id]?.name, value.id)
+        return match(filterText.value, lcs.gameData.championName(value.id), value.id)
       })
   }
 
@@ -392,7 +394,7 @@ const data = computed(() => {
         return true
       }
 
-      return match(filterText.value, lcs.gameData.champions[value.id]?.name, value.id)
+      return match(filterText.value, lcs.gameData.championName(value.id), value.id)
     })
 })
 

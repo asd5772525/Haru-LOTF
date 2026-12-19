@@ -42,7 +42,7 @@ describe('connect chime gate', () => {
     expect(stepChimeGate(newChimeGate(), false, 0).play).toBe(false)
   })
 
-  it('1.6.44: gaps stay longer than the ~3.9 s clip (no overlapping / restarted playback)', () => {
+  it('1.6.49: gaps stay longer than the ~5.4 s clip (no overlapping / restarted playback)', () => {
     expect(CHIME_ANY_GAP_MS).toBeGreaterThan(CONNECT_SOUND_DURATION_MS)
     expect(CHIME_MIN_GAP_MS).toBeGreaterThan(CONNECT_SOUND_DURATION_MS)
     expect(CHIME_MIN_OFFLINE_MS).toBeGreaterThan(CONNECT_SOUND_DURATION_MS)

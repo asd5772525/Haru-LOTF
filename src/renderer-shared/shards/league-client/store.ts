@@ -26,6 +26,16 @@ import { GetSearch, ReadyCheck } from '@shared/types/league-client/matchmaking'
 import { SummonerInfo, SummonerProfile } from '@shared/types/league-client/summoner'
 import { defineStore } from 'pinia'
 import { computed, shallowReactive, shallowRef } from 'vue'
+import { useExtraAssetsStore } from '@renderer-shared/shards/extra-assets/store'
+
+function heroFallbackName(id: number) {
+  try {
+    const h = (useExtraAssetsStore().heroListMap as Record<number, { title?: string; name?: string }>)[id]
+    return h?.title || h?.name || ''
+  } catch {
+    return ''
+  }
+}
 
 export const useLeagueClientStore = defineStore('shard:league-client-renderer', () => {
   const connectionState = shallowRef<LcConnectionStateType>('disconnected')
@@ -47,7 +57,8 @@ export const useLeagueClientStore = defineStore('shard:league-client-renderer', 
   const gameData = shallowReactive({
     // utils
     championName: (id: number) => {
-      return gameData.champions[id]?.name || id.toString()
+      // 1.6.49：客户端没开时用腾讯 hero_list 兜底（已缓存到 userData），不显示数字 id
+      return gameData.champions[id]?.name || heroFallbackName(id) || id.toString()
     },
     queueName: (id: number) => {
       return gameData.queues[id]?.name || id.toString()

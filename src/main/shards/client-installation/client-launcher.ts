@@ -2,6 +2,8 @@ import { dialog } from 'electron'
 import cp from 'node:child_process'
 import util from 'node:util'
 
+import { type LauncherProcs, parseLauncherProcs } from '@shared/haru/launcher-procs'
+
 import type { ClientInstallationMainContext } from './context'
 import { fsExists } from './install-cache'
 import { shouldAllowWindowsOnlyLaunch } from './platform'
@@ -106,6 +108,22 @@ export class ClientInstallationLauncher {
       )
     }
     return found
+  }
+
+  /** 1.6.49：WeGame / 英雄联盟 / 云顶是否已经在运行（顶栏 HARU 图标用，开着就不再启动） */
+  async getLauncherProcesses(): Promise<LauncherProcs | null> {
+    if (process.platform !== 'win32') return null
+    try {
+      const { stdout } = await execFileAsync('tasklist.exe', ['/FO', 'CSV', '/NH'], {
+        windowsHide: true,
+        timeout: 5000,
+        maxBuffer: 4 * 1024 * 1024
+      })
+      return parseLauncherProcs(stdout)
+    } catch (e) {
+      this._context.logger.warn('tasklist failed', e)
+      return null
+    }
   }
 
   /** 顶栏 Haru 图标：启动 WeGame（已开着时 WeGame 自己是单实例，会把已有窗口带到前面） */
