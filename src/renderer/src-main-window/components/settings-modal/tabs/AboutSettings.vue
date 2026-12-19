@@ -144,6 +144,7 @@
             </div>
             <div class="text-xs" v-if="sus.updateProgressInfo.phase === 'download-failed'">
               {{ t('settings.app.selfUpdate.updateProgress.downloadFailed') }}
+              <ExternalLink :href="HARU_DOWNLOAD_PAGE_URL">前往下载页手动更新</ExternalLink>
             </div>
           </NStep>
           <NStep>
@@ -334,6 +335,8 @@
 </template>
 
 <script setup lang="ts">
+import { HARU_DOWNLOAD_PAGE_URL } from '@shared/haru/download-page'
+import ExternalLink from '@renderer-shared/components/ExternalLink.vue'
 import SettingsRow from '@renderer-shared/components/SettingsRow.vue'
 import SettingsSection from '@renderer-shared/components/SettingsSection.vue'
 import { useInstance } from '@renderer-shared/shards'

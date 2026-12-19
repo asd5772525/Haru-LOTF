@@ -38,8 +38,16 @@
         <div class="markdown-container markdown-body" v-html="markdownHtmlText"></div>
       </NScrollbar>
       <div class="button-group">
-        <ExternalLink class="small-link" v-if="externalDownloadUrl" :href="externalDownloadUrl">
-          {{ t('notifications.updateModal.externalDownload') }}
+        <ExternalLink
+          class="small-link"
+          :class="{ 'dl-failed': updateProgressInfo?.phase === 'download-failed' }"
+          :href="HARU_DOWNLOAD_PAGE_URL"
+        >
+          {{
+            updateProgressInfo?.phase === 'download-failed'
+              ? '更新失败？前往下载页'
+              : '前往下载页'
+          }}
         </ExternalLink>
         <NCheckbox
           v-if="release.isNew && release.isUpdateSupported"
@@ -71,6 +79,7 @@
 
 <script setup lang="ts">
 import ExternalLink from '@renderer-shared/components/ExternalLink.vue'
+import { HARU_DOWNLOAD_PAGE_URL } from '@shared/haru/download-page'
 import { markdownIt } from '@renderer-shared/utils/markdown'
 import type { SelfUpdateReleaseInfo, UpdateProgressInfo } from '@shared/shards/self-update'
 import { useTranslation } from 'i18next-vue'
@@ -115,9 +124,6 @@ const updateButtonText = computed(() => {
   }
 })
 
-const externalDownloadUrl = computed(() => {
-  return props.release?.artifact?.downloadUrl ?? null
-})
 
 const show = defineModel<boolean>('show', { default: false })
 </script>
@@ -126,6 +132,11 @@ const show = defineModel<boolean>('show', { default: false })
 .para,
 .small-link {
   font-size: 13px;
+}
+
+.small-link.dl-failed {
+  color: var(--haru-warn, #f0b232);
+  font-weight: 600;
 }
 
 .markdown-container {
