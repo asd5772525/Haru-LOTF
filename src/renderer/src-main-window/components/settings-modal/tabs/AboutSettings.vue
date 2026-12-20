@@ -111,6 +111,25 @@
         </NFlex>
       </SettingsRow>
       <SettingsRow
+        data-sid="about.downloadPage"
+        label="下载页地址"
+        label-description="在线更新失败时「前往下载页」打开的地址。留空用默认（或发布说明里写的）。"
+        :label-width="400"
+      >
+        <NFlex align="center" :wrap="false" class="max-w-full justify-end">
+          <NInput
+            v-model:value="downloadPageDraft"
+            size="small"
+            class="w-64!"
+            clearable
+            :placeholder="downloadPageUrl"
+            @keyup.enter="saveDownloadPage"
+          />
+          <NButton size="small" secondary @click="saveDownloadPage">保存</NButton>
+          <ExternalLink class="text-xs" :href="downloadPageUrl">打开</ExternalLink>
+        </NFlex>
+      </SettingsRow>
+      <SettingsRow
         v-if="sus.updateProgressInfo"
         :label="t('settings.app.selfUpdate.updateProgress.label')"
         :label-description="t('settings.app.selfUpdate.updateProgress.description')"
@@ -144,7 +163,7 @@
             </div>
             <div class="text-xs" v-if="sus.updateProgressInfo.phase === 'download-failed'">
               {{ t('settings.app.selfUpdate.updateProgress.downloadFailed') }}
-              <ExternalLink :href="HARU_DOWNLOAD_PAGE_URL">前往下载页手动更新</ExternalLink>
+              <ExternalLink :href="downloadPageUrl">前往下载页手动更新</ExternalLink>
             </div>
           </NStep>
           <NStep>
@@ -335,7 +354,7 @@
 </template>
 
 <script setup lang="ts">
-import { HARU_DOWNLOAD_PAGE_URL } from '@shared/haru/download-page'
+import { useDownloadPage } from '@main-window/composables/useDownloadPage'
 import ExternalLink from '@renderer-shared/components/ExternalLink.vue'
 import SettingsRow from '@renderer-shared/components/SettingsRow.vue'
 import SettingsSection from '@renderer-shared/components/SettingsSection.vue'
@@ -363,6 +382,7 @@ import {
   useDialog
 } from 'naive-ui'
 import { computed, ref } from 'vue'
+import { useMessage } from 'naive-ui'
 
 import { openWhatsNew } from '@main-window/components/help/help-state'
 import { useUpdateActions } from '@main-window/composables/useUpdateActions'
@@ -373,6 +393,18 @@ import SettingsAdvanced from '../SettingsAdvanced.vue'
 import SavedSettings from '../storage-settings/SavedSettings.vue'
 import TaggedPlayers from '../storage-settings/TaggedPlayers.vue'
 
+const { url: downloadPageUrl, custom: customDownloadPage, setCustom: setCustomDownloadPage } =
+  useDownloadPage()
+const message = useMessage()
+const downloadPageDraft = ref(customDownloadPage.value)
+const saveDownloadPage = () => {
+  if (!setCustomDownloadPage(downloadPageDraft.value)) {
+    message.warning('地址需以 http:// 或 https:// 开头')
+    return
+  }
+  downloadPageDraft.value = customDownloadPage.value
+  message.success(customDownloadPage.value ? '下载页地址已保存' : '已恢复默认下载页')
+}
 const { t } = useTranslation()
 
 const as = useAppCommonStore()

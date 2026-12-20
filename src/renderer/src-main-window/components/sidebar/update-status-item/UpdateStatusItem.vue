@@ -92,7 +92,7 @@
         <ExternalLink
           v-if="status.kind === 'download-failed'"
           class="update-status-popover__dl"
-          :href="HARU_DOWNLOAD_PAGE_URL"
+          :href="downloadPageUrl"
           >前往下载页</ExternalLink
         >
         <NButton size="tiny" secondary @click="emit('cancel')">
@@ -113,7 +113,7 @@
 
 <script setup lang="ts">
 import ExternalLink from '@renderer-shared/components/ExternalLink.vue'
-import { HARU_DOWNLOAD_PAGE_URL } from '@shared/haru/download-page'
+import { useDownloadPage } from '@main-window/composables/useDownloadPage'
 import type { SelfUpdateReleaseInfo, UpdateProgressInfo } from '@shared/shards/self-update'
 import { formatSeconds } from '@shared/utils/format'
 import { ArrowDownload20Filled, ArrowSync20Filled, ArrowUp20Filled } from '@vicons/fluent'
@@ -123,6 +123,7 @@ import { computed } from 'vue'
 
 import type { UpdateStatusDisplay } from './status'
 
+const { url: downloadPageUrl } = useDownloadPage()
 const props = withDefaults(
   defineProps<{
     status: UpdateStatusDisplay

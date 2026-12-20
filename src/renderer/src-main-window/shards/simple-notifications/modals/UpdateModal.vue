@@ -41,7 +41,7 @@
         <ExternalLink
           class="small-link"
           :class="{ 'dl-failed': updateProgressInfo?.phase === 'download-failed' }"
-          :href="HARU_DOWNLOAD_PAGE_URL"
+          :href="downloadPageUrl"
         >
           {{
             updateProgressInfo?.phase === 'download-failed'
@@ -79,13 +79,14 @@
 
 <script setup lang="ts">
 import ExternalLink from '@renderer-shared/components/ExternalLink.vue'
-import { HARU_DOWNLOAD_PAGE_URL } from '@shared/haru/download-page'
+import { useDownloadPage } from '@main-window/composables/useDownloadPage'
 import { markdownIt } from '@renderer-shared/utils/markdown'
 import type { SelfUpdateReleaseInfo, UpdateProgressInfo } from '@shared/shards/self-update'
 import { useTranslation } from 'i18next-vue'
 import { NButton, NCheckbox, NModal, NScrollbar } from 'naive-ui'
 import { computed } from 'vue'
 
+const { url: downloadPageUrl } = useDownloadPage()
 const props = defineProps<{
   release: SelfUpdateReleaseInfo | null
   ignoreVersion: string | null

@@ -10,7 +10,6 @@ import { AutoGameflowMain } from '@main/shards/auto-gameflow'
 import { AutoMiscMain } from '@main/shards/auto-misc'
 import { AutoSelectMain } from '@main/shards/auto-select'
 import { ClientInstallationMain } from '@main/shards/client-installation'
-import { ConfigMigrateMain } from '@main/shards/config-migrate'
 import { ExtraAssetsMain } from '@main/shards/extra-assets'
 import { FeatureGatingMain } from '@main/shards/feature-gating'
 import { GameClientMain } from '@main/shards/game-client'
@@ -313,7 +312,6 @@ export function bootstrap() {
     manager.use(MobxUtilsMain)
 
     // connection & data provider shards
-    manager.use(ConfigMigrateMain)
     manager.use(SettingFactoryMain)
     manager.use(StorageMain)
 
