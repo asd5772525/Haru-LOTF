@@ -157,9 +157,32 @@ function writeCache(raw: CachedRaw) {
 /** 每次请求都带不同的参数，绕过 CDN 和浏览器缓存（腾讯 CDN 不支持带条件头的跨域预检） */
 const bust = (url: string) => `${url}?_=${Date.now()}`
 
+/**
+ * 1.6.51：连接 / TLS 断开（fetch 抛 TypeError）和 5xx 时重试，最多 3 次（等 1s、3s）。
+ * 4xx 不重试。每次重试都换新的 bust 参数。
+ */
+export async function fetchWithRetry(
+  make: () => Promise<Response>,
+  delays: number[] = [1000, 3000]
+): Promise<Response> {
+  for (let i = 0; ; i++) {
+    try {
+      const res = await make()
+      if (res.status >= 500 && i < delays.length) {
+        await new Promise((r) => setTimeout(r, delays[i]))
+        continue
+      }
+      return res
+    } catch (e) {
+      if (!(e instanceof TypeError) || i >= delays.length) throw e
+      await new Promise((r) => setTimeout(r, delays[i]))
+    }
+  }
+}
+
 async function fetchText(url: string, force = false) {
   // reload：浏览器给请求加 no-cache 头让 CDN 回源校验（浏览器自动加的头不会触发跨域预检）
-  const res = await fetch(bust(url), { cache: force ? 'reload' : 'no-store' })
+  const res = await fetchWithRetry(() => fetch(bust(url), { cache: force ? 'reload' : 'no-store' }))
   if (!res.ok) {
     throw new Error(`${res.status} ${url}`)
   }
@@ -174,7 +197,7 @@ function stampOf(res: Response) {
 }
 
 async function headStamp(url: string) {
-  const res = await fetch(bust(url), { method: 'HEAD', cache: 'no-store' })
+  const res = await fetchWithRetry(() => fetch(bust(url), { method: 'HEAD', cache: 'no-store' }))
   if (!res.ok) {
     throw new Error(`${res.status} ${url}`)
   }

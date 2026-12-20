@@ -125,6 +125,27 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
     w.setContentSize(cw, ch)
   }
 
+  /** 1.6.53：替补席模式前的窗口大小（贴合内容后再恢复） */
+  private _preBenchSize: { width: number; height: number } | null = null
+
+  /** 替补席：窗口高度贴合内容，宽度收窄；null = 恢复进入替补席前的大小。不写入设置 */
+  fitBench(height: number | null) {
+    const w = this._window
+    if (!w || w.isDestroyed()) return
+    if (height === null || !Number.isFinite(height)) {
+      if (this._preBenchSize) {
+        w.setContentSize(this._preBenchSize.width, this._preBenchSize.height)
+        this._preBenchSize = null
+      }
+      return
+    }
+    const [cw, ch] = w.getContentSize()
+    if (!this._preBenchSize) this._preBenchSize = { width: cw, height: ch }
+    const width = Math.min(this._preBenchSize.width, 300)
+    const h = Math.max(80, Math.min(520, Math.round(height)))
+    if (cw !== width || ch !== h) w.setContentSize(Math.max(AkariTftOverlayWindow.MIN_WIDTH, width), h)
+  }
+
   /** 窗口还没准备好时，准备好后要显示 */
   private _showWhenReady = false
 
@@ -378,6 +399,9 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
     this._ipc.onCall(this._namespace, 'open', () => this.open())
     this._ipc.onCall(this._namespace, 'setHoverControls', (_, value: boolean) =>
       this.setHoverControls(!!value)
+    )
+    this._ipc.onCall(this._namespace, 'fitBench', (_, height: number | null) =>
+      this.fitBench(height === null ? null : Number(height))
     )
     this._ipc.onCall(this._namespace, 'resizeTo', (_, width: number, height: number) =>
       this.resizeTo(Number(width), Number(height))

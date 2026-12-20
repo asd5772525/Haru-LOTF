@@ -65,7 +65,7 @@ export function playConnectSound(force = false) {
 }
 
 /**
- * 连接成功音效：英雄联盟客户端（LCU）连上、云顶客户端打开时各响一次（断线快速重连不重复响）。
+ * 连接成功音效：英雄联盟客户端（LCU）连上时响一次（断线快速重连不重复响；1.6.53 起云顶客户端打开不响）。
  * 只在主窗口调用一次（顶栏）。
  */
 export function useConnectChime(sources: { lcu: () => boolean; tft: () => boolean }) {
@@ -76,7 +76,8 @@ export function useConnectChime(sources: { lcu: () => boolean; tft: () => boolea
     if (r.play && connectSoundEnabled.value) playCue('connect')
   }
   watch(sources.lcu, (v) => step('lcu', !!v), { immediate: true })
-  watch(sources.tft, (v) => step('tft', !!v), { immediate: true })
+  // 1.6.53：云顶客户端打开不再单独播（跟 LCU 连接重复，太密）
+  void sources.tft
 }
 
 /** 云顶自动接受成功 */

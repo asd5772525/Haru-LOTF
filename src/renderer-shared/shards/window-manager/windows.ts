@@ -201,6 +201,11 @@ export class AkariTftOverlayWindow extends BaseAkariWindowRenderer<
   }
 
   /** 拖把手调整小窗大小 */
+  /** 1.6.53：替补席模式按内容高度贴合；null = 恢复原来的大小 */
+  fitBench(height: number | null) {
+    return this._context.ipc.call(MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW, 'fitBench', height)
+  }
+
   resizeTo(width: number, height: number) {
     return this._context.ipc.call(MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW, 'resizeTo', width, height)
   }

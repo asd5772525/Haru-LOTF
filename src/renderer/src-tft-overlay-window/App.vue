@@ -1,7 +1,7 @@
 <template>
   <!-- 1.6.42：云顶用设计 B（TftOverlayB.vue）；大乱斗推荐海克斯沿用原样式 -->
   <TftOverlayB v-if="!aram && !bench" />
-  <div v-else class="ov" :class="{ 'is-through': s.settings.clickThrough }">
+  <div v-else ref="ovEl" class="ov" :class="{ 'is-through': s.settings.clickThrough, 'is-bench': !!bench }">
     <!-- 1.6.46：大乱斗选人：我的英雄 + 替补席按掌盟胜率排序 -->
     <template v-if="bench">
       <div class="ov-head">
@@ -35,8 +35,8 @@
         <div v-if="!bench.rows.length" class="ovb-empty">替补席是空的</div>
       </div>
       <div class="ov-foot">
-        国服掌盟海克斯大乱斗胜率{{ bench.statDate ? ` · ${bench.statDate}` : '' }}{{
-          bench.total > bench.rows.length ? ` · 共 ${bench.total} 个，显示前 ${bench.rows.length}` : ''
+        掌盟胜率{{ bench.statDate ? ` · ${bench.statDate}` : '' }}{{
+          bench.total > bench.rows.length ? ` · 前 ${bench.rows.length}/${bench.total}` : ''
         }}
       </div>
     </template>
@@ -92,7 +92,7 @@
 import { useInstance } from '@renderer-shared/shards'
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import { useTftOverlayWindowStore } from '@renderer-shared/shards/window-manager/store'
-import { computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import TftOverlayB from './TftOverlayB.vue'
 
@@ -102,6 +102,35 @@ const wm = useInstance(WindowManagerRenderer)
 const aram = computed(() => s.settings.aramAugments)
 /** 1.6.46：大乱斗选人替补席胜率（优先） */
 const bench = computed(() => s.settings.aramBench)
+
+// 1.6.53：替补席模式窗口贴合内容高度（之前沿用云顶展开的高窗，下面透出别的窗口，看着串版）
+const ovEl = ref<HTMLElement | null>(null)
+let benchRo: ResizeObserver | null = null
+const fitBenchNow = () => {
+  const el = ovEl.value
+  if (!el || !bench.value) return
+  void wm.tftOverlayWindow.fitBench(Math.ceil(el.scrollHeight) + 2)
+}
+watch(
+  () => !!bench.value,
+  async (on, was) => {
+    benchRo?.disconnect()
+    benchRo = null
+    if (on) {
+      await nextTick()
+      fitBenchNow()
+      if (ovEl.value) {
+        benchRo = new ResizeObserver(() => fitBenchNow())
+        benchRo.observe(ovEl.value)
+      }
+    } else if (was) {
+      void wm.tftOverlayWindow.fitBench(null)
+    }
+  },
+  { immediate: true }
+)
+watch(() => bench.value?.rows.length, () => nextTick(fitBenchNow))
+onBeforeUnmount(() => benchRo?.disconnect())
 
 const toggleThrough = () => wm.tftOverlayWindow.setClickThrough(!s.settings.clickThrough)
 
@@ -141,13 +170,23 @@ const startResize = (e: PointerEvent) => {
 </script>
 
 <style>
+.ov.is-bench {
+  height: auto;
+  max-height: 100%;
+  background: rgba(13, 13, 15, 0.97);
+}
+.ov.is-bench .ova-body {
+  flex: 0 1 auto;
+  padding: 2px 6px 4px;
+}
 .ovb-row {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 3px 4px;
-  border-radius: 5px;
-  font-size: 12.5px;
+  gap: 6px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 18px;
 }
 .ovb-row.is-mine {
   background: rgba(212, 175, 55, 0.14);
@@ -160,8 +199,8 @@ const startResize = (e: PointerEvent) => {
   font-size: 11px;
 }
 .ovb-icon {
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   flex-shrink: 0;
   background: rgba(255, 255, 255, 0.08);

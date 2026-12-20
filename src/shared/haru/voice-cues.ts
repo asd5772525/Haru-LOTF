@@ -8,6 +8,17 @@ export type VoiceCue = 'connect' | 'update' | 'accept' | 'praise'
 /** 同一种提示两次之间的最小间隔（两个客户端差不多同时连上 / 两次接受事件） */
 export const CUE_DEDUPE_MS = 7_000
 
+/**
+ * 1.6.53：减少语音密度
+ * - 同一种提示的最小间隔按种类：连接 3 分钟、接受 30 秒、其它 7 秒；
+ * - 「连接成功」是最不重要的：30 秒内已有任何提示（如启动时的「哈鲁哥真帅」）就不播。
+ */
+export const CUE_DEDUPE_BY_KIND: Partial<Record<VoiceCue, number>> = {
+  connect: 180_000,
+  accept: 30_000
+}
+export const CONNECT_QUIET_MS = 30_000
+
 export interface CueQueue {
   /** 加入队列；返回是否真的排上了（被去重时 false） */
   push: (cue: VoiceCue, opts?: { force?: boolean }) => boolean
@@ -21,6 +32,7 @@ export function createCueQueue(
   dedupeMs = CUE_DEDUPE_MS
 ): CueQueue {
   const last = new Map<VoiceCue, number>()
+  let lastAny: number | null = null
   const queue: VoiceCue[] = []
   let running = false
 
@@ -45,10 +57,14 @@ export function createCueQueue(
     push(cue, opts = {}) {
       const t = now()
       const prev = last.get(cue)
-      if (!opts.force && prev != null && t - prev < dedupeMs) return false
+      const gap = CUE_DEDUPE_BY_KIND[cue] ?? dedupeMs
+      if (!opts.force && prev != null && t - prev < gap) return false
+      if (!opts.force && cue === 'connect' && (queue.length > 0 || (lastAny != null && t - lastAny < CONNECT_QUIET_MS)))
+        return false
       // 已经在排队等着播的同一种提示不再重复加
       if (!opts.force && queue.slice(1).includes(cue)) return false
       last.set(cue, t)
+      lastAny = t
       queue.push(cue)
       void run()
       return true

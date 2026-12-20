@@ -1,7 +1,8 @@
 import axios from 'axios'
 import { AxiosRetry } from 'axios-retry'
 
-const axiosRetry = require('axios-retry').default as AxiosRetry
+const axiosRetryModule = require('axios-retry')
+const axiosRetry = (axiosRetryModule.default ?? axiosRetryModule) as AxiosRetry
 
 export interface GtimgHeroListJs {
   hero: Hero[]
@@ -69,8 +70,10 @@ export class GtimgApi {
   }
 
   constructor() {
+    // 1.6.51：默认条件已覆盖网络 / TLS 断连（GET 幂等），加到 3 次并指数退避（原来立即重试）
     axiosRetry(this._http, {
-      retries: 2
+      retries: 3,
+      retryDelay: (n, e) => (axiosRetryModule.exponentialDelay ?? axiosRetryModule.default?.exponentialDelay)(n, e)
     })
   }
 

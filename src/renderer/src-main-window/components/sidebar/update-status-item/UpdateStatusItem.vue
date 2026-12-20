@@ -89,6 +89,12 @@
       </div>
 
       <div v-if="status.kind !== 'available'" class="update-status-popover__actions">
+        <ExternalLink
+          v-if="status.kind === 'download-failed'"
+          class="update-status-popover__dl"
+          :href="downloadPageUrl"
+          >前往下载页</ExternalLink
+        >
         <NButton size="tiny" secondary @click="emit('cancel')">
           {{ t('settings.app.selfUpdate.cancelUpdate') }}
         </NButton>
@@ -106,6 +112,8 @@
 </template>
 
 <script setup lang="ts">
+import ExternalLink from '@renderer-shared/components/ExternalLink.vue'
+import { useDownloadPage } from '@main-window/composables/useDownloadPage'
 import type { SelfUpdateReleaseInfo, UpdateProgressInfo } from '@shared/shards/self-update'
 import { formatSeconds } from '@shared/utils/format'
 import { ArrowDownload20Filled, ArrowSync20Filled, ArrowUp20Filled } from '@vicons/fluent'
@@ -115,6 +123,7 @@ import { computed } from 'vue'
 
 import type { UpdateStatusDisplay } from './status'
 
+const { url: downloadPageUrl } = useDownloadPage()
 const props = withDefaults(
   defineProps<{
     status: UpdateStatusDisplay
@@ -197,6 +206,10 @@ const progressRailColor = 'color-mix(in oklch, var(--update-status-accent) 24%, 
 </script>
 
 <style scoped>
+.update-status-popover__dl {
+  font-size: 12px;
+  margin-right: auto;
+}
 .update-status-item {
   --update-status-accent: var(--color-akari-700);
 

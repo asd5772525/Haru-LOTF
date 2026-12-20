@@ -1,8 +1,9 @@
 # 自用版发布流程（只构建 Windows x64）
 #
 # 用法：把代码推送到 main 分支即可，不需要打标签。
-#   1. 版本号 = package.json 的版本；该版本已发布过则自动取已发布最高版本 +1（例如已有 v1.6.11 → 1.6.12）
-#      这样版本号只增不减，已安装的旧版一定能检测到更新
+#   1. 版本号 = package.json 的版本。1.6.52 起：推送时如果这个版本已经发过，跳过发版（不再自动 +1，
+#      避免安装后显示的版本和 CHANGELOG 对不上，例如 1.6.47 被打成 v1.6.48）。
+#      手动 Run workflow 时仍沿用旧规则：已发过就取已发布最高版本 +1。
 #   2. 写入你的仓库名（在线更新和远程配置都从这个仓库读取）
 #   3. 检查（类型检查 + 单元测试，Linux）和打包（Windows）同时跑，都通过后才发布 GitHub Release
 #      依赖装好后会缓存，下次只要 yarn.lock 没变就跳过安装
@@ -31,9 +32,50 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # 1.6.52：先定版本号，决定这次要不要发版
+  guard:
+    name: Version guard
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs')
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'))
+          const [major, minor, patch] = pkg.version.split('.').map(Number)
+          const tags = require('node:child_process')
+            .execSync('git ls-remote --tags origin', { encoding: 'utf8' })
+            .split('\n')
+            .map((l) => l.match(/refs\/tags\/v(\d+)\.(\d+)\.(\d+)$/))
+            .filter((m) => m && Number(m[1]) === major && Number(m[2]) === minor)
+            .map((m) => Number(m[3]))
+          const exists = tags.includes(patch)
+          let version = pkg.version
+          let release = true
+          if (exists && process.env.EVENT === 'push') {
+            release = false
+            console.log(`::warning::v${version} 已发布过，这次推送不发版。要发新版请先改 package.json 的 version（并在 CHANGELOG 写对应一节）。`)
+          } else if (exists) {
+            const highest = Math.max(...tags)
+            version = `${major}.${minor}.${highest + 1}`
+            console.log(`::warning::手动发版：v${pkg.version} 已存在，改用 ${version}（CHANGELOG 里没有这一节时发布说明会列提交记录）`)
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\nrelease=${release}\n`)
+          console.log('version', version, 'release', release)
+          NODE
+
   # 类型检查 + 单元测试：放在 Linux 上和 Windows 打包同时跑（Linux 机器起得快、文件读写也快）
   check:
     name: Type check & tests
+    needs: guard
+    if: needs.guard.outputs.release == 'true'
     runs-on: ubuntu-latest
     env:
       NODE_OPTIONS: --max-old-space-size=4096
@@ -71,6 +113,8 @@ jobs:
   # 打包：不再重复做类型检查（check 任务已经做了）
   build:
     name: Build Windows x64
+    needs: guard
+    if: needs.guard.outputs.release == 'true'
     runs-on: windows-2022
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -114,6 +158,8 @@ jobs:
       - name: Set version and update repository
         id: version
         shell: bash
+        env:
+          HARU_VERSION: ${{ needs.guard.outputs.version }}
         run: |
           node <<'NODE'
           const fs = require('node:fs')
@@ -121,18 +167,9 @@ jobs:
           const run = process.env.GITHUB_RUN_NUMBER
           const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'))
 
-          // 版本号 = package.json 的版本；如果这个版本已经发过，就在已发布的最高版本上 +1
-          const [major, minor, patch] = pkg.version.split('.').map(Number)
-          const tags = require('node:child_process')
-            .execSync('git ls-remote --tags origin', { encoding: 'utf8' })
-            .split('\n')
-            .map((l) => l.match(/refs\/tags\/v(\d+)\.(\d+)\.(\d+)$/))
-            .filter((m) => m && Number(m[1]) === major && Number(m[2]) === minor)
-            .map((m) => Number(m[3]))
-          const highest = tags.length ? Math.max(...tags) : -1
-          const next = patch > highest ? patch : highest + 1
+          // 版本号由 guard 任务决定（1.6.52）
           void run
-          pkg.version = `${major}.${minor}.${next}`
+          pkg.version = process.env.HARU_VERSION
           fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n')
           fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${pkg.version}\n`)
           console.log('version', pkg.version)

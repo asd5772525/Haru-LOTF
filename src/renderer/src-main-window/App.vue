@@ -9,6 +9,7 @@
     <SettingsModal v-model:show="isShowingSettingModal" v-model:tab-name="settingModelTab" />
     <MainWindowCloseConfirmModal />
     <FirstRunGate />
+    <VersionPraiseGate />
     <HelpModals />
     <HaruToasts />
 
@@ -59,6 +60,7 @@
 
 <script setup lang="ts">
 import FirstRunGate from './components/FirstRunGate.vue'
+import VersionPraiseGate from './components/VersionPraiseGate.vue'
 import DisconnectedHome from '@main-window/views/home/DisconnectedHome.vue'
 import { useDisconnectedHomeGate } from '@main-window/views/home/use-disconnected-home'
 import HaruToasts from '@renderer-shared/components/haru-hints/HaruToasts.vue'
