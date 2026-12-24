@@ -1,0 +1,81 @@
+# 定时检查腾讯云顶资料库（game.gtimg.cn）的数据结构是否变了
+#
+# 每 6 小时下载一次 chess/race/job/equip/hex 和阵容 lineup_total.json，
+# 用软件里同一份解析代码（src/shared/tft/tencent-data.ts）跑一遍校验：
+# 数量为 0、字段丢失、阵容英雄/装备对不上棋子表等情况会让这个任务失败（GitHub 会发邮件提醒）。
+# 1.6.43：阵容数量低于 19 套（2026-12-18 实测 32 套的约 60%）也算失败；
+# 比上次通过时少了 30% 以上出黄色 ::warning::（不失败）。「上次通过的数量」用 actions/cache 在几次运行之间保存，
+# 缓存没有时用仓库里的 scripts/tft-data-baseline.json。
+# 只做检查，不会发版；软件本身会在运行时自动同步最新数据。
+
+name: TFT data check
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Download Tencent data
+        run: |
+          mkdir -p tft-data && cd tft-data
+          t=$(date +%s)
+          base=https://game.gtimg.cn/images/lol/act/img/tft/js
+          # 1.6.51：12-17~12-19 连续出现 SSL 断连（curl exit 35），--retry 默认不重试这类错误，
+          # 加 --retry-all-errors；外层再包一层：整轮失败后等 20s 重来，最多 3 轮。
+          dl() {
+            local out=$1 url=$2 n
+            for n in 1 2 3; do
+              if curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --retry-max-time 120 \
+                   --connect-timeout 15 --max-time 60 -o "$out" "$url"; then
+                return 0
+              fi
+              echo "::warning::$out 第 $n 轮下载失败，20 秒后重试"
+              sleep 20
+            done
+            echo "::error::$out 下载失败（3 轮）"
+            return 1
+          }
+          for f in chess race job equip hex; do
+            dl "$f.js" "$base/$f.js?_=$t"
+            # 只用于日志，失败不影响
+            echo "$f.js: $(curl -fsSI --retry 3 --retry-all-errors --max-time 30 "$base/$f.js?_=$t" | grep -i '^last-modified' | tr -d '\r' || true)"
+          done
+          dl lineup_total.json \
+            "https://game.gtimg.cn/images/lol/act/tftzlkauto/json/totalLineupJson/lineup_total.json?_=$t"
+          ls -la
+
+      - name: Restore last passed counts
+        uses: actions/cache/restore@v4
+        with:
+          path: tft-data-state
+          key: tft-data-last-pass-${{ github.run_id }}
+          restore-keys: |
+            tft-data-last-pass-
+
+      - name: Validate parsing
+        run: |
+          # 只需要 esbuild 打包，不装整套依赖
+          npx --yes esbuild@0.25.12 scripts/tft-data-check.ts --bundle --platform=node --outfile=out/tft-data-check.cjs --log-level=warning
+          node out/tft-data-check.cjs tft-data --state tft-data-state/last-pass.json --baseline scripts/tft-data-baseline.json
+
+      # 只有校验通过才保存（失败时保留上一次通过的数量）
+      - name: Save last passed counts
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: tft-data-state
+          key: tft-data-last-pass-${{ github.run_id }}
