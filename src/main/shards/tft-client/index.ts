@@ -39,6 +39,8 @@ import { TftScreenClicker } from './screen-click'
 const execFileAsync = util.promisify(cp.execFile)
 
 const SCAN_INTERVAL = 10_000
+const PROC_CHECK_IDLE_MS = 2_500
+const PROC_CHECK_RUNNING_MS = 10_000
 const POLL_INTERVAL = 1_000
 const ACCEPT_COOLDOWN = 8_000
 const LOG_POLL_INTERVAL = 300
@@ -143,7 +145,10 @@ export class TftClientMain implements IAkariShardInitDispose {
 
   async onInit() {
     this._ipc.onCall(TftClientMain.id, 'getStatus', () => this.getStatus())
-    this._ipc.onCall(TftClientMain.id, 'rescan', () => this._scan())
+    this._ipc.onCall(TftClientMain.id, 'rescan', async () => {
+      await this._checkTftProcess()
+      return this._scan()
+    })
 
     if (process.platform !== 'win32') return
     // 1.6.41：截图默认只在内存里；诊断开关关着时删掉旧版本无条件存下的画面，之后关掉开关也删
@@ -158,6 +163,21 @@ export class TftClientMain implements IAkariShardInitDispose {
     this._scanTimer = setInterval(() => void this._scan(), SCAN_INTERVAL)
     this._pollTimer = setInterval(() => void this._poll(), POLL_INTERVAL)
     this._logTimer = setInterval(() => void this._pollLog(), LOG_POLL_INTERVAL)
+    void this._checkTftProcess()
+    this._scheduleProcCheck()
+  }
+
+  // 1.6.55：云顶进程单独快查——没开时每 2.5 秒一次（原来跟 10 秒的完整扫描走，首页「扫描中」要等十几秒），
+  // 开着时每 10 秒确认一次；刚发现开了立刻做一次完整扫描接上本地 API
+  private _procTimer: NodeJS.Timeout | null = null
+  private _scheduleProcCheck() {
+    const running = !!this._windowManager.state.tftClientRunning
+    this._procTimer = setTimeout(async () => {
+      const was = !!this._windowManager.state.tftClientRunning
+      await this._checkTftProcess()
+      if (!was && this._windowManager.state.tftClientRunning) void this._scan()
+      this._scheduleProcCheck()
+    }, running ? PROC_CHECK_RUNNING_MS : PROC_CHECK_IDLE_MS)
   }
 
   private _saveFramesDispose: (() => void) | null = null
@@ -165,6 +185,7 @@ export class TftClientMain implements IAkariShardInitDispose {
   async onDispose() {
     this._saveFramesDispose?.()
     if (this._scanTimer) clearInterval(this._scanTimer)
+    if (this._procTimer) clearTimeout(this._procTimer)
     if (this._pollTimer) clearInterval(this._pollTimer)
     if (this._apiAcceptTimer) clearTimeout(this._apiAcceptTimer)
     this._accept.cancel('app exit')
@@ -376,7 +397,7 @@ export class TftClientMain implements IAkariShardInitDispose {
     if (this._scanning) return
     this._scanning = true
     try {
-      void this._checkTftProcess()
+      // 进程检查由 _scheduleProcCheck 单独跑（1.6.55）
       // 云顶开着、自动接受开着：备一份会话（只在开火时现取失败才用）
       if (
         this._autoGameflow.settings.autoAcceptEnabled &&

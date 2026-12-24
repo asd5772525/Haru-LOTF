@@ -1,6 +1,6 @@
 <template>
   <!-- 1.6.39 未连接默认页（设计稿 A）：两个客户端都没连上时盖住两个世界的主内容区 -->
-  <section class="dh" :class="{ 'is-compact': compact, 'is-tiny': tiny }" aria-label="等待游戏客户端">
+  <section class="dh" :class="{ 'is-compact': compact, 'is-tiny': tiny }" :style="{ '--dh-t': `${SWEEP_S}s`, '--dh-lcu-d': `${LCU_HIT_S}s`, '--dh-tft-d': `${TFT_HIT_S}s` }" aria-label="等待游戏客户端">
     <!-- 右侧：海克斯宝石 + 扫描环 + 两个客户端探针（窄窗口隐藏） -->
     <div class="dh__art" aria-hidden="true">
       <div class="dh__art-box">
@@ -48,13 +48,13 @@
           </g>
           <!-- 两个客户端探针 -->
           <g transform="rotate(-48)">
-            <g :class="['dh__probe-dot', `is-${lcu.tone}`]">
+            <g :class="['dh__probe-dot', 'dh__probe-dot--lcu', `is-${lcu.tone}`]">
               <circle cy="-212" r="5" />
               <circle class="dh__pulse" cy="-212" r="11" fill="none" />
             </g>
           </g>
           <g transform="rotate(132)">
-            <g :class="['dh__probe-dot', `is-${tft.tone}`]">
+            <g :class="['dh__probe-dot', 'dh__probe-dot--tft', `is-${tft.tone}`]">
               <circle cy="-212" r="5" />
               <circle class="dh__pulse" cy="-212" r="11" fill="none" />
             </g>
@@ -76,25 +76,25 @@
         <p class="dh__lead">英雄联盟或云顶之弈一启动，Haru 会自动识别并连接，不需要任何设置。</p>
 
         <div class="dh__clients">
-          <div class="dh__client">
+          <div class="dh__client dh__client--lcu" :class="`is-${lcu.tone}`">
             <div class="dh__mk">LOL</div>
             <div class="dh__client-text">
               <div class="dh__client-name">英雄联盟客户端</div>
               <div class="dh__client-sub">海克斯大乱斗 · 匹配 / 排位</div>
             </div>
             <div class="dh__st" :class="`is-${lcu.tone}`">
-              <span>{{ lcu.text }}</span>
+              <span class="dh__st-text"><i class="dh__st-dot" />{{ lcu.text }}</span>
               <span class="dh__bar" :class="{ 'is-on': lcu.scanning }" />
             </div>
           </div>
-          <div class="dh__client">
+          <div class="dh__client dh__client--tft" :class="`is-${tft.tone}`">
             <div class="dh__mk">TFT</div>
             <div class="dh__client-text">
               <div class="dh__client-name">云顶之弈客户端</div>
               <div class="dh__client-sub">独立客户端 · 也支持从英雄联盟进入</div>
             </div>
             <div class="dh__st" :class="`is-${tft.tone}`">
-              <span>{{ tft.text }}</span>
+              <span class="dh__st-text"><i class="dh__st-dot" />{{ tft.text }}</span>
               <span class="dh__bar" :class="{ 'is-on': tft.scanning }" />
             </div>
           </div>
@@ -236,6 +236,12 @@
 </template>
 
 <script setup lang="ts">
+// 1.6.55：雷达一圈 = 一次扫描周期。扫描线（起始 45°，顺时针）扫到探针时，探针闪一下、对应卡片的进度条走满并亮一下
+const SWEEP_S = 4
+const hitAt = (deg: number) => +((((deg - 45) % 360) + 360) % 360 / 360 * SWEEP_S).toFixed(3)
+const LCU_HIT_S = hitAt(-48)
+const TFT_HIT_S = hitAt(132)
+
 import { vTip } from '@renderer-shared/components/haru-hints/tip'
 import { toast } from '@renderer-shared/components/haru-hints/toast'
 import { useInstance } from '@renderer-shared/shards'
@@ -518,7 +524,7 @@ onMounted(async () => {
   overflow: visible;
 }
 .dh__sweep {
-  animation: dh-spin 7s linear infinite;
+  animation: dh-spin var(--dh-t, 4s) linear infinite;
 }
 .dh__dash {
   animation: dh-spin 90s linear infinite reverse;
@@ -538,7 +544,7 @@ onMounted(async () => {
   stroke-opacity: 0.5;
   transform-box: fill-box;
   transform-origin: center;
-  animation: dh-pulse 2.4s ease-out infinite;
+  animation: dh-ping var(--dh-t, 4s) linear infinite;
 }
 .dh__probe {
   position: absolute;
@@ -706,16 +712,65 @@ onMounted(async () => {
   overflow: hidden;
   background: rgba(255, 255, 255, 0.07);
 }
+/* 1.6.55：进度条和雷达同一周期——扫描线扫到这个客户端的探针时正好走满 */
 .dh__bar.is-on::after {
   content: '';
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 38%;
+  inset: 0;
   border-radius: 2px;
-  background: linear-gradient(90deg, transparent, var(--la-warn), transparent);
-  animation: dh-scan 1.8s ease-in-out infinite;
+  transform-origin: left center;
+  background: linear-gradient(90deg, rgba(232, 182, 74, 0.15), var(--la-warn));
+  box-shadow: 0 0 6px rgba(232, 182, 74, 0.6);
+  animation: dh-fill var(--dh-t, 4s) linear infinite;
+}
+.dh__client.is-scan,
+.dh__client.is-warn {
+  animation: dh-card-hit var(--dh-t, 4s) linear infinite;
+}
+.dh__probe.is-scan,
+.dh__probe.is-warn {
+  animation: dh-probe-hit var(--dh-t, 4s) linear infinite;
+}
+.dh__client.dh__client--lcu,
+.dh__probe.dh__probe--lcu,
+.dh__client--lcu .dh__bar.is-on::after,
+.dh__probe-dot--lcu .dh__pulse {
+  animation-delay: calc(var(--dh-lcu-d, 0s) - var(--dh-t, 4s));
+}
+.dh__client.dh__client--tft,
+.dh__probe.dh__probe--tft,
+.dh__client--tft .dh__bar.is-on::after,
+.dh__probe-dot--tft .dh__pulse {
+  animation-delay: calc(var(--dh-tft-d, 0s) - var(--dh-t, 4s));
+}
+.dh__client.is-ok {
+  border-color: rgba(79, 209, 165, 0.45);
+  background: linear-gradient(90deg, rgba(20, 40, 34, 0.85), rgba(17, 17, 21, 0.75));
+}
+.dh__client {
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+.dh__client.is-scan .dh__mk,
+.dh__client.is-warn .dh__mk {
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.12), 0 0 14px rgba(212, 175, 55, 0.12);
+}
+.dh__client.is-ok .dh__mk {
+  color: var(--la-ok);
+  border-color: rgba(79, 209, 165, 0.5);
+}
+.dh__st-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dh__st-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor;
 }
 .dh__st.is-ok .dh__bar {
   background: rgba(79, 209, 165, 0.6);
@@ -1148,6 +1203,58 @@ button.dh__foot-item:not(:disabled):hover {
   100% {
     transform: scale(2);
     opacity: 0;
+  }
+}
+@keyframes dh-fill {
+  0% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  96% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+@keyframes dh-ping {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.95;
+  }
+  30% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+@keyframes dh-card-hit {
+  0%,
+  100% {
+    border-color: rgba(232, 182, 74, 0.6);
+    box-shadow: 0 0 16px rgba(232, 182, 74, 0.12);
+  }
+  12%,
+  92% {
+    border-color: var(--dh-line);
+    box-shadow: none;
+  }
+}
+@keyframes dh-probe-hit {
+  0%,
+  100% {
+    border-color: rgba(63, 208, 194, 0.7);
+    box-shadow: 0 0 12px rgba(63, 208, 194, 0.35);
+  }
+  25%,
+  90% {
+    border-color: rgba(232, 182, 74, 0.28);
+    box-shadow: none;
   }
 }
 @keyframes dh-scan {

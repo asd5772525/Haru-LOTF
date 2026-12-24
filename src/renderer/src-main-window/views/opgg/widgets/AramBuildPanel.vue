@@ -4,7 +4,7 @@
     头部 → 推荐出装 → 符文·技能 → 海克斯强化 → 搭配建议；窗口 ≥1100px 两列，右列（海克斯）跟随滚动。
     一次只显示一个来源（国服掌盟 / OP.GG）。
   -->
-  <div ref="rootEl" class="bpw"><div class="bp" :class="{ 'is-wide': wide }">
+  <div ref="rootEl" class="bpw"><div class="bp" :class="{ 'is-wide': wide, 'is-xwide': xwide }">
     <!-- 没有英雄 / 选人里数据还是上一个英雄 -->
     <section v-if="!targetChampionId" class="card">
       <div class="empty">
@@ -336,12 +336,27 @@
           </div>
         </div>
         <div v-else-if="!augTotal" class="meta">掌盟暂无{{ championName }}的海克斯数据</div>
-        <div v-else class="ags">
+        <!-- 1.6.55：S 级速览——三个品质的 S 级放一排，一眼看完 -->
+        <div v-if="!augLoading && sTierAugs.length" class="sq">
+          <span class="sq__h">S 级速览</span>
+          <span
+            v-for="a in sTierAugs"
+            :key="a.id"
+            class="sq__c"
+            :class="`is-${a.rarity}`"
+            v-tip="augTip(a.id, a.pickRate, a.tierLetter)"
+          >
+            <span class="ai"><LcuImage v-if="augIcon(a.id)" :src="augIcon(a.id)!" /></span>
+            <span class="sq__n">{{ augName(a.id) }}</span>
+          </span>
+        </div>
+        <div v-if="!augLoading && augTotal" class="ags">
           <div v-for="g in augGroups" :key="g.rarity" class="ag" :class="`is-${g.rarity}`">
             <div class="agh">
               <span class="rb" />{{ g.label }}<span class="sp" />
+              <span v-if="xwide" class="meta">{{ g.rows.length }} 个</span>
               <button
-                v-if="g.rows.length > 5"
+                v-if="!xwide && g.rows.length > 5"
                 type="button"
                 class="linkbtn"
                 @click="openGroups[g.rarity] = !openGroups[g.rarity]"
@@ -351,10 +366,10 @@
             </div>
             <div v-if="!g.rows.length" class="meta ar">掌盟暂无</div>
             <div
-              v-for="(a, k) in openGroups[g.rarity] ? g.rows : g.rows.slice(0, 6)"
+              v-for="(a, k) in xwide || openGroups[g.rarity] ? g.rows : g.rows.slice(0, 6)"
               :key="a.id"
               class="ar"
-              :class="{ x6: k === 5 && !openGroups[g.rarity], 'is-hot': pairing.get(a.id)?.hot }"
+              :class="{ x6: !xwide && k === 5 && !openGroups[g.rarity], 'is-hot': pairing.get(a.id)?.hot }"
               v-tip="augTip(a.id, a.pickRate, a.tierLetter)"
             >
               <span class="tr" :class="`t${a.tierLetter}`">{{ a.tierLetter }}</span>
@@ -448,6 +463,8 @@ const { setRunes } = useLoadout()
 const rootEl = ref<HTMLElement>()
 const { width } = useElementSize(rootEl)
 const wide = computed(() => width.value >= 980)
+// 1.6.55：宽屏（≥1240）改两列：左边头部 + 出装 + 符文，右边整列海克斯（全部展开、置顶跟随、内部滚动）
+const xwide = computed(() => width.value >= 1240)
 
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`
 const pct0 = (v: number) => `${(v * 100).toFixed(0)}%`
@@ -688,6 +705,11 @@ const {
   nameOf: augName
 } = useAramAugmentPicks(targetChampionId, opggCtx)
 const openGroups = reactive<Record<string, boolean>>({})
+const sTierAugs = computed(() =>
+  augGroups.value
+    .flatMap((g) => g.rows.filter((r) => r.tierLetter === 'S').map((r) => ({ ...r, rarity: g.rarity })))
+    .slice(0, 18)
+)
 const maxPick = (rows: { pickRate: number }[]) => Math.max(0.0001, ...rows.map((r) => r.pickRate))
 const augIcon = (id: number) => resources.augments.display(id)?.iconPath ?? null
 
@@ -1523,5 +1545,105 @@ const SKILL_ROWS = ['Q', 'W', 'E', 'R']
   justify-content: center;
   color: var(--gold-3);
   font-size: 16px;
+}
+
+/* ---------- 1.6.55 宽屏两列 ---------- */
+.bp.is-xwide .bp__grid {
+  grid-template-columns: minmax(0, 1fr) clamp(380px, 34cqi, 560px);
+  grid-template-rows: auto 1fr;
+}
+.bp.is-xwide .bp__head {
+  grid-column: 1;
+  grid-row: 1;
+}
+.bp.is-xwide .col {
+  grid-column: 1;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-width: 0;
+}
+.bp.is-xwide .card--aug {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  position: sticky;
+  top: 0;
+  max-height: calc(100vh - 118px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.bp.is-xwide .card--aug .ags {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 2px;
+  scrollbar-width: thin;
+}
+.bp.is-xwide .card--aug .agh {
+  position: sticky;
+  top: -6px;
+  z-index: 1;
+  padding-top: 6px;
+  margin-top: -6px;
+  background: #151517;
+}
+.bp.is-xwide .card--aug .hide-narrow {
+  display: none;
+}
+/* 左列符文卡片：宽屏回到横排，不再竖着堆 */
+.bp.is-xwide .loadout {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+}
+.bp.is-xwide .loadout .vsep {
+  display: block;
+}
+.bp.is-xwide .loadout__st {
+  margin-left: auto;
+}
+/* S 级速览 */
+.sq {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: -2px 0 10px;
+  padding: 8px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, rgba(212, 175, 55, 0.1), rgba(212, 175, 55, 0.02));
+  border: 1px solid rgba(212, 175, 55, 0.18);
+}
+.sq__h {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--gold-1);
+  margin-right: 4px;
+}
+.sq__c {
+  --aic: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px 0 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.sq__c.is-kPrismatic {
+  border-color: rgba(143, 123, 255, 0.4);
+}
+.sq__c.is-kGold {
+  border-color: rgba(216, 178, 90, 0.4);
+}
+.sq__c .ai {
+  border-radius: 50%;
+  overflow: hidden;
 }
 </style>

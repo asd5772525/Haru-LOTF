@@ -14,7 +14,8 @@ let users = 0
 let timer: ReturnType<typeof setInterval> | null = null
 let ipcRef: AkariIpcRenderer | null = null
 
-const POLL_MS = 3000
+// 1.6.55：3 秒 → 1.5 秒，首页状态跟得上主进程的快查
+const POLL_MS = 1500
 
 async function refresh() {
   if (!ipcRef) return

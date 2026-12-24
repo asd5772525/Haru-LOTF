@@ -1,7 +1,8 @@
 <template>
-  <!-- 1.6.54：英雄榜与出装页同宽 1100；英雄榜上方加本版前五 -->
+  <!-- 1.6.55：英雄榜 1100；出装页放宽到 1680（宽屏两列，海克斯整列在右） -->
   <div
-    class="relative mx-auto flex w-full max-w-[1100px] flex-col px-2 pt-1 pb-2"
+    class="relative mx-auto flex w-full flex-col px-2 pt-1 pb-2"
+    :class="currentTab === 'champions' ? 'max-w-[1100px]' : 'max-w-[1680px]'"
   >
     <OpggTabAndFilters class="mb-1" />
     <!-- 1.6.54：英雄榜上方「本版前五」卡片，页面不再只有一张窄表 -->
