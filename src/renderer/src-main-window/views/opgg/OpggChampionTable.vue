@@ -43,7 +43,7 @@ import { useChampionNameMatch } from '@main-window/composables/useChampionNameMa
 
 import { championFilterText } from './champion-filter'
 import { useOpgg } from './context'
-import { getTierTextColorClass } from './utils/theme'
+import { getTierRingColorClass, getTierTextColorClass } from './utils/theme'
 
 const { t } = useTranslation()
 
@@ -52,6 +52,37 @@ const filterText = championFilterText
 const lcs = useLeagueClientStore()
 
 const { mode, position, champions, isLoading, cancel, setTab } = useOpgg()
+
+// 1.6.54：梯队用色块徽章；胜率 / 登场率带细条，表格不再一片同色数字
+const tierBadge = (tier: number | null | undefined, text: string) => {
+  if (text === '-') return <span class="opacity-50">-</span>
+  return (
+    <span
+      class={[
+        'inline-block min-w-[30px] rounded px-1.5 py-[1px] text-[12px] font-bold ring-1 ring-inset bg-white/5',
+        getTierTextColorClass(tier),
+        getTierRingColorClass(tier)
+      ]}
+    >
+      {text === 'OP' ? 'OP' : `T${text}`}
+    </span>
+  )
+}
+
+const winColor = (r: number) => (r >= 0.53 ? 'bg-[#6fdc8c]' : r < 0.48 ? 'bg-[#ff7a7a]' : 'bg-white/45')
+const winBarWidth = (r: number) => Math.max(4, Math.min(100, ((r - 0.44) / 0.14) * 100))
+const maxPick = computed(() =>
+  Math.max(0.0001, ...(champions.value?.data ?? []).map((c) => c.average_stats?.pick_rate || 0))
+)
+const pickBarWidth = (r: number) => Math.max(4, Math.min(100, (r / maxPick.value) * 100))
+const rateCell = (r: number, width: number, color: string) => (
+  <div class="mx-auto flex w-[104px] flex-col items-end gap-[3px]">
+    <span class="text-[13px] tabular-nums">{`${(r * 100).toFixed(2)}%`}</span>
+    <span class="block h-[3px] w-full overflow-hidden rounded bg-white/8">
+      <span class={['block h-full rounded', color]} style={{ width: `${width}%` }} />
+    </span>
+  </div>
+)
 
 const columns: DataTableColumns<OpggChampionItem> = [
   {
@@ -89,8 +120,8 @@ const columns: DataTableColumns<OpggChampionItem> = [
     render: (row) => {
       return (
         <div class="flex items-center overflow-hidden">
-          <ChampionIcon round class="size-7! shrink-0" championId={row.id} />
-          <div class="ml-2 min-w-0 truncate text-left text-[13px] text-black/80 dark:text-white/80">
+          <ChampionIcon round class="size-8! shrink-0" championId={row.id} />
+          <div class="ml-2.5 min-w-0 truncate text-left text-[13.5px] font-medium text-black/85 dark:text-white/90">
             {lcs.gameData.championName(row.id)}
           </div>
         </div>
@@ -123,11 +154,7 @@ const columns: DataTableColumns<OpggChampionItem> = [
           tierText = '-'
         }
 
-        return (
-          <span class={getTierTextColorClass(positionData?.stats?.tier_data?.tier)}>
-            {tierText}
-          </span>
-        )
+        return tierBadge(positionData?.stats?.tier_data?.tier, tierText)
       }
 
       let tierText: string
@@ -141,14 +168,14 @@ const columns: DataTableColumns<OpggChampionItem> = [
         tierText = '-'
       }
 
-      return <span class={getTierTextColorClass(row.average_stats?.tier)}>{tierText}</span>
+      return tierBadge(row.average_stats?.tier, tierText)
     }
   },
   {
     title: () => t('opgg.championTable.columns.winRate'),
     key: 'winRate',
     align: 'center',
-    width: 76,
+    width: 130,
     className: 'text-[13px] dark:text-white/80 text-black/80',
     sorter: (a, b) => {
       if (mode.value === 'ranked') {
@@ -189,7 +216,7 @@ const columns: DataTableColumns<OpggChampionItem> = [
       }
 
       if (row.average_stats.win_rate) {
-        return `${(row.average_stats.win_rate * 100).toFixed(2)}%`
+        return rateCell(row.average_stats.win_rate, winBarWidth(row.average_stats.win_rate), winColor(row.average_stats.win_rate))
       }
 
       if (mode.value === 'arena' && row.average_stats.win && row.average_stats.play) {
@@ -203,7 +230,7 @@ const columns: DataTableColumns<OpggChampionItem> = [
     title: () => t('opgg.championTable.columns.pickRate'),
     key: 'pickRate',
     align: 'center',
-    width: 86,
+    width: 130,
     sorter: (a, b) => {
       if (mode.value === 'ranked' && position.value !== 'none') {
         const aPosition = a.positions?.find(
@@ -236,7 +263,7 @@ const columns: DataTableColumns<OpggChampionItem> = [
         return '-'
       }
 
-      return `${(row.average_stats.pick_rate * 100).toFixed(2)}%`
+      return rateCell(row.average_stats.pick_rate, pickBarWidth(row.average_stats.pick_rate), 'bg-[#d4af37]/70')
     }
   }
 ]

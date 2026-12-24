@@ -1060,6 +1060,17 @@ const goMe = () => {
 .me__text small {
   white-space: nowrap;
 }
+/* 1.6.54：顶栏精简——世界标签用短名，识别条只留灯 + 简称（状态看灯色 / 悬浮），「我的」去掉副标题 */
+.worlds__long,
+.strip__long,
+.strip__state,
+.me__text small {
+  display: none;
+}
+.worlds__short,
+.strip__short {
+  display: inline;
+}
 
 /* 窄窗口：先收「我的」的文字，再缩短识别条和世界标签的间距，保证不换行、不挤成点 */
 /* 1.6.49：右侧窗口按钮永远不被挤出屏幕；放不下时中间的识别条先收 */

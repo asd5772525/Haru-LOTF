@@ -6,6 +6,7 @@ import { randomInt } from '@shared/utils/random'
 import { comparer, computed } from 'mobx'
 
 import type { AutoGameflowMainContext } from './context'
+import { decideSkipLeader, newSkipLeaderMemory } from '@shared/haru/skip-leader'
 
 export class AutoGameflowInvitationController {
   constructor(private readonly _context: AutoGameflowMainContext) {}
@@ -108,6 +109,7 @@ export class AutoGameflowInvitationController {
 
   private _watchAutoSkipLeader() {
     const { leagueClient, logger, mobxUtils, settings } = this._context
+    let skipMem = newSkipLeaderMemory()
 
     const leaderInfo = computed(
       () => {
@@ -118,6 +120,7 @@ export class AutoGameflowInvitationController {
         }
 
         const isLeader = lobby.localMember.isLeader
+        const leader = lobby.members.find((p) => p.isLeader)
 
         const targetMembers = lobby.members.filter(
           (player) => player.summonerId !== lobby.localMember.summonerId && !player.isSpectator
@@ -133,7 +136,11 @@ export class AutoGameflowInvitationController {
         return {
           isLeader,
           readyMembers,
-          notReadyMembers
+          notReadyMembers,
+          partyId: lobby.partyId,
+          myId: lobby.localMember.summonerId,
+          leaderId: leader ? leader.summonerId : isLeader ? lobby.localMember.summonerId : null,
+          memberIds: lobby.members.filter((p) => !p.isSpectator).map((p) => p.summonerId)
         }
       },
       { equals: comparer.structural }
@@ -142,7 +149,23 @@ export class AutoGameflowInvitationController {
     mobxUtils.reaction(
       () => leaderInfo.get(),
       (info) => {
-        if (!settings.autoSkipLeaderEnabled || !info || !info.isLeader) {
+        if (!info) {
+          skipMem = newSkipLeaderMemory()
+          return
+        }
+        // 1.6.54：先更新记忆（即使开关关着也要记房主变化），再判断要不要转
+        const d = decideSkipLeader(skipMem, {
+          partyId: info.partyId,
+          myId: info.myId,
+          leaderId: info.leaderId,
+          memberIds: info.memberIds
+        })
+        skipMem = d.mem
+        if (!settings.autoSkipLeaderEnabled || !info.isLeader) {
+          return
+        }
+        if (!d.transfer) {
+          if (d.reason === 'handed-to-me' || d.reason === 'limit') logger.info(`Skip leader: keep (${d.reason})`)
           return
         }
 

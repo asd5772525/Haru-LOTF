@@ -21,13 +21,13 @@
 
 
       <NTabs class="tabs max-w-90" :value="currentTab" type="segment" size="small" @update:value="setTab">
-        <NTab name="champions" :tab="t('opgg.filters.champions')" />
+        <NTab name="champions" tab="英雄榜" />
         <NTab :title="t('opgg.filters.champion')" name="champion" :disabled="!championId">
           <div v-if="championId" class="flex items-center gap-2">
             <ChampionIcon round class="size-5" :champion-id="championId" />
             <span>{{ lcs.gameData.championName(championId) }}</span>
           </div>
-          <div v-else>{{ t('opgg.filters.empty') }}</div>
+          <div v-else class="opacity-60">点英雄看出装</div>
         </NTab>
       </NTabs>
     </div>
