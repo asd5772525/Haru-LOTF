@@ -66,7 +66,7 @@ export class AppCommonSettings {
   showFreeSoftwareDeclaration: boolean = true
 
   /**
-   * 语言
+   * 语言（1.6.60：固定为简体中文，不再提供切换）
    */
   locale: string = 'zh-CN'
 
@@ -106,8 +106,9 @@ export class AppCommonSettings {
     this.showFreeSoftwareDeclaration = s
   }
 
-  setLocale(s: string) {
-    this.locale = s
+  setLocale(_s: string) {
+    // 1.6.60：只保留简体中文，忽略外部传入的语言
+    this.locale = 'zh-CN'
   }
 
   setTheme(s: AppThemeSetting) {

@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col gap-6">
-    <SettingsSection title="窗口与语言">
+    <SettingsSection title="窗口">
       <SettingsRow
         data-sid="general.closeAction"
         label="主窗口关闭策略"
@@ -13,20 +13,6 @@
           :value="mws.settings.closeAction"
           @update:value="(val) => wm.mainWindow.setCloseAction(val)"
           :options="closeActions"
-        />
-      </SettingsRow>
-      <SettingsRow
-        data-sid="general.locale"
-        label="语言 / Language"
-        label-description="设置应用的主语言 / Set primary language"
-        :label-width="400"
-      >
-        <NSelect
-          class="w-40!"
-          size="small"
-          :value="as.settings.locale"
-          @update:value="(val) => app.setLocale(val)"
-          :options="locales"
         />
       </SettingsRow>
     </SettingsSection>
@@ -280,11 +266,6 @@ const closeActions = computed(() => [
   { label: t('settings.app.basic.mainWindowCloseAction.options.quit'), value: 'quit' },
   { label: t('settings.app.basic.mainWindowCloseAction.options.ask'), value: 'ask' }
 ])
-
-const locales = [
-  { label: '中文', value: 'zh-CN' },
-  { label: 'English', value: 'en' }
-]
 
 type MainWindowBackgroundMode = 'profile-skin' | 'haru-art' | 'none' | 'mica'
 

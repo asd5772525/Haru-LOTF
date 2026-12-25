@@ -69,3 +69,48 @@ export function agoText(ms: number | null | undefined, now = Date.now()) {
 export function hms(ms: number) {
   return new Date(ms).toLocaleTimeString('zh-CN', { hour12: false })
 }
+
+/** 秒 → 「1:05」 */
+export function mmss(sec: number) {
+  const s = Math.max(0, Math.floor(sec))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+export interface NowStatusInput {
+  lcuConnected: boolean
+  phase: string | null | undefined
+  /** 队列名（客户端给的 description / name） */
+  queueName?: string | null
+  /** 选人阶段自己选中的英雄名 */
+  champName?: string | null
+  /** 匹配中：已排秒数 / 预计秒数 */
+  timeInQueue?: number | null
+  estimatedQueueTime?: number | null
+  /** 云顶独立客户端大厅状态 */
+  tftActive: boolean
+  tftLobbyState?: string | null
+}
+
+/**
+ * 1.6.60：顶栏中间「现在在干嘛」一行字。只用已有的客户端状态拼，不新增数据源。
+ * 返回 null 表示没什么可说（顶栏中间留给搜索入口）。
+ */
+export function nowStatus(i: NowStatusInput): { tone: 'live' | 'idle' | 'off'; text: string; sub: string } | null {
+  if (i.lcuConnected && i.phase && i.phase !== 'None') {
+    const phaseText = LCU_PHASE_TEXT[i.phase] ?? i.phase
+    const queue = i.queueName?.trim() || ''
+    let sub = ''
+    if (i.phase === 'Matchmaking' && typeof i.timeInQueue === 'number') {
+      sub = `已排 ${mmss(i.timeInQueue)}`
+      if (i.estimatedQueueTime && i.estimatedQueueTime > 0) sub += ` / 预计 ${mmss(i.estimatedQueueTime)}`
+    } else if (i.phase === 'ChampSelect') {
+      sub = i.champName ? `已选 ${i.champName}` : '还没选英雄'
+    }
+    return { tone: 'live', text: queue ? `${queue} · ${phaseText}` : phaseText, sub }
+  }
+  if (i.tftActive && i.tftLobbyState && i.tftLobbyState !== 'Frontend') {
+    return { tone: 'live', text: `云顶 · ${TFT_LOBBY_TEXT[i.tftLobbyState] ?? i.tftLobbyState}`, sub: '' }
+  }
+  if (i.lcuConnected || i.tftActive) return { tone: 'idle', text: '在主界面', sub: '开房间后自动切到对应页面' }
+  return { tone: 'off', text: '游戏没开', sub: '点左上角 HARU 启动 WeGame' }
+}

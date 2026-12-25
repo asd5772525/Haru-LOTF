@@ -25,7 +25,6 @@ export class ClientInstallationJumpListController {
 
     this._context.mobxUtils.reaction(
       () => [
-        this._context.appCommon.settings.locale,
         this._context.state.tclsExecutablePath,
         this._context.state.weGameLauncherExecutablePath,
         this._context.state.officialRiotClientExecutablePath

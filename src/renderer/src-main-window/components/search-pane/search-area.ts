@@ -25,12 +25,6 @@ export function replaceInvisibleChar(str: string) {
   )
 }
 
-export function includesInvisibleChar(str: string) {
-  return /[\u0000-\u001F\u007F-\u009F\u200B-\u200D\uFEFF\u2060-\u2069\u202A-\u202E\uFFF9-\uFFFB]/g.test(
-    str
-  )
-}
-
 export function isNameFuzzOrWithTagline(nameStr: string) {
   return /^(?!\s+$)[^#]+(?:#[^#]+)?$/.test(nameStr)
 }

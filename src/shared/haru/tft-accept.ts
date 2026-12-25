@@ -17,14 +17,12 @@
  *
  * 1.6.37：云顶不再等「接受延时」（那个设置只给英雄联盟客户端用）。真机诊断里用户设了 1 秒，
  * 每次都白等 1 秒；云顶确认框只有 10 秒，看到 AFK_CHECK 就立刻发。重复行去重、重试都保留。
- * 每次 POST 的最终结果通过 onResult 告诉调用方（主进程拿来决定要不要走画面点击兜底）。
+ * 每次 POST 的最终结果通过 onResult 告诉调用方（主进程拿来弹「已自动接受」提示；1.6.60：画面点击兜底已移除）。
  */
 import { shouldCancelTftAccept } from './accept-guard'
 import { TFT_AFK_READY_BODY, type TftLogEvent } from './tft-client'
 
 export const TFT_ACCEPT_PATH = '/team-builder-ledge/v3/indicateAfkReadiness'
-/** 云顶确认框约 10 秒。1.6.37 起云顶立即接受，不再用延迟（常量保留兼容） */
-export const TFT_MAX_ACCEPT_DELAY_MS = 6000
 /** 云顶接受的等待时间：立即 */
 export const TFT_ACCEPT_DELAY_MS = 0
 export const TFT_ACCEPT_ATTEMPTS = 3

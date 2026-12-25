@@ -1,6 +1,5 @@
 import type { LcuOrSgpGameDetails, LcuOrSgpGameSummary } from '@shared/data-adapter/wrapper'
 import type { MatchHistoryQueryParams } from '@shared/http-api-axios-helper/sgp/match-history-query'
-import { ONGOING_GAME_DEOBFUSCATION_FEATURE_GATE } from '@shared/shards/feature-gating/keys'
 import type {
   AdditionalResult,
   DraftOptions,
@@ -20,7 +19,6 @@ import { removeSubsets } from '@shared/utils/team-up-calc'
 import { computed, makeAutoObservable, observable } from 'mobx'
 
 import { AppCommonMain } from '../app-common'
-import type { FeatureGatingMain } from '../feature-gating'
 import { LeagueClientData } from '../league-client/lc-state'
 import { SgpMain } from '../sgp'
 import type { ChampSelectHandoffSnapshot } from './champ-select-handoff'
@@ -337,8 +335,9 @@ export class OngoingGameState {
     return 'lcu'
   }
 
+  // 1.6.60：反混淆原由功能开关控制（默认开启），功能开关移除后固定开启
   private get _deobfuscationEnabled() {
-    return this._featureGating.isEnabled(ONGOING_GAME_DEOBFUSCATION_FEATURE_GATE, true)
+    return true
   }
 
   additional: AdditionalResult = {
@@ -367,8 +366,7 @@ export class OngoingGameState {
     private readonly _leagueClientData: LeagueClientData,
     private readonly _appCommon: AppCommonMain,
     private readonly _sgpMain: SgpMain,
-    private readonly _settings: OngoingGameSettings,
-    private readonly _featureGating: FeatureGatingMain
+    private readonly _settings: OngoingGameSettings
   ) {
     makeAutoObservable(this, {
       matchHistory: observable.shallow,

@@ -4,9 +4,7 @@ import { AppThemeSetting } from '@shared/types/app-theme'
 import { AkariIpcRenderer } from '../ipc'
 import { PiniaMobxUtilsRenderer } from '../pinia-mobx-utils'
 import { SettingUtilsRenderer } from '../setting-utils'
-import { SetupInAppScopeRenderer } from '../setup-in-app-scope'
 import { APP_COMMON_RENDERER_NAMESPACE, MAIN_SHARD_NAMESPACE } from './context'
-import { watchAppLocale } from './locale-watcher'
 import { syncAppCommonRendererState } from './settings-sync'
 import { HttpProxySetting } from './store'
 
@@ -17,11 +15,8 @@ export class AppCommonRenderer implements IAkariShardInitDispose {
   constructor(
     @Dep(AkariIpcRenderer) private readonly _ipc: AkariIpcRenderer,
     @Dep(PiniaMobxUtilsRenderer) private readonly _piniaMobxUtils: PiniaMobxUtilsRenderer,
-    @Dep(SettingUtilsRenderer) private readonly _settingUtils: SettingUtilsRenderer,
-    @Dep(SetupInAppScopeRenderer) private readonly _setupInAppScope: SetupInAppScopeRenderer
-  ) {
-    this._setupInAppScope.addSetupFn(() => watchAppLocale())
-  }
+    @Dep(SettingUtilsRenderer) private readonly _settingUtils: SettingUtilsRenderer
+  ) {}
 
   onSecondInstance(fn: (commandLine: string[], workingDirectory: string) => void) {
     return this._ipc.onEventVue(MAIN_SHARD_NAMESPACE, 'second-instance', fn)
@@ -41,10 +36,6 @@ export class AppCommonRenderer implements IAkariShardInitDispose {
 
   setDisableHardwareAcceleration(s: boolean) {
     return this._ipc.call(MAIN_SHARD_NAMESPACE, 'setDisableHardwareAcceleration', s)
-  }
-
-  setLocale(s: string) {
-    return this._settingUtils.set(MAIN_SHARD_NAMESPACE, 'locale', s)
   }
 
   setTheme(s: AppThemeSetting) {

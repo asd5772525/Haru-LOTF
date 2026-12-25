@@ -27,7 +27,7 @@ describe('updater command arguments', () => {
 
   test('passes uninstall paths containing spaces without command-shell quotes', () => {
     const args = createUninstallUpdaterArguments({
-      locale: 'en',
+      locale: 'zh-CN',
       appIds: ['haru-lotf', 'haru-lotf-dev'],
       appPath: String.raw`C:\League Akari`,
       dataPath: String.raw`C:\Users\Akari User\AppData\Roaming\league-akari`

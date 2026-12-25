@@ -89,3 +89,23 @@ export function liveWorldNav(
   }
   return { go: null, state: st }
 }
+
+/**
+ * 1.6.60：左上角 HARU 图标「回首页」怎么走。
+ * - 两个客户端都没连：盖回未连接默认页；停在「我的」「资讯」这类不被盖住的页面时先切到大乱斗，默认页才能盖上去
+ * - 任一客户端已连：默认页不会显示，直接回大乱斗默认页（英雄出装）；已经在大乱斗且没有附加参数就不重复跳
+ * 原来连着客户端、停在云顶时什么都不做，停在资讯页时只 push 一次，看起来像「点了没反应」。
+ */
+export function brandHomeNav(i: {
+  anyConnected: boolean
+  routeName: string | null | undefined
+  hasQuery: boolean
+}): { showDisconnectedHome: boolean; go: { name: 'aram' } | null } {
+  const name = String(i.routeName ?? '')
+  if (!i.anyConnected) {
+    const covered = name === 'aram' || name === 'tft' || name === 'root'
+    return { showDisconnectedHome: true, go: covered ? null : { name: 'aram' } }
+  }
+  if (name === 'aram' && !i.hasQuery) return { showDisconnectedHome: false, go: null }
+  return { showDisconnectedHome: false, go: { name: 'aram' } }
+}

@@ -6,12 +6,6 @@ import {
   SimpleSummonerResult
 } from '../filter-state'
 
-export const MATCH_HISTORY_FILTER_PRESET_IDS = {
-  cleanMatchSamples: 'clean-match-samples',
-  strongSelfPerformance: 'strong-self-performance',
-  kiwiJayceSlowAndSteady: 'kiwi-jayce-slow-and-steady'
-} as const
-
 export const MATCH_HISTORY_FILTER_PRESET_ASSETS = {
   kiwiJayceSlowAndSteady: {
     queueId: 2400,

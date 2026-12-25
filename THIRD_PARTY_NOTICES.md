@@ -2,6 +2,8 @@
 
 ## TFT-Auto-Accept (AotoWR2)
 
+（1.6.60 起「画面点击兜底」已从 Haru-LOTF 删除，以下说明仅为历史版本保留。）
+
 Haru-LOTF 1.6.37 的云顶「画面点击兜底」参考了 https://github.com/AotoWR2/TFT-Auto-Accept 的做法
 （只在 TFT.log 出现确认框后才看画面、只在确认框区域找按钮、候选不唯一时不点、点之前再确认一次位置、
 点击前后检查目标窗口、DPI 感知坐标、SendInput 失败时退回 mouse_event）。

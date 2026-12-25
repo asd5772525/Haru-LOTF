@@ -391,13 +391,3 @@ export function useLoadout() {
     writeItemGroups
   }
 }
-
-export function hasItemsSets(champion: OpggChampionBuildResponse) {
-  return (
-    (champion.data.starter_items && champion.data.starter_items.length) ||
-    (champion.data.boots && champion.data.boots.length) ||
-    (champion.data.prism_items && champion.data.prism_items.length) ||
-    (champion.data.core_items && champion.data.core_items.length) ||
-    (champion.data.last_items && champion.data.last_items.length)
-  )
-}

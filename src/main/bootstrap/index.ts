@@ -11,7 +11,6 @@ import { AutoMiscMain } from '@main/shards/auto-misc'
 import { AutoSelectMain } from '@main/shards/auto-select'
 import { ClientInstallationMain } from '@main/shards/client-installation'
 import { ExtraAssetsMain } from '@main/shards/extra-assets'
-import { FeatureGatingMain } from '@main/shards/feature-gating'
 import { GameClientMain } from '@main/shards/game-client'
 import { HaruDiagnosticsMain } from '@main/shards/haru-diagnostics'
 import { HaruNewsMain } from '@main/shards/haru-news'
@@ -327,7 +326,6 @@ export function bootstrap() {
     manager.use(TrayMain)
     manager.use(KeyboardShortcutsMain)
     manager.use(SelfUpdateMain)
-    manager.use(FeatureGatingMain)
 
     // functional shards
     manager.use(AutoChampionConfigMain)

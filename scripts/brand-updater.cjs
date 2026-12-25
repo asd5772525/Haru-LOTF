@@ -28,7 +28,7 @@ module.exports = async function brandUpdater(context) {
     const bundle = await getRceditBundle(winCodeSign)
     const rcedit = process.platform === 'win32' ? bundle.x64 : null
     if (!rcedit || !fs.existsSync(rcedit)) return console.warn('[brand-updater] 不是 Windows 或找不到 rcedit，跳过图标替换')
-    const icon = path.join(__dirname, '..', 'resources', 'LA_ICON.ico')
+    const icon = path.join(__dirname, '..', 'resources', 'HARU_ICON.ico')
     execFileSync(rcedit, [
       exe,
       '--set-icon',

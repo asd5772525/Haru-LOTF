@@ -1,22 +1,11 @@
 import { AppColorTheme, AppThemeId } from '@shared/types/app-theme'
-import {
-  GlobalTheme,
-  GlobalThemeOverrides,
-  darkTheme,
-  dateEnUS,
-  dateZhCN,
-  enUS,
-  zhCN
-} from 'naive-ui'
+import { GlobalTheme, GlobalThemeOverrides, darkTheme, dateZhCN, zhCN } from 'naive-ui'
 
+// 1.6.60：只保留简体中文
 export const NAIVE_UI_LOCALE_MAP = {
   'zh-CN': {
     dateLocale: dateZhCN,
     locale: zhCN
-  },
-  en: {
-    dateLocale: dateEnUS,
-    locale: enUS
   }
 }
 
@@ -156,8 +145,8 @@ const THEME_OVERRIDES_SMALL_SIZED: GlobalThemeOverrides = {
   }
 }
 
-export function getNaiveUiLocale(locale: string) {
-  return NAIVE_UI_LOCALE_MAP[locale as keyof typeof NAIVE_UI_LOCALE_MAP] || NAIVE_UI_LOCALE_MAP.en
+export function getNaiveUiLocale(_locale?: string) {
+  return NAIVE_UI_LOCALE_MAP['zh-CN']
 }
 
 export function getNaiveUiTheme(_colorTheme?: AppColorTheme): GlobalTheme | null {

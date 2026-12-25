@@ -14,7 +14,7 @@ export function browseOffline() {
   browsingOffline.value = true
 }
 
-/** 回到默认页（目前只在测试 / 调试里用） */
+/** 回到默认页（1.6.60：顶栏 HARU 图标「回首页」用） */
 export function showDisconnectedHomeAgain() {
   browsingOffline.value = false
 }

@@ -1,6 +1,5 @@
 import type {
   AkariAutoSelectGroupsConfig,
-  AkariFeatureGateSnapshot,
   AkariLeagueServersConfig,
   AkariRelease,
   AkariSupportedQueuesConfig,
@@ -16,7 +15,6 @@ import {
 } from './builtin'
 
 export class AkariApiState {
-  featureGates: AkariFeatureGateSnapshot | null = null
   leagueServers = BUILTIN_SGP_LEAGUE_SERVERS_CONFIG
   supportedQueues = BUILTIN_SUPPORTED_QUEUES
   autoSelectGroups = BUILTIN_AUTO_SELECT_GROUPS
@@ -29,15 +27,10 @@ export class AkariApiState {
   }
 
   isUpdatingLatestRelease = false
-  isUpdatingFeatureGates = false
   isUpdatingLeagueServers = false
   isUpdatingSupportedQueues = false
   isUpdatingAutoSelectGroups = false
   isUpdatingTftTables = false
-
-  setFeatureGates(value: AkariFeatureGateSnapshot) {
-    this.featureGates = value
-  }
 
   setLeagueServers(value: AkariLeagueServersConfig) {
     this.leagueServers = value
@@ -63,10 +56,6 @@ export class AkariApiState {
     this.isUpdatingLatestRelease = value
   }
 
-  setUpdatingFeatureGates(value: boolean) {
-    this.isUpdatingFeatureGates = value
-  }
-
   setUpdatingLeagueServers(value: boolean) {
     this.isUpdatingLeagueServers = value
   }
@@ -81,7 +70,6 @@ export class AkariApiState {
 
   constructor() {
     makeAutoObservable(this, {
-      featureGates: observable.ref,
       leagueServers: observable.ref,
       supportedQueues: observable.ref,
       autoSelectGroups: observable.ref,

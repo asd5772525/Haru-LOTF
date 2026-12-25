@@ -597,7 +597,7 @@ const patch = computed(() =>
 const patchLineClass = computed(() =>
   patch.value?.tag === '削弱' ? 'is-down' : patch.value?.tag === '增强' ? 'is-up' : 'is-flat'
 )
-const fmtBalance = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, signDisplay: 'exceptZero' })
+const fmtBalance = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2, signDisplay: 'exceptZero' })
 const balanceText = computed(() => {
   const id = targetChampionId.value
   const b = id ? extra.opggAramBalanceMap[id] : null

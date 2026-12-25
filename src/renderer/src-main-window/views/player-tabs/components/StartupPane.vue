@@ -2,7 +2,7 @@
   <div class="flex flex-col items-center justify-center">
     <!-- logo placeholder -->
     <NIcon class="startup-logo relative mb-4 text-[96px]">
-      <AkariLogo />
+      <HaruLogo />
     </NIcon>
 
     <!-- app name -->
@@ -136,7 +136,7 @@ import { PlugDisconnected24Regular } from '@vicons/fluent'
 import leagueIco from '@renderer-shared/assets/ico/league.ico'
 import riotClient from '@renderer-shared/assets/ico/riotclient.ico'
 import weGameIco from '@renderer-shared/assets/ico/wegame.ico'
-import AkariLogo from '@renderer-shared/assets/icon/AkariLogo.vue'
+import HaruLogo from '@renderer-shared/assets/icon/HaruLogo.vue'
 import LcuImage from '@renderer-shared/components/LcuImage.vue'
 import { useStreamerModeMaskedText } from '@renderer-shared/composables/useStreamerModeMaskedText'
 import { useInstance } from '@renderer-shared/shards'

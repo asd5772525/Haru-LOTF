@@ -22,7 +22,6 @@ import {
 export type AutoPickBanStrategy = 'just-show' | 'show-and-lock-in' | 'lock-in-immediately'
 
 export const NONE_CHAMPION_ID = -1
-export const RANDOM_CHAMPION_ID = -2
 export const CHEERY_BRAVERY_ID = -3
 
 interface PositionChampion {

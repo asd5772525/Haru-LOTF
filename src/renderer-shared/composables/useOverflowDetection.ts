@@ -1,5 +1,5 @@
 import { useResizeObserver } from '@vueuse/core'
-import { MaybeRefOrGetter, computed, readonly, ref, toRef, toValue } from 'vue'
+import { MaybeRefOrGetter, readonly, ref, toRef, toValue } from 'vue'
 
 function getRect(element: HTMLElement) {
   return element.getBoundingClientRect()
@@ -60,23 +60,6 @@ export function useOverflowDetection<T extends HTMLElement | undefined | null>(
     overflowRight: readonly(overflowRight),
     overflowLeft: readonly(overflowLeft)
   }
-}
-
-/**
- * 元素是否完全可见
- * @param el 元素
- * @param co 容器
- * @returns
- */
-export function useCompleteVisibility<T extends HTMLElement | undefined | null>(
-  el: MaybeRefOrGetter<T>,
-  co: MaybeRefOrGetter<T>
-) {
-  const { collidedBottom, collidedLeft, collidedRight, collidedTop } = useOverflowDetection(el, co)
-
-  return computed(
-    () => !collidedBottom.value && !collidedLeft.value && !collidedRight.value && !collidedTop.value
-  )
 }
 
 /**

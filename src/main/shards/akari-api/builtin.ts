@@ -141,35 +141,8 @@ export const BUILTIN_SGP_LEAGUE_SERVERS_CONFIG: AkariLeagueServersConfig = {
       isTencent: false
     }
   },
+  // 1.6.60：只保留简体中文服务器名
   serverNames: {
-    en: {
-      TENCENT_HN1: 'Ionia',
-      TENCENT_HN10: 'Black Rose',
-      TENCENT_TJ100: 'League 4',
-      TENCENT_TJ101: 'League 5',
-      TENCENT_NJ100: 'League 1',
-      TENCENT_GZ100: 'League 2',
-      TENCENT_CQ100: 'League 3',
-      TENCENT_BGP2: "Rift's Summit",
-      TENCENT_PBE: 'PBE (Tencent)',
-      TENCENT_PREPBE: 'PREPBE (Tencent)',
-      TW2: 'Taiwan',
-      SG2: 'Singapore',
-      PH2: 'Philippines',
-      VN2: 'Vietnam',
-      PBE: 'PBE',
-      EUW: 'EUW',
-      JP: 'Japan',
-      RU: 'Russia',
-      BR1: 'Brazil',
-      OC1: 'Oceania',
-      TR1: 'Turkey',
-      LA1: 'Latin America North',
-      LA2: 'Latin America South',
-      NA1: 'North America',
-      TH2: 'Thailand',
-      KR: 'Korea'
-    },
     'zh-CN': {
       TENCENT_HN1: '艾欧尼亚',
       TENCENT_HN10: '黑色玫瑰',
@@ -213,7 +186,7 @@ export const BUILTIN_AUTO_SELECT_GROUPS: AkariAutoSelectGroupsConfig = {
   groups: [
     {
       groupId: 'ranked',
-      name: { 'zh-CN': '排位模式', en: 'Ranked' },
+      name: { 'zh-CN': '排位模式' },
       iconPath:
         '/lol-game-data/assets/content/src/LeagueClient/GameModeAssets/Classic_SRU/img/game-select-icon-hover.png',
       isCustom: false,
@@ -232,7 +205,7 @@ export const BUILTIN_AUTO_SELECT_GROUPS: AkariAutoSelectGroupsConfig = {
     },
     {
       groupId: 'normal',
-      name: { 'zh-CN': '普通模式', en: 'Normal' },
+      name: { 'zh-CN': '普通模式' },
       iconPath:
         '/lol-game-data/assets/content/src/LeagueClient/GameModeAssets/Classic_SRU/img/game-select-icon-hover.png',
       isCustom: false,
@@ -251,7 +224,7 @@ export const BUILTIN_AUTO_SELECT_GROUPS: AkariAutoSelectGroupsConfig = {
     },
     {
       groupId: 'aram',
-      name: { 'zh-CN': '大乱斗类', en: 'ARAM-like' },
+      name: { 'zh-CN': '大乱斗类' },
       iconPath:
         '/lol-game-data/assets/content/src/LeagueClient/GameModeAssets/ARAM/img/game-select-icon-hover.png',
       isCustom: false,
@@ -274,7 +247,7 @@ export const BUILTIN_AUTO_SELECT_GROUPS: AkariAutoSelectGroupsConfig = {
     },
     {
       groupId: 'cherry',
-      name: { 'zh-CN': '斗魂竞技场', en: 'Arena' },
+      name: { 'zh-CN': '斗魂竞技场' },
       iconPath:
         '/lol-game-data/assets/content/src/LeagueClient/GameModeAssets/Cherry/img/game-select-icon-hover.png',
       isCustom: false,
@@ -293,7 +266,7 @@ export const BUILTIN_AUTO_SELECT_GROUPS: AkariAutoSelectGroupsConfig = {
     },
     {
       groupId: 'urf',
-      name: { 'zh-CN': '无限火力', en: 'URF' },
+      name: { 'zh-CN': '无限火力' },
       iconPath:
         '/lol-game-data/assets/content/src/LeagueClient/GameModeAssets/Shared/img/icon-rgm-hover.png',
       isCustom: false,
@@ -312,7 +285,7 @@ export const BUILTIN_AUTO_SELECT_GROUPS: AkariAutoSelectGroupsConfig = {
     },
     {
       groupId: 'oneforall',
-      name: { 'zh-CN': '克隆模式', en: 'One for All' },
+      name: { 'zh-CN': '克隆模式' },
       iconPath:
         '/lol-game-data/assets/content/src/LeagueClient/GameModeAssets/Shared/img/icon-rgm-hover.png',
       isCustom: false,
@@ -331,7 +304,7 @@ export const BUILTIN_AUTO_SELECT_GROUPS: AkariAutoSelectGroupsConfig = {
     },
     {
       groupId: 'ultbook',
-      name: { 'zh-CN': '终极魔典', en: 'Ultbook' },
+      name: { 'zh-CN': '终极魔典' },
       iconPath:
         '/lol-game-data/assets/content/src/LeagueClient/GameModeAssets/Shared/img/icon-rgm-hover.png',
       isCustom: false,
@@ -350,7 +323,7 @@ export const BUILTIN_AUTO_SELECT_GROUPS: AkariAutoSelectGroupsConfig = {
     },
     {
       groupId: 'bot',
-      name: { 'zh-CN': '人机模式', en: 'Bot' },
+      name: { 'zh-CN': '人机模式' },
       iconPath:
         '/lol-game-data/assets/content/src/LeagueClient/GameModeAssets/Classic_SRU/img/game-select-icon-hover.png',
       isCustom: false,
@@ -369,7 +342,7 @@ export const BUILTIN_AUTO_SELECT_GROUPS: AkariAutoSelectGroupsConfig = {
     },
     {
       groupId: 'custom',
-      name: { 'zh-CN': '自定义对局', en: 'Custom' },
+      name: { 'zh-CN': '自定义对局' },
       iconPath:
         '/lol-game-data/assets/content/src/LeagueClient/GameModeAssets/Classic_SRU/img/game-select-icon-hover.png',
       isCustom: true,

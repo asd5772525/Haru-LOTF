@@ -1,7 +1,7 @@
 import { stopAllHelpers } from '@main/utils/helper-proc'
 import { i18next } from '@main/i18n'
 import { verifySha256 } from '@main/utils/file-hash'
-import icon from '@resources/LA_ICON.ico?asset'
+import icon from '@resources/HARU_ICON.ico?asset'
 import updateExecutablePath from '@resources/akari-updater.exe?asset'
 import type { SelfUpdateReleaseInfo } from '@shared/shards/self-update'
 import { formatError } from '@shared/utils/errors'

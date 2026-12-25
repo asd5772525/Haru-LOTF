@@ -39,10 +39,6 @@ export interface WechatAlbum {
 
 const ALBUM_HOST = 'mp.weixin.qq.com'
 
-export function isWechatAlbumUrl(url: string) {
-  return !!parseAlbumUrl(url)
-}
-
 /** 合集地址 → { biz, albumId }；不是合集地址返回 null */
 export function parseAlbumUrl(raw: string): WechatAlbumRef | null {
   try {

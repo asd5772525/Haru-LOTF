@@ -334,7 +334,8 @@ export abstract class BaseAkariWindow<
       fullscreenable: false,
       webPreferences: {
         preload: path.join(__dirname, '../preload/index.js'),
-        sandbox: false,
+        // 1.6.60：开启渲染进程沙箱（preload 只用 contextBridge / @electron-toolkit/preload / process.argv）
+        sandbox: true,
         spellcheck: false,
         partition: this._partition,
         backgroundThrottling: false,

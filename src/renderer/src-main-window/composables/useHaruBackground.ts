@@ -16,9 +16,6 @@ export interface BackgroundPref {
 
 export const DEFAULT_BACKGROUND_PREF: BackgroundPref = { art: false }
 
-/** 原画 / 个人资料皮肤图层的最大可见度 */
-export const ART_MAX_OPACITY = 0.08
-
 export const parseBackgroundPref = (raw: string | null): BackgroundPref => {
   try {
     const v = JSON.parse(raw || '{}')

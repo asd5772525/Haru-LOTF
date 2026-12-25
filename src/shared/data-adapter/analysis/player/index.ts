@@ -132,33 +132,3 @@ export function analyzeGames(
     detailsCount
   }
 }
-
-export function analyzeGame(
-  { gameId, summary, details }: GameSummaryWithOptionalDetails,
-  puuid: string
-): SingleAnalysis | null {
-  const basic = toBasicInfo(summary)
-  const participants = toParticipants(summary, basic)
-  const participant = participants.find((p) => p.puuid === puuid)
-
-  if (!participant) {
-    return null
-  }
-
-  const teamParticipants = participants.filter(
-    (p) => p.teamIdentifier === participant.teamIdentifier
-  )
-
-  const summaryAnalysis = computeSingleSummary(basic, participant, teamParticipants, participants)
-
-  const detailsAnalysis = details
-    ? computeSingleDetails(details, basic, participant, participants)
-    : null
-
-  return {
-    gameId,
-    summary: summaryAnalysis,
-    details: detailsAnalysis,
-    akariScore: computeSingleAkariScore(summaryAnalysis)
-  }
-}

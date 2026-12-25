@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AKARI_API_CACHED_RESOURCES, type CachedResource } from './cached-resources'
 import { AkariApiConfigLoader } from './config-loader'
-import { AKARI_API_FEATURE_GATES_UPDATE_INTERVAL, type AkariApiMainContext } from './context'
+import type { AkariApiMainContext } from './context'
 import { AkariApiState } from './state'
 
 const resource: CachedResource<ReturnType<typeof AkariSupportedQueuesConfigSchema.parse>> = {
@@ -63,10 +63,6 @@ afterEach(() => {
 })
 
 describe('Akari API config loader', () => {
-  it('refreshes feature gates every two hours', () => {
-    expect(AKARI_API_FEATURE_GATES_UPDATE_INTERVAL).toBe(2 * 60 * 60 * 1000)
-  })
-
   it('loads localized auto-select group metadata from the local cache', async () => {
     const state = new AkariApiState()
     const autoSelectGroups = {
@@ -74,7 +70,8 @@ describe('Akari API config loader', () => {
       groups: [
         {
           groupId: 'ranked',
-          name: { 'zh-CN': '排位模式', en: 'Ranked' },
+          // 1.6.60：旧缓存里可能还带 en 字段，读取时应被忽略
+          name: { 'zh-CN': '排位模式', en: 'Ranked' } as { 'zh-CN': string },
           iconPath:
             '/lol-game-data/assets/content/src/LeagueClient/GameModeAssets/Classic_SRU/img/game-select-icon-hover.png',
           isCustom: false,
@@ -108,9 +105,9 @@ describe('Akari API config loader', () => {
 
     await loader.initFromLocal()
 
-    expect(state.autoSelectGroups).toEqual(autoSelectGroups)
+    expect(state.autoSelectGroups.groups[0].name).toEqual({ 'zh-CN': '排位模式' })
     expect(state.autoSelectGroups.groups[0]).toMatchObject({
-      name: { 'zh-CN': '排位模式', en: 'Ranked' },
+      name: { 'zh-CN': '排位模式' },
       iconPath: expect.stringMatching(/^\/lol-game-data\/assets\//)
     })
   })

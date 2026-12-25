@@ -30,100 +30,154 @@
           </template>
         </span>
         <div class="spacer" />
-        <label class="filter" title="只显示免费可领奖励（皮肤、图标、宝箱等）的活动">
-          <input v-model="onlyFree" type="checkbox" />只看白嫖
-          <span v-if="freeCount" class="filter__n">{{ freeCount }}</span>
-        </label>
+        <!-- 1.6.60：「只看白嫖」勾选框换成快捷筛选（全部 / 白嫖 / 即将截止 / 未领取），记在本机 -->
+        <div class="qf" role="group" aria-label="快捷筛选">
+          <button
+            v-for="f in QUICK_FILTERS"
+            :key="f.key"
+            class="qf__chip"
+            :class="{ 'is-on': quick === f.key }"
+            :title="f.tip"
+            @click="quick = f.key"
+          >
+            {{ f.label }}<span v-if="chipCount(f.key)" class="qf__n" :class="`is-${f.key}`">{{ chipCount(f.key) }}</span>
+          </button>
+        </div>
         <button class="link" :disabled="activitiesLoading" @click="loadActivities(true)">
           刷新
         </button>
       </div>
 
-      <div v-if="!items.length" class="la-card empty">
-        <template v-if="activitiesLoading">正在读取官网活动公告…</template>
-        <template v-else>
-          暂时没有进行中的活动{{ activities?.error ? `（${activities.error}）` : '' }}。
-          <button class="link" @click="loadActivities(true)">重试</button>
-        </template>
-      </div>
-
-
-      <template v-for="sec in sections" :key="sec.key">
-        <div
-          v-if="sec.items.length"
-          class="section-title"
-          :class="{ 'is-fold': sec.key === 'claimed' }"
-          @click="sec.key === 'claimed' && (showClaimed = !showClaimed)"
-        >
-          <i class="section-title__bar" :class="`is-${sec.key}`" />{{ sec.title }} <span class="section-title__n">{{ sec.items.length }}</span>
-          <span v-if="sec.key === 'claimed'" class="dim small">{{ showClaimed ? '收起' : '展开' }}</span>
+      <div class="ev-layout">
+        <div class="ev-main">
+        <div v-if="!items.length" class="la-card empty">
+          <template v-if="activitiesLoading">正在读取官网活动公告…</template>
+          <template v-else>
+            <template v-if="live.length">当前筛选下没有活动。<button class="link" @click="quick = 'all'">看全部</button></template>
+            <template v-else>暂时没有进行中的活动{{ activities?.error ? `（${activities.error}）` : '' }}。
+            <button class="link" @click="loadActivities(true)">重试</button></template>
+          </template>
         </div>
-        <div v-if="sec.key !== 'claimed' || showClaimed" class="grid">
+
+
+        <template v-for="sec in sections" :key="sec.key">
           <div
-            v-for="a in sec.items"
-            :key="a.docId"
-            class="la-card card"
-            :class="{ urgent: isUrgent(a), claimed: claimed.has(a.docId) }"
-            role="link"
-            tabindex="0"
-            :title="`打开：${a.url}`"
-            @click="open(a.url)"
-            @keydown.enter="open(a.url)"
+            v-if="sec.items.length"
+            class="section-title"
+            :class="{ 'is-fold': sec.key === 'claimed' }"
+            @click="sec.key === 'claimed' && (showClaimed = !showClaimed)"
           >
-            <div class="card__cover">
-              <img v-if="a.cover" :src="a.cover" alt="" draggable="false" referrerpolicy="no-referrer" />
-              <span v-else class="card__ph">LOL</span>
-              <span v-if="a.endAt" class="deadline" :class="{ urgent: isUrgent(a) }">
-                {{ remainText(a.endAt) }}
-              </span>
-              <div v-if="a.freebie || claimed.has(a.docId)" class="card__tags">
-                <span
-                  v-if="a.freebie"
-                  class="free"
-                  :title="`免费可领：${a.freebie.rewards.join('、')}（按公告文字识别，以活动页为准）`"
-                >
-                  白嫖
+            <i class="section-title__bar" :class="`is-${sec.key}`" />{{ sec.title }} <span class="section-title__n">{{ sec.items.length }}</span>
+            <span v-if="sec.key === 'claimed'" class="dim small">{{ showClaimed ? '收起' : '展开' }}</span>
+          </div>
+          <div v-if="sec.key !== 'claimed' || showClaimed" class="grid">
+            <div
+              v-for="a in sec.items"
+              :key="a.docId"
+              :id="`ev-${a.docId}`"
+              class="la-card card"
+              :class="{ urgent: isUrgent(a), claimed: claimed.has(a.docId), flash: flashId === a.docId }"
+              role="link"
+              tabindex="0"
+              :title="`打开：${a.url}`"
+              @click="open(a.url)"
+              @keydown.enter="open(a.url)"
+            >
+              <div class="card__cover">
+                <img v-if="a.cover" :src="a.cover" alt="" draggable="false" referrerpolicy="no-referrer" />
+                <span v-else class="card__ph">LOL</span>
+                <span v-if="a.endAt" class="deadline" :class="{ urgent: isUrgent(a) }">
+                  {{ remainText(a.endAt) }}
                 </span>
-                <span v-for="r in (a.freebie?.rewards ?? []).slice(0, 3)" :key="r" class="reward">{{ r }}</span>
-                <span v-if="(a.freebie?.rewards.length ?? 0) > 3" class="reward">+{{ a.freebie!.rewards.length - 3 }}</span>
-                <span v-if="claimed.has(a.docId)" class="claimed-badge">已领取</span>
-              </div>
-            </div>
-            <div class="card__body">
-              <b class="card__title">{{ a.title }}</b>
-              <p v-if="a.summary && a.summary !== a.title" class="card__summary">{{ a.summary }}</p>
-              <div class="card__meta">
-                <template v-if="a.endAt">
-                  截止 {{ formatTime(a.endAt) }}
-                  <span v-if="a.startAt && Date.parse(a.startAt) > now" class="soon">
-                    · {{ formatTime(a.startAt) }} 开始
+                <div v-if="a.freebie || claimed.has(a.docId)" class="card__tags">
+                  <span
+                    v-if="a.freebie"
+                    class="free"
+                    :title="`免费可领：${a.freebie.rewards.join('、')}（按公告文字识别，以活动页为准）`"
+                  >
+                    白嫖
                   </span>
-                </template>
-                <template v-else>公告发布于 {{ a.publishedAt.slice(0, 10) }}，未注明截止时间</template>
+                  <span v-for="r in (a.freebie?.rewards ?? []).slice(0, 3)" :key="r" class="reward">{{ r }}</span>
+                  <span v-if="(a.freebie?.rewards.length ?? 0) > 3" class="reward">+{{ a.freebie!.rewards.length - 3 }}</span>
+                  <span v-if="claimed.has(a.docId)" class="claimed-badge">已领取</span>
+                </div>
               </div>
-              <div class="card__foot">
-                <span class="card__src" :title="activitySource(a)">{{ activitySource(a) }}</span>
-                <button
-                  v-if="a.newsUrl && a.newsUrl !== a.url"
-                  class="act"
-                  title="打开官网公告原文"
-                  @click.stop="open(a.newsUrl)"
-                >
-                  原公告
-                </button>
-                <button
-                  class="act act--claim"
-                  :class="{ 'is-on': claimed.has(a.docId) }"
-                  :title="claimed.has(a.docId) ? '取消标记，放回进行中' : '领完点这里，收进最下面的「已领取」'"
-                  @click.stop="toggleClaimed(a.docId)"
-                >
-                  {{ claimed.has(a.docId) ? '✓ 已领' : '已领取' }}
-                </button>
+              <div class="card__body">
+                <b class="card__title">{{ a.title }}</b>
+                <p v-if="a.summary && a.summary !== a.title" class="card__summary">{{ a.summary }}</p>
+                <div class="card__meta">
+                  <template v-if="a.endAt">
+                    截止 {{ formatTime(a.endAt) }}
+                    <span v-if="a.startAt && Date.parse(a.startAt) > now" class="soon">
+                      · {{ formatTime(a.startAt) }} 开始
+                    </span>
+                  </template>
+                  <template v-else>公告发布于 {{ a.publishedAt.slice(0, 10) }}，未注明截止时间</template>
+                </div>
+                <div class="card__foot">
+                  <span class="card__src" :title="activitySource(a)">{{ activitySource(a) }}</span>
+                  <button
+                    v-if="a.newsUrl && a.newsUrl !== a.url"
+                    class="act"
+                    title="打开官网公告原文"
+                    @click.stop="open(a.newsUrl)"
+                  >
+                    原公告
+                  </button>
+                  <button
+                    class="act act--claim"
+                    :class="{ 'is-on': claimed.has(a.docId) }"
+                    :title="claimed.has(a.docId) ? '取消标记，放回进行中' : '领完点这里，收进最下面的「已领取」'"
+                    @click.stop="toggleClaimed(a.docId)"
+                  >
+                    {{ claimed.has(a.docId) ? '✓ 已领' : '已领取' }}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
+        </template>
         </div>
-      </template>
+        <!-- 1.6.60：宽窗口（≥1280）右侧栏：概览计数（点了即筛选）、截止时间线、客户端领取入口。窄窗口只留概览，排在卡片上面 -->
+        <aside v-if="live.length" class="ev-side">
+          <section class="side-card">
+            <div class="side-card__h">概览 <span class="dim small">进行中 {{ counts.total }}</span></div>
+            <div class="stats">
+              <button class="stat is-free" :class="{ 'is-on': quick === 'free' }" title="只看白嫖" @click="toggleQuick('free')">
+                <b>{{ counts.free }}</b><span>白嫖未领</span>
+              </button>
+              <button class="stat" :class="{ 'is-on': quick === 'unclaimed' }" title="隐藏已领取" @click="toggleQuick('unclaimed')">
+                <b>{{ counts.unclaimed }}</b><span>未领取</span>
+              </button>
+              <button class="stat is-soon" :class="{ 'is-on': quick === 'soon' }" title="只看 3 天内截止" @click="toggleQuick('soon')">
+                <b>{{ counts.soon }}</b><span>即将截止</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="side-card side-card--timeline">
+            <div class="side-card__h">截止时间线 <span class="dim small">按截止从近到远</span></div>
+            <ol v-if="timeline.length" class="tl">
+              <li v-for="r in timeline" :key="r.item.docId">
+                <button class="tl__row" :class="{ 'is-urgent': r.urgent }" :title="`${r.item.title}\n截止 ${formatTime(r.item.endAt!)}`" @click="focusCard(r.item.docId)">
+                  <i class="tl__dot" />
+                  <span class="tl__title">{{ r.item.title }}</span>
+                  <span v-if="r.item.freebie" class="tl__free">白嫖</span>
+                  <span class="tl__remain">{{ r.remain }}</span>
+                </button>
+              </li>
+            </ol>
+            <div v-else class="dim small tl__empty">没有注明截止时间的未领活动</div>
+            <div v-if="undatedCount" class="dim small tl__more">另有 {{ undatedCount }} 个未注明截止时间</div>
+          </section>
+
+          <section class="side-card side-card--claim">
+            <div class="side-card__h">客户端领取</div>
+            <p class="dim small">客户端里的任务、事件中心、奖励：一键领取，或开着游戏时自动领取。</p>
+            <button class="act act--go" @click="tab = 'claim'">去领取 ›</button>
+          </section>
+        </aside>
+      </div>
     </div>
   </NScrollbar>
   </div>
@@ -136,12 +190,22 @@ import { type ActivityItem, HARU_NEWS_NAMESPACE, activitySource } from '@shared/
 import { useIntervalFn } from '@vueuse/core'
 import dayjs from 'dayjs'
 import { NScrollbar } from 'naive-ui'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { useHaruNews } from '@main-window/composables/useHaruNews'
 
 import PatchNewsPanel from './PatchNewsPanel.vue'
+import {
+  QUICK_FILTERS,
+  type QuickFilter,
+  activityCounts,
+  applyQuickFilter,
+  deadlineTimeline,
+  isQuickFilter,
+  isUrgentAt,
+  remainLabel
+} from './activity-board'
 import ClaimTools from './claim/ClaimTools.vue'
 
 defineOptions({ name: 'EventsPage' })
@@ -169,8 +233,6 @@ useIntervalFn(() => (now.value = Date.now()), 60 * 1000)
 // 官网给的是北京时间；这里按本机时区显示
 const formatTime = (iso: string) => dayjs(iso).format('M月D日 HH:mm')
 
-const DAY = 24 * 3600 * 1000
-
 const live = computed(() =>
   (activities.value?.items ?? []).filter((a) => !a.endAt || Date.parse(a.endAt) > now.value)
 )
@@ -187,24 +249,42 @@ const toggleClaimed = (id: string) => {
 }
 const showClaimed = ref(false)
 
+// 1.6.60：快捷筛选（全部 / 白嫖 / 即将截止 / 未领取）替换「只看白嫖」，沿用旧开关做初值
 const ONLY_FREE_KEY = 'haru-activity-only-free-v1'
-const onlyFree = ref(localStorage.getItem(ONLY_FREE_KEY) === '1')
-watch(onlyFree, (v) => localStorage.setItem(ONLY_FREE_KEY, v ? '1' : '0'))
-const freeCount = computed(() => live.value.filter((a) => a.freebie && !claimed.value.has(a.docId)).length)
+const QUICK_KEY = 'haru-activity-quick-v1'
+const savedQuick = localStorage.getItem(QUICK_KEY)
+const quick = ref<QuickFilter>(
+  isQuickFilter(savedQuick) ? savedQuick : localStorage.getItem(ONLY_FREE_KEY) === '1' ? 'free' : 'all'
+)
+watch(quick, (v) => localStorage.setItem(QUICK_KEY, v))
+const toggleQuick = (f: QuickFilter) => (quick.value = quick.value === f ? 'all' : f)
 
-const items = computed(() => live.value.filter((a) => !onlyFree.value || a.freebie))
+const counts = computed(() => activityCounts(live.value, claimed.value, now.value))
+const freeCount = computed(() => counts.value.free)
+const chipCount = (f: QuickFilter) =>
+  f === 'free' ? counts.value.free : f === 'soon' ? counts.value.soon : f === 'unclaimed' ? counts.value.unclaimed : 0
 
-const isUrgent = (a: ActivityItem) => !!a.endAt && Date.parse(a.endAt) - now.value < 3 * DAY
+const items = computed(() => applyQuickFilter(live.value, quick.value, claimed.value, now.value))
 
-const remainText = (iso: string) => {
-  const ms = Date.parse(iso) - now.value
-  if (ms <= 0) return '已结束'
-  const days = Math.floor(ms / DAY)
-  if (days >= 1) return `剩 ${days} 天`
-  const hours = Math.floor(ms / 3600000)
-  if (hours >= 1) return `剩 ${hours} 小时`
-  return `剩 ${Math.max(1, Math.floor(ms / 60000))} 分钟`
+const isUrgent = (a: ActivityItem) => isUrgentAt(a, now.value)
+const remainText = (iso: string) => remainLabel(iso, now.value)
+
+// 右侧栏截止时间线（不受筛选影响，始终是全部未领的有截止活动）
+const timeline = computed(() => deadlineTimeline(live.value, claimed.value, now.value))
+const undatedCount = computed(() => live.value.filter((a) => !a.endAt && !claimed.value.has(a.docId)).length)
+
+// 点时间线里的一行：滚到对应卡片并闪一下；被当前筛选藏起来时先切回「全部」
+const flashId = ref<string | null>(null)
+let flashTimer: ReturnType<typeof setTimeout> | null = null
+const focusCard = async (id: string) => {
+  if (!items.value.some((a) => a.docId === id)) quick.value = 'all'
+  await nextTick()
+  document.getElementById(`ev-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  flashId.value = id
+  if (flashTimer) clearTimeout(flashTimer)
+  flashTimer = setTimeout(() => (flashId.value = null), 1600)
 }
+onBeforeUnmount(() => flashTimer && clearTimeout(flashTimer))
 
 const sections = computed(() => {
   const open = items.value.filter((a) => !claimed.value.has(a.docId))
@@ -611,5 +691,280 @@ onMounted(() => loadActivities())
   text-align: center;
   color: var(--la-gold-1, #f3d98b);
   background: rgba(212, 175, 55, 0.14);
+}
+
+/* ---------- 1.6.60 热点活动：卡片铺满宽度 + 右侧栏 ---------- */
+/* 原来 auto-fill 会留空列，2~3 张卡时右边一大片空。auto-fit 让卡片撑满一行 */
+.grid {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+/* 卡片被撑宽（一行只有 1~2 张）时改成横版：封面在左、文字在右，免得 16:9 封面高得离谱 */
+.card {
+  container-type: inline-size;
+}
+.card {
+  position: relative;
+}
+@container (min-width: 520px) {
+  .card__cover {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 46%;
+    aspect-ratio: auto;
+  }
+  .card__cover::after {
+    background: linear-gradient(90deg, transparent 55%, rgba(16, 16, 19, 0.9) 100%);
+  }
+  .card__body {
+    margin-left: 46%;
+    /* 46% 宽的 16:9 封面高度 ≈ 容器宽 × 0.26 */
+    min-height: 25.9cqw;
+    padding: 14px 18px;
+  }
+  .card__summary {
+    -webkit-line-clamp: 4;
+  }
+}
+.events__head {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.card.flash {
+  border-color: rgba(244, 220, 140, 0.9);
+  box-shadow:
+    0 0 0 2px rgba(212, 175, 55, 0.45),
+    0 12px 28px rgba(0, 0, 0, 0.5);
+}
+.qf {
+  display: inline-flex;
+  gap: 4px;
+  padding: 2px;
+  border: 1px solid rgba(212, 175, 55, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.qf__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--la-dim);
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.qf__chip:hover {
+  color: #e9d39a;
+}
+.qf__chip.is-on {
+  color: #f1dc9a;
+  background: var(--la-gold-soft, rgba(212, 175, 55, 0.16));
+  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.4);
+}
+.qf__n {
+  padding: 0 5px;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--la-gold-1, #f3d98b);
+  background: rgba(212, 175, 55, 0.14);
+}
+.qf__n.is-free {
+  color: #1a1408;
+  background: #7fe0b8;
+}
+.qf__n.is-soon {
+  color: #ffb0b0;
+  background: rgba(255, 122, 122, 0.16);
+}
+
+.ev-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ev-main {
+  min-width: 0;
+}
+.ev-main > .section-title:first-child,
+.ev-main > .empty:first-child {
+  margin-top: 4px;
+}
+/* 窄窗口：侧栏只留概览，放在卡片上面 */
+.ev-side {
+  order: -1;
+}
+.ev-side .side-card--timeline,
+.ev-side .side-card--claim {
+  display: none;
+}
+@media (min-width: 1280px) {
+  .ev-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    align-items: start;
+    gap: 22px;
+  }
+  .ev-side {
+    order: 0;
+    position: sticky;
+    top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 22px;
+  }
+  .ev-side .side-card--timeline,
+  .ev-side .side-card--claim {
+    display: block;
+  }
+}
+.side-card {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(212, 175, 55, 0.14);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.01)),
+    rgba(16, 16, 19, 0.92);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+.side-card__h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: rgba(255, 255, 255, 0.9);
+}
+.side-card__h .small {
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.side-card p {
+  margin: 0 0 10px;
+  line-height: 1.6;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--la-dim);
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.stat b {
+  font-size: 20px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--la-gold-1, #f3d98b);
+}
+.stat.is-free b {
+  color: #7fe0b8;
+}
+.stat.is-soon b {
+  color: #ff8f8f;
+}
+.stat:hover {
+  border-color: rgba(212, 175, 55, 0.35);
+}
+.stat.is-on {
+  border-color: rgba(212, 175, 55, 0.55);
+  background: rgba(212, 175, 55, 0.08);
+}
+.tl {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: calc(100vh - 420px);
+  min-height: 120px;
+  overflow-y: auto;
+}
+.tl__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.tl__row:hover {
+  background: rgba(212, 175, 55, 0.08);
+}
+.tl li + li .tl__row {
+  border-top: 1px solid rgba(255, 255, 255, 0.04);
+  border-radius: 0;
+}
+.tl__dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--la-gold-2, #d4af37);
+}
+.tl__row.is-urgent .tl__dot {
+  background: #ff7a7a;
+  box-shadow: 0 0 6px rgba(255, 122, 122, 0.6);
+}
+.tl__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tl__free {
+  flex-shrink: 0;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 700;
+  color: #0f2a1f;
+  background: #7fe0b8;
+}
+.tl__remain {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--la-gold-2);
+}
+.tl__row.is-urgent .tl__remain {
+  color: #ff8f8f;
+}
+.tl__empty,
+.tl__more {
+  padding: 6px 4px 0;
+}
+.act--go {
+  padding: 3px 12px;
 }
 </style>

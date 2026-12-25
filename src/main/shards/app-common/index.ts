@@ -57,7 +57,8 @@ export class AppCommonMain implements IAkariShardInitDispose {
           default: this.settings.showFreeSoftwareDeclaration,
           schema: z.boolean()
         },
-        locale: { default: this._getSystemLocale(), schema: z.string() },
+        // 1.6.60：只保留简体中文，旧配置里保存的 'en' 等值一律按 zh-CN 处理
+        locale: { default: 'zh-CN', schema: z.string().transform(() => 'zh-CN') },
         theme: { default: this.settings.theme, schema: z.enum(APP_THEME_VALUES).catch('dark') },
         httpProxy: {
           default: this.settings.httpProxy,
@@ -108,16 +109,6 @@ export class AppCommonMain implements IAkariShardInitDispose {
     this._themeController = new AppCommonThemeController(this._context)
     this._rendererLinkProtocol = new RendererLinkProtocol(this._context)
     this._diagnosticsController = new AppCommonDiagnosticsController(this._context)
-  }
-
-  private _getSystemLocale() {
-    const systemLocale = Intl.DateTimeFormat().resolvedOptions().locale
-
-    if (systemLocale.startsWith('zh')) {
-      return 'zh-CN'
-    }
-
-    return 'en'
   }
 
   setDisableHardwareAccelerationAndRelaunch(disabled: boolean) {

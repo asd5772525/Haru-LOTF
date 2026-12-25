@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { emptyLiveWorldNav, liveWorldNav, savedWorld, startRoute } from './world'
+import { brandHomeNav, emptyLiveWorldNav, liveWorldNav, savedWorld, startRoute } from './world'
 
 describe('savedWorld / startRoute', () => {
   it('只认 aram / tft，其他值当作没存过', () => {
@@ -47,5 +47,35 @@ describe('liveWorldNav', () => {
   it('没有变化 → 不动', () => {
     const st = { returnTo: '/x', autoWorld: 'aram' as const }
     expect(liveWorldNav('aram', 'aram', me, st)).toEqual({ go: null, state: st })
+  })
+})
+
+describe('brandHomeNav（1.6.60：HARU 图标回首页）', () => {
+  it('没连客户端：盖回默认页；在世界页不跳，在资讯 / 我的先切大乱斗', () => {
+    expect(brandHomeNav({ anyConnected: false, routeName: 'tft', hasQuery: false })).toEqual({
+      showDisconnectedHome: true,
+      go: null
+    })
+    expect(brandHomeNav({ anyConnected: false, routeName: 'events', hasQuery: false })).toEqual({
+      showDisconnectedHome: true,
+      go: { name: 'aram' }
+    })
+    expect(brandHomeNav({ anyConnected: false, routeName: 'player-tabs', hasQuery: false }).go).toEqual({
+      name: 'aram'
+    })
+  })
+
+  it('已连客户端：从资讯 / 云顶 / 我的都回大乱斗默认页', () => {
+    for (const routeName of ['events', 'tft', 'toolkit', 'root', undefined]) {
+      expect(brandHomeNav({ anyConnected: true, routeName, hasQuery: false })).toEqual({
+        showDisconnectedHome: false,
+        go: { name: 'aram' }
+      })
+    }
+  })
+
+  it('已连且已在大乱斗默认页：不重复跳；带参数时清掉参数', () => {
+    expect(brandHomeNav({ anyConnected: true, routeName: 'aram', hasQuery: false }).go).toBeNull()
+    expect(brandHomeNav({ anyConnected: true, routeName: 'aram', hasQuery: true }).go).toEqual({ name: 'aram' })
   })
 })

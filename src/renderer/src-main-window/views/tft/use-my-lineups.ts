@@ -49,15 +49,6 @@ export interface MyLineup {
 /** IndexedDB 不能存 Vue 的响应式代理（报 could not be cloned），存之前转成普通对象 */
 const plain = (x: MyLineup): MyLineup => JSON.parse(JSON.stringify(toRaw(x)))
 
-const orderOf = (x: MyLineup) => x.order ?? x.createdAt
-
-/** 置顶的在前，然后按手动顺序 / 添加顺序 */
-export function sortMyLineups(all: MyLineup[]) {
-  return [...all].sort(
-    (a, b) => Number(!!b.pinned) - Number(!!a.pinned) || orderOf(a) - orderOf(b)
-  )
-}
-
 const DB_NAME = 'haru-lotf'
 const STORE = 'my-lineups'
 

@@ -1,4 +1,3 @@
-import { reaction } from 'mobx'
 import { IAkariShardInitDispose, Shard } from '@shared/akari-shard'
 import {
   type LocalApiCredential,
@@ -18,7 +17,6 @@ import {
   pickReadyCheckPaths
 } from '@shared/haru/tft-client'
 import { TftAcceptController, normalizeSession } from '@shared/haru/tft-accept'
-import { TftScreenFallback } from '@shared/haru/tft-screen-fallback'
 import axios, { type AxiosInstance } from 'axios'
 import { execFileHelper, stopAllHelpers } from '@main/utils/helper-proc'
 import { readFile, readdir, stat } from 'node:fs/promises'
@@ -33,7 +31,6 @@ import { AkariLogger, LoggerFactoryMain } from '../logger-factory'
 import { WindowManagerMain } from '../window-manager'
 import { getTftAcceptTrace, pushTftAcceptTrace } from './accept-trace'
 import { TftLogTailer } from './log-tailer'
-import { TftScreenClicker } from './screen-click'
 
 // 1.6.59：辅助命令走 execFileHelper（工作目录 = 临时目录，退出时统一结束），避免占用安装目录导致更新失败
 const execFileAsync = execFileHelper
@@ -108,32 +105,11 @@ export class TftClientMain implements IAkariShardInitDispose {
       },
       log: (msg) => this._trace(msg),
       onResult: (r) => {
-        this._fallback.onAcceptResult(r)
         if (r.ok) this._ipc.sendEvent(TftClientMain.id, 'tft-accepted', { via: 'api', at: Date.now() })
       }
     })
-    this._clicker = new TftScreenClicker(
-      (msg) => this._trace(msg),
-      () => this._autoGameflow.settings.tftScreenClickSaveFrames === true
-    )
-    this._fallback = new TftScreenFallback({
-      isEnabled: () =>
-        this._clicker.supported &&
-        !!this._autoGameflow.settings.autoAcceptEnabled &&
-        this._autoGameflow.settings.tftScreenClickFallback === true,
-      probe: () => this._clicker.probe(),
-      click: (x, y) => this._clicker.click(x, y),
-      captureBaseline: () => void this._clicker.captureBaseline(),
-      releaseCaptures: (reason) => this._clicker.releaseCaptures(reason),
-      log: (msg) => this._trace(msg),
-      onClicked: (n) =>
-        this._ipc.sendEvent(TftClientMain.id, 'tft-accepted', { via: 'screen', clicks: n, at: Date.now() })
-    })
+    // 1.6.60：移除「画面点击兜底（云顶）」（读取画面 + 模拟点击），只保留本机接口接受
   }
-
-  /** 1.6.37 画面点击兜底（Windows）：接受 POST 失败或 2 秒后按钮还在画面上 → 点「接受」 */
-  private readonly _clicker: TftScreenClicker
-  private readonly _fallback: TftScreenFallback
 
   /** 云顶独立客户端接受对局（日志 AFK_CHECK → SGP indicateAfkReadiness） */
   private readonly _accept: TftAcceptController
@@ -151,14 +127,6 @@ export class TftClientMain implements IAkariShardInitDispose {
     })
 
     if (process.platform !== 'win32') return
-    // 1.6.41：截图默认只在内存里；诊断开关关着时删掉旧版本无条件存下的画面，之后关掉开关也删
-    if (this._autoGameflow.settings.tftScreenClickSaveFrames !== true) void this._clicker.removeSavedFrame()
-    this._saveFramesDispose = reaction(
-      () => this._autoGameflow.settings.tftScreenClickSaveFrames === true,
-      (on) => {
-        if (!on) void this._clicker.removeSavedFrame()
-      }
-    )
     void this._scan()
     this._scanTimer = setInterval(() => void this._scan(), SCAN_INTERVAL)
     this._pollTimer = setInterval(() => void this._poll(), POLL_INTERVAL)
@@ -180,18 +148,13 @@ export class TftClientMain implements IAkariShardInitDispose {
     }, running ? PROC_CHECK_RUNNING_MS : PROC_CHECK_IDLE_MS)
   }
 
-  private _saveFramesDispose: (() => void) | null = null
-
   async onDispose() {
     stopAllHelpers()
-    this._saveFramesDispose?.()
     if (this._scanTimer) clearInterval(this._scanTimer)
     if (this._procTimer) clearTimeout(this._procTimer)
     if (this._pollTimer) clearInterval(this._pollTimer)
     if (this._apiAcceptTimer) clearTimeout(this._apiAcceptTimer)
     this._accept.cancel('app exit')
-    this._fallback.stop('app exit')
-    this._clicker.dispose()
     if (this._logTimer) clearInterval(this._logTimer)
     for (const c of this._conns.values()) c.ws?.close()
     this._conns.clear()
@@ -220,7 +183,6 @@ export class TftClientMain implements IAkariShardInitDispose {
       logWriteAt: this._log.lastWriteAt || null,
       sessionAt: this._accept.fallbackSessionAt,
       processRunning: !!this._windowManager.state.tftClientRunning,
-      screenFallbackUnavailable: this._clicker.unavailableReason,
       lastReadyCheckAt: this._accept.lastReadyCheckAt ?? this._status.lastReadyCheckAt,
       lastAcceptAt: this._accept.lastAcceptAt ?? this._status.lastAcceptAt,
       lastAcceptResult: this._accept.lastAcceptResult ?? this._status.lastAcceptResult,
@@ -327,7 +289,6 @@ export class TftClientMain implements IAkariShardInitDispose {
       this._trace(`TFT.log line [${ev.kind}${ev.kind === 'party' ? ` ${ev.name}` : ev.kind === 'lobby' ? ` ${ev.state}` : ''}] (lobby=${log.lobbyState ?? '-'}): ${line.trim().slice(0, 240)}`)
       // 接受逻辑：AFK_CHECK 一定接受（不看大厅状态）；只有客户端退出 / 已在连游戏服务器才取消
       this._accept.onEvent(ev)
-      this._fallback.onLogEvent(ev)
     }
     if (ev.kind === 'exit') {
       log.active = false

@@ -1,4 +1,3 @@
-import { ONGOING_GAME_DEOBFUSCATION_FEATURE_GATE } from '@shared/shards/feature-gating/keys'
 import { comparer } from 'mobx'
 
 import {
@@ -16,11 +15,7 @@ export class OngoingGameChampSelectHandoffController {
   async init() {
     const { logger, settingService, state } = this._context
 
-    if (!this._isFeatureEnabled()) {
-      await this._clearPersistedSnapshot()
-      return
-    }
-
+    // 1.6.60：反混淆功能开关已移除（默认开启），不再因开关关闭而清理快照
     try {
       const snapshot: unknown = await settingService._getFromStorage(
         CHAMP_SELECT_HANDOFF_SNAPSHOT_KEY
@@ -43,36 +38,19 @@ export class OngoingGameChampSelectHandoffController {
   }
 
   watch() {
-    this._watchFeatureGate()
     this._watchSnapshotRecording()
     this._watchGameIdInvalidation()
   }
 
-  private _watchFeatureGate() {
-    const { mobxUtils } = this._context
-
-    mobxUtils.reaction(
-      () => this._isFeatureEnabled(),
-      (enabled) => {
-        if (!enabled) {
-          this.clear()
-        }
-      },
-      { fireImmediately: true }
-    )
-  }
-
   private _watchSnapshotRecording() {
-    const { featureGating, leagueClient, mobxUtils, state } = this._context
+    const { leagueClient, mobxUtils, state } = this._context
 
     mobxUtils.reaction(
       () => {
-        const deobfuscationEnabled = featureGating.isEnabled(
-          ONGOING_GAME_DEOBFUSCATION_FEATURE_GATE,
-          true
-        )
+        // 1.6.60：反混淆原由功能开关控制（默认开启），现固定开启
+        const deobfuscationEnabled = true
 
-        if (!deobfuscationEnabled || state.draft) {
+        if (state.draft) {
           return null
         }
 
@@ -139,9 +117,5 @@ export class OngoingGameChampSelectHandoffController {
     } catch (error) {
       logger.warn('Failed to clear champ-select handoff snapshot', error)
     }
-  }
-
-  private _isFeatureEnabled() {
-    return this._context.featureGating.isEnabled(ONGOING_GAME_DEOBFUSCATION_FEATURE_GATE, true)
   }
 }

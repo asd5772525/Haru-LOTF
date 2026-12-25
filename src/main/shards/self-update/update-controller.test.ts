@@ -61,7 +61,7 @@ describe('SelfUpdateController', () => {
     expect(context.state.isCheckingUpdates).toBe(true)
     await expect(checking).resolves.toBe(releaseInfo)
     expect(context.akariApi.updateLatestRelease).toHaveBeenCalledTimes(1)
-    expect(context.akariApi.updateLatestRelease).toHaveBeenCalledWith('zh-CN')
+    expect(context.akariApi.updateLatestRelease).toHaveBeenCalledWith()
     expect(context.state.isCheckingUpdates).toBe(false)
 
     controller.dispose()

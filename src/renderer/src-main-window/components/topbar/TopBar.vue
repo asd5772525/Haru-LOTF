@@ -40,7 +40,37 @@
       >
     </button>
 
-    <div class="spacer" />
+    <!-- 1.6.60：顶栏中间原来是一大块空白。放「现在在干嘛」（队列 · 阶段 · 排队时间 / 已选英雄）和召唤师搜索入口；窄窗口隐藏 -->
+    <div class="mid">
+      <component
+        :is="nowClickable ? 'button' : 'span'"
+        v-if="now"
+        v-tip="nowClickable ? { title: '当前对局', body: '点击查看双方战绩、预组队' } : null"
+        class="now"
+        :class="[`is-${now.tone}`, { 'is-link': nowClickable }]"
+        @click="nowClickable && router.replace({ name: 'ongoing-game' })"
+      >
+        <i class="now__dot" /><span class="now__text">{{ now.text }}</span
+        ><small v-if="now.sub" class="now__sub">{{ now.sub }}</small>
+      </component>
+      <button
+        v-if="lcs.isConnected && !as.settings.streamerMode"
+        v-tip="{ title: '搜索召唤师', body: '按名字#编号查战绩，结果在「我的 › 战绩」里打开' }"
+        class="find"
+        @click="searchShow = true"
+      >
+        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+          <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6" />
+          <path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        </svg>
+        <span class="find__text">搜索召唤师</span>
+      </button>
+    </div>
+    <NModal v-model:show="searchShow">
+      <div class="h-160 max-h-[90vh] w-200 max-w-[90vw]">
+        <SearchPane ref="searchPaneRef" @navigate-to-summoner="onSearchToSummoner" />
+      </div>
+    </NModal>
 
     <!-- 复活倒计时 -->
     <div v-if="rts.settings.enabled && rts.info.isDead" class="pill pill--warn">
@@ -207,7 +237,7 @@ import { TFT_CLIENT_NAMESPACE } from '@shared/haru/tft-client'
 import { toast } from '@renderer-shared/components/haru-hints/toast'
 import { vTip } from '@renderer-shared/components/haru-hints/tip'
 import { onClickOutside, useEventListener } from '@vueuse/core'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useMainWindowAppContext } from '@main-window/context'
@@ -224,7 +254,6 @@ import { onTftAcceptedSound, useConnectChime, useVoiceCues } from '@main-window/
 import { useWeGame } from '@main-window/composables/useWeGame'
 import { useTftClientStatus } from '@main-window/composables/useTftClientStatus'
 import { browseOffline, showDisconnectedHomeAgain } from '@main-window/views/home/use-disconnected-home'
-import { HOME_ROUTE_NAMES } from '@main-window/views/home/disconnected-home'
 import { CLIENT_INSTALLATION_MAIN_NAMESPACE } from '@renderer-shared/shards/client-installation/context'
 import { anyLauncherRunning, type LauncherProcs } from '@shared/haru/launcher-procs'
 import { SimpleNotificationsRenderer } from '@main-window/shards/simple-notifications'
@@ -232,9 +261,12 @@ import { LeagueClientRenderer } from '@renderer-shared/shards/league-client'
 import { useLeagueClientUxStore } from '@renderer-shared/shards/league-client-ux/store'
 import { useSelfUpdateStore } from '@renderer-shared/shards/self-update/store'
 import { HARU_DIAGNOSTICS_NAMESPACE, type SelfCheckReport } from '@shared/shards/haru-diagnostics'
-import { NCheckbox, NPopover, useMessage } from 'naive-ui'
-import { explainAcceptFailure, hms, lcuLight, tftLight } from './hint-status'
-import { ME_ROUTE_NAMES, type World, emptyLiveWorldNav, liveWorldNav, rememberWorld } from './world'
+import { NCheckbox, NModal, NPopover, useMessage } from 'naive-ui'
+import { explainAcceptFailure, hms, lcuLight, nowStatus, tftLight } from './hint-status'
+import SearchPane from '../search-pane/SearchPane.vue'
+import { PlayerTabsRenderer } from '@main-window/shards/player-tabs'
+import { useSgpStore } from '@renderer-shared/shards/sgp/store'
+import { ME_ROUTE_NAMES, type World, brandHomeNav, emptyLiveWorldNav, liveWorldNav, rememberWorld } from './world'
 
 const WORLDS: { key: World | 'events'; name: string; short: string; tip: string }[] = [
   { key: 'aram', name: '海克斯大乱斗', short: '大乱斗', tip: '英雄出装；选人时看替补席胜率，会自动切过来' },
@@ -326,6 +358,43 @@ watch(
   { immediate: true }
 )
 onBeforeUnmount(() => returnTimer && clearTimeout(returnTimer))
+// 1.6.60：顶栏中间状态 + 召唤师搜索（搜索面板和「我的 › 战绩」标题栏里的是同一个）
+const now = computed(() =>
+  nowStatus({
+    lcuConnected: lcs.isConnected,
+    phase: lcs.gameflow.phase,
+    queueName:
+      lcs.gameflow.session?.gameData?.queue?.description || lcs.gameflow.session?.gameData?.queue?.name || null,
+    champName: lcs.champSelect.currentChampion
+      ? (lcs.gameData.champions[lcs.champSelect.currentChampion]?.name ?? null)
+      : null,
+    timeInQueue: lcs.matchmaking.search?.timeInQueue ?? null,
+    estimatedQueueTime: lcs.matchmaking.search?.estimatedQueueTime ?? null,
+    tftActive: tftLive.value,
+    tftLobbyState: tftStatus.value?.lobbyState ?? null
+  })
+)
+const nowClickable = computed(
+  () =>
+    lcs.isConnected &&
+    ['ChampSelect', 'GameStart', 'InProgress', 'Reconnect'].includes(lcs.gameflow.phase ?? '') &&
+    route.name !== 'ongoing-game'
+)
+const sgps = useSgpStore()
+const pt = useInstance(PlayerTabsRenderer)
+const { navigateToTabByPuuidAndSgpServerId } = pt.useNavigateToTab()
+const searchShow = ref(false)
+const searchPaneRef = useTemplateRef<InstanceType<typeof SearchPane>>('searchPaneRef')
+watch(searchShow, (show) => (show ? searchPaneRef.value?.reset() : searchPaneRef.value?.cancel()))
+const onSearchToSummoner = (puuid: string, sgpServerId: string | null, setCurrent = true) => {
+  const sid = sgpServerId || sgps.availability.sgpServerId
+  if (setCurrent) {
+    searchShow.value = false
+    void navigateToTabByPuuidAndSgpServerId(puuid, sid)
+  } else {
+    pt.createTab(puuid, sid, { setCurrent: false })
+  }
+}
 /** 云顶开着、自动接受开着，但接受要用的会话备不好（英雄联盟客户端没开） */
 const autoAcceptBlocked = computed(() => {
   const st = tftStatus.value
@@ -530,17 +599,14 @@ watch(
   }
 )
 
-// 1.6.37：主进程接受成功 / 画面点击兜底点了「接受」立刻推过来（不用等 3 秒一次的状态轮询）
-ipc.onEventVue(TFT_CLIENT_NAMESPACE, 'tft-accepted', (e: { via?: string; clicks?: number; at?: number }) => {
+// 1.6.37：主进程接受成功立刻推过来（不用等 3 秒一次的状态轮询）；1.6.60：画面点击兜底已移除
+ipc.onEventVue(TFT_CLIENT_NAMESPACE, 'tft-accepted', (e: { via?: string; at?: number }) => {
   onTftAcceptedSound()
   toast({
     kind: 'success',
     key: 'tft-accept',
-    title: e?.via === 'screen' ? '已在画面上点「接受」（云顶）' : '已自动接受（云顶）',
-    sub:
-      e?.via === 'screen'
-        ? `画面点击兜底 · 第 ${e.clicks ?? 1} 次`
-        : `${hms(e?.at ?? Date.now())} · 客户端上的确认框可能还显示着，不用再点`
+    title: '已自动接受（云顶）',
+    sub: `${hms(e?.at ?? Date.now())} · 客户端上的确认框可能还显示着，不用再点`
   })
 })
 
@@ -573,25 +639,43 @@ const { launch: launchWeGame, launching: wegameLaunching } = useWeGame({
 
 // 1.6.49：HARU 图标 = 回到「打开游戏，Haru 随时就位」页；WeGame / 英雄联盟 / 云顶都没开时才启动 WeGame
 const brandChecking = ref(false)
+// 1.6.60：路由决定抽到 world.ts 的 brandHomeNav（带单测）；连着客户端时从资讯 / 云顶 / 我的都回大乱斗默认页
 const goLaunchHome = () => {
-  showDisconnectedHomeAgain()
-  if (!HOME_ROUTE_NAMES.has(String(route.name ?? ''))) {
-    void router.push({ name: currentWorld.value === 'tft' ? 'tft' : 'aram' })
+  const nav = brandHomeNav({
+    anyConnected: lcs.isConnected || tftLive.value,
+    routeName: route.name as string | undefined,
+    hasQuery: Object.keys(route.query).length > 0
+  })
+  if (nav.showDisconnectedHome) showDisconnectedHomeAgain()
+  if (nav.go) {
+    rememberWorld('aram')
+    void router.replace(nav.go)
   }
 }
+// 1.6.60：查进程最多等 3 秒，避免主进程卡住时 brandChecking 一直为真、之后点图标全被忽略
+const probeLaunchers = () =>
+  Promise.race([
+    ipc
+      .call<LauncherProcs | null>(CLIENT_INSTALLATION_MAIN_NAMESPACE, 'getLauncherProcesses')
+      .catch(() => null),
+    new Promise<null>((r) => setTimeout(() => r(null), 3000))
+  ])
 const onBrandClick = async () => {
+  // 1.6.60：先回首页再判断忙不忙，WeGame 正在启动时点图标也照样切回首页
+  goLaunchHome()
   if (brandChecking.value || wegameLaunching.value) return
   brandChecking.value = true
   try {
-    goLaunchHome()
-    const procs = await ipc
-      .call<LauncherProcs | null>(CLIENT_INSTALLATION_MAIN_NAMESPACE, 'getLauncherProcesses')
-      .catch(() => null)
-    if (lcs.isConnected || anyLauncherRunning(procs)) {
+    if (lcs.isConnected || tftLive.value) {
+      toast({ kind: 'info', key: 'wegame', title: '游戏已经开着', sub: '不再重复启动，已切回首页' })
+      return
+    }
+    const procs = await probeLaunchers()
+    if (anyLauncherRunning(procs)) {
       toast({
         kind: 'info',
         key: 'wegame',
-        title: lcs.isConnected || procs?.lol || procs?.tft ? '游戏已经开着' : 'WeGame 已经开着',
+        title: procs?.lol || procs?.tft ? '游戏已经开着' : 'WeGame 已经开着',
         sub: '不再重复启动，已切回首页'
       })
       return
@@ -1197,5 +1281,113 @@ const goMe = () => {
   font-weight: 600;
   letter-spacing: 3px;
   color: #8c8778;
+}
+
+/* 1.6.60：顶栏中间（状态 + 搜索）。占掉原 spacer 的位置，空白处仍可拖动窗口 */
+.mid {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  overflow: hidden;
+}
+.now {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 360px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--la-dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.now.is-live {
+  border-color: rgba(212, 175, 55, 0.28);
+  background: rgba(212, 175, 55, 0.06);
+  color: #e9d39a;
+}
+.now.is-link {
+  cursor: pointer;
+}
+.now.is-link:hover {
+  border-color: rgba(212, 175, 55, 0.55);
+  color: #f4dc8c;
+}
+.now__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #666;
+}
+.now.is-live .now__dot {
+  background: var(--la-gold-2);
+  box-shadow: 0 0 6px var(--la-gold-2);
+}
+.now.is-idle .now__dot {
+  background: var(--la-ok);
+}
+.now__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.now__sub {
+  flex-shrink: 0;
+  color: var(--la-dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.find {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 1;
+  min-width: 0;
+  width: 200px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--la-line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--la-dim);
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    color 0.15s;
+}
+.find:hover {
+  border-color: rgba(212, 175, 55, 0.5);
+  color: #e9d39a;
+}
+.find__text {
+  white-space: nowrap;
+  overflow: hidden;
+}
+@media (max-width: 1320px) {
+  .find {
+    width: auto;
+  }
+  .now__sub {
+    display: none;
+  }
+}
+@media (max-width: 1180px) {
+  .now,
+  .find__text {
+    display: none;
+  }
+}
+@media (max-width: 960px) {
+  .find {
+    display: none;
+  }
 }
 </style>

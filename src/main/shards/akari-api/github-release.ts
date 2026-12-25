@@ -140,7 +140,3 @@ export function webReleaseToGithubRelease(
     }))
   }
 }
-
-export function isGithubRateLimited(status: number | undefined) {
-  return status === 403 || status === 429
-}

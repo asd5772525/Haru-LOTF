@@ -36,8 +36,7 @@ export interface SettingsEntry {
 
 export const SETTINGS_ENTRIES: SettingsEntry[] = [
   // 通用
-  { id: 'general.closeAction', tab: 'general', section: '窗口与语言', label: '主窗口关闭策略', keywords: ['托盘', '退出', '关闭'] },
-  { id: 'general.locale', tab: 'general', section: '窗口与语言', label: '语言 / Language', keywords: ['中文', 'english'] },
+  { id: 'general.closeAction', tab: 'general', section: '窗口', label: '主窗口关闭策略', keywords: ['托盘', '退出', '关闭'] },
   { id: 'general.background', tab: 'general', section: '外观', label: '背景', keywords: ['皮肤', '原画', 'mica', '云母', '主界面'] },
   { id: 'general.autoConnect', tab: 'general', section: '客户端连接', label: '自动连接客户端', keywords: ['lcu', '连接'] },
   { id: 'general.connectSound', tab: 'general', section: '客户端连接', label: '语音提示 · 连接成功', keywords: ['声音', '提示音', '音效', '音量', '语音', '语音提示', '系统上线', '连接成功', 'sound'] },
@@ -87,8 +86,6 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   // 自动化
   { id: 'auto.accept', tab: 'automation', section: '匹配与接受', label: '自动接受对局', keywords: ['接受', '确认'], topbar: true },
   { id: 'auto.acceptDelay', tab: 'automation', section: '匹配与接受', label: '接受延时', keywords: ['延迟'] },
-  { id: 'auto.tftScreenClick', tab: 'automation', section: '匹配与接受', label: '画面点击兜底（云顶）', keywords: ['云顶自动接受', '画面', '点击', '模拟点击', '截图', '确认框', '接受按钮', '兜底'] },
-  { id: 'auto.tftScreenClickFrames', tab: 'automation', section: '匹配与接受', label: '保存未识别的画面（诊断）', keywords: ['截图', '隐私', '诊断', '保存画面', '画面点击兜底'] },
   { id: 'auto.reconnect', tab: 'automation', section: '匹配与接受', label: '断线自动重连', keywords: ['重新连接'] },
   { id: 'auto.honor', tab: 'automation', section: '对局结束', label: '自动点赞', keywords: ['荣誉'] },
   { id: 'auto.playAgain', tab: 'automation', section: '对局结束', label: '自动返回房间', keywords: ['再来一局'] },

@@ -85,11 +85,6 @@ export function playCue(cue: VoiceCue, force = false) {
   queue.push(cue, { force })
 }
 
-/** 播放「连接成功」音效；force = 试听（不看开关和间隔） */
-export function playConnectSound(force = false) {
-  playCue('connect', force)
-}
-
 /**
  * 连接成功音效：英雄联盟客户端（LCU）连上时响一次（断线快速重连不重复响；1.6.53 起云顶客户端打开不响）。
  * 只在主窗口调用一次（顶栏）。

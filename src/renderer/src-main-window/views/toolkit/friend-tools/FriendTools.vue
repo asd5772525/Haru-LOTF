@@ -182,9 +182,9 @@ const batchProgress = ref({ completed: 0, total: 0 })
 const renderFormattedDate = (date: number) => {
   return (
     <span class="text-xs text-black/80 dark:text-white/80">
-      {dayjs(date).locale(as.settings.locale.toLowerCase()).format('YYYY-MM-DD HH:mm:ss')}{' '}
+      {dayjs(date).locale('zh-cn').format('YYYY-MM-DD HH:mm:ss')}{' '}
       <span class="text-xs text-black/45 dark:text-white/60">
-        ({dayjs(date).locale(as.settings.locale.toLowerCase()).fromNow()})
+        ({dayjs(date).locale('zh-cn').fromNow()})
       </span>
     </span>
   )

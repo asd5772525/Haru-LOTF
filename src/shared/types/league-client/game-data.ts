@@ -496,18 +496,6 @@ export const enum QueueEnum {
   ARURF = 900 // 无限火力
 }
 
-/**
- * 是否是人机模式
- * @param queueId 队列 ID
- */
-export function isBotQueue(queueId: number) {
-  return (
-    queueId === QueueEnum.BOT_BEGINNER ||
-    queueId === QueueEnum.BOT_INTERMEDIATE ||
-    queueId === QueueEnum.BOT_INTRO
-  )
-}
-
 export interface QueueLegacy {
   name: string
   shortName: string

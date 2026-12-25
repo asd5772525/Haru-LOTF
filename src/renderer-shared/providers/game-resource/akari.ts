@@ -78,17 +78,14 @@ export function createAkariGameResourceProvider(): GameResourceProviderValue {
   }
 
   const augmentTooltipHtml = (id: number) => {
-    if (app.settings.locale !== 'zh-CN') {
-      return undefined
-    }
-
     return extra.kiwiAugmentsMap?.[id]?.tooltip || undefined
   }
 
   return {
     runtime: {
       get locale() {
-        return app.settings.locale
+        // 1.6.60：只保留简体中文
+        return 'zh-CN'
       },
       get colorMode() {
         return app.colorTheme

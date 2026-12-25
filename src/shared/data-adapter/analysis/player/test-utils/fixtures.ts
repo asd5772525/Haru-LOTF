@@ -11,7 +11,6 @@ import type { SgpGameSummaryLol, SgpMatchHistoryLol } from '@shared/types/sgp/ma
 import type {
   LcuGameSummary,
   LcuGameTimeline,
-  LcuOrSgpGameSummary,
   SgpGameSummary
 } from '../../../wrapper'
 
@@ -70,12 +69,4 @@ export function wrapLcuTimeline(gameId: number, data: GameTimeline): LcuGameTime
     source: 'lcu',
     data
   }
-}
-
-export function wrapSummary(game: Game | SgpGameSummaryLol): LcuOrSgpGameSummary {
-  if ('json' in game) {
-    return wrapSgpSummary(game)
-  }
-
-  return wrapLcuGame(game)
 }

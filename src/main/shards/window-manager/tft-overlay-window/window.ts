@@ -1,5 +1,5 @@
 import { NATIVE_SUPPORT } from '@main/native'
-import icon from '@resources/LA_ICON.ico?asset&asarUnpack'
+import icon from '@resources/HARU_ICON.ico?asset&asarUnpack'
 import { clipboard, globalShortcut } from 'electron'
 import { comparer, runInAction } from 'mobx'
 import { z } from 'zod'

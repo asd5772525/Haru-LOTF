@@ -56,7 +56,7 @@ module.exports = {
       '7z'
     ],
     executableName: 'Haru-LOTF',
-    icon: 'resources/LA_ICON.ico',
+    icon: 'resources/HARU_ICON.ico',
     // 连接客户端、全局快捷键需要管理员权限，启动时自动请求
     requestedExecutionLevel: 'requireAdministrator'
   },
@@ -69,8 +69,8 @@ module.exports = {
     createStartMenuShortcut: true,
     shortcutName: 'Haru-LOTF',
     uninstallDisplayName: 'Haru-LOTF',
-    installerIcon: 'resources/LA_ICON.ico',
-    uninstallerIcon: 'resources/LA_ICON.ico',
+    installerIcon: 'resources/HARU_ICON.ico',
+    uninstallerIcon: 'resources/HARU_ICON.ico',
     // 1.6.56：安装/卸载向导左侧 Haru 侧栏图（164×314 BMP）
     installerSidebar: 'build/installerSidebar.bmp',
     uninstallerSidebar: 'build/installerSidebar.bmp',

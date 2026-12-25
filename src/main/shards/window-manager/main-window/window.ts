@@ -1,5 +1,5 @@
 import { wasRelaunchedAsAdministrator } from '@main/administrator-relaunch'
-import icon from '@resources/LA_ICON.ico?asset&asarUnpack'
+import icon from '@resources/HARU_ICON.ico?asset&asarUnpack'
 import { Event } from 'electron'
 import { comparer } from 'mobx'
 import { z } from 'zod'

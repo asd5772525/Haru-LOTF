@@ -42,13 +42,6 @@ export function singleArgAnd<T>(predicates: Predicate<T>[]) {
   return (value: T) => predicates.every((predicate) => predicate(value))
 }
 
-/**
- * 同 singleArgAnd，不过是 or 的版本
- */
-export function singleArgOr<T>(predicates: Predicate<T>[]) {
-  return (value: T) => predicates.some((predicate) => predicate(value))
-}
-
 export function not<T>(predicate: Predicate<T>) {
   return (value: T) => !predicate(value)
 }

@@ -2,7 +2,7 @@
   <AuxIdlePanel v-if="isIdle" />
   <div v-else class="relative -mt-4 flex h-full flex-col items-center justify-center">
     <NIcon class="relative mb-4 text-[80px] opacity-40">
-      <AkariLogo />
+      <HaruLogo />
     </NIcon>
     <span
       class="mt-2 text-sm font-normal text-gray-500 dark:text-gray-400"
@@ -22,7 +22,7 @@
 
 <script setup lang="ts">
 import AuxIdlePanel from '@aux-window/components/AuxIdlePanel.vue'
-import AkariLogo from '@renderer-shared/assets/icon/AkariLogo.vue'
+import HaruLogo from '@renderer-shared/assets/icon/HaruLogo.vue'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { useTranslation } from 'i18next-vue'
 import { NIcon } from 'naive-ui'

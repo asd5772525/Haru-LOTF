@@ -74,6 +74,9 @@ export default defineConfig({
     oxc: false,
     build: {
       minify,
+      // 1.6.60：渲染进程开启 sandbox 后，preload 只能 require('electron')，
+      // 所以 @electron-toolkit/preload 等依赖要打进 preload 包里，不能外部化
+      externalizeDeps: false,
       rollupOptions: {
         external: ['electron']
       }

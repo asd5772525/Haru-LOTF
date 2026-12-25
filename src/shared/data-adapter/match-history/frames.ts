@@ -16,14 +16,6 @@ export function isSgpChampionKillEvent(event: any): event is DetailedChampionKil
   )
 }
 
-export function isSgpDetailedTimelineFrame(frame: any): frame is DetailedTimelineFrame {
-  if (typeof frame !== 'object') return false
-
-  const anyFrame = frame?.participantFrames?.[1]
-
-  return anyFrame && 'damageStats' in anyFrame && 'championStats' in anyFrame
-}
-
 export function isSgpDetailedParticipantFrame(frame: any): frame is DetailedParticipantFrame {
   if (typeof frame !== 'object') return false
 

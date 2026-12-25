@@ -23,13 +23,6 @@ export const API_QUEUE_FIXTURES = [
   ['q_4260', 4260]
 ] as const
 
-export const SGP_MATCH_HISTORY_QUERY_FIXTURES = [
-  'all',
-  'ranked',
-  'normal',
-  ...API_QUEUE_FIXTURES.map(([name]) => name)
-] as const
-
 export interface ApiFixtureManifest {
   schemaVersion: number
   id: string
@@ -70,12 +63,6 @@ function getSnapshotRoot(snapshotId = DEFAULT_API_FIXTURE_SNAPSHOT_ID) {
 
 function readJson<T>(path: string): T {
   return JSON.parse(readFileSync(path, 'utf8')) as T
-}
-
-export function readApiFixtureManifest(
-  snapshotId = DEFAULT_API_FIXTURE_SNAPSHOT_ID
-): ApiFixtureManifest {
-  return readJson<ApiFixtureManifest>(join(getSnapshotRoot(snapshotId), 'manifest.json'))
 }
 
 export function readSgpMatchHistoryQueryFixture(

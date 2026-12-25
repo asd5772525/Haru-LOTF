@@ -63,13 +63,15 @@ describe('settings-index', () => {
   })
 
   it('tab counts mark advanced groups', () => {
-    expect(tabCountLabel('general')).toBe('13')
-    expect(tabCountLabel('automation')).toBe('7 + 高级')
+    expect(tabCountLabel('general')).toBe('12') // 1.6.60：去掉语言设置项
+    expect(tabCountLabel('automation')).toBe('5 + 高级')
     expect(tabCountLabel('about')).toMatch(/\+ 高级$/)
   })
 
-  it('1.6.41 截图诊断开关能搜到', () => {
-    expect(searchSettings('隐私').map((e) => e.id)).toContain('auto.tftScreenClickFrames')
+  it('1.6.60：画面点击兜底已移除，搜不到', () => {
+    const ids = SETTINGS_ENTRIES.map((e) => e.id)
+    expect(ids).not.toContain('auto.tftScreenClick')
+    expect(ids).not.toContain('auto.tftScreenClickFrames')
   })
 
   it('topbar-mirrored rows are tagged', () => {
@@ -88,11 +90,5 @@ describe('settings-index', () => {
     expect(searchSettings('wegame').map((e) => e.id)).toContain('general.wegamePath')
     expect(searchSettings('自动注入').map((e) => e.id)).toContain('aram.autoItems')
     expect(searchSettings('海克斯').map((e) => e.id)).toContain('aram.augmentOverlay')
-  })
-
-  it('1.6.37 画面点击兜底能搜到', () => {
-    for (const q of ['画面点击', '兜底', '模拟点击', '云顶自动接受']) {
-      expect(searchSettings(q).map((e) => e.id)).toContain('auto.tftScreenClick')
-    }
   })
 })

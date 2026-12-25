@@ -1,5 +1,4 @@
 import { EMPTY_PUUID } from '@shared/constants/common'
-import { ONGOING_GAME_GSM_BY_PUUID_FEATURE_GATE } from '@shared/shards/feature-gating/keys'
 import { AdditionalResult } from '@shared/shards/ongoing-game'
 import { isAbortError } from '@shared/utils/queue-keeper'
 import { ParsedRole, parseSelectedRole } from '@shared/utils/ranked'
@@ -121,14 +120,14 @@ export class OngoingGameAdditionalInfoController {
   constructor(private readonly _context: OngoingGameMainContext) {}
 
   watch() {
-    const { featureGating, leagueClient, mobxUtils, state } = this._context
+    const { leagueClient, mobxUtils, state } = this._context
 
+    // 1.6.60：移除功能开关（原 gsm-by-puuid 开关默认开启，现固定开启）
     mobxUtils.reaction(
       () => ({
         queryStage: state.queryStage,
         selfPuuid: leagueClient.data.summoner.me?.puuid,
-        draft: state.draft,
-        gsmByPuuidEnabled: featureGating.isEnabled(ONGOING_GAME_GSM_BY_PUUID_FEATURE_GATE, true)
+        draft: state.draft
       }),
       () => {
         this.update()
@@ -138,7 +137,7 @@ export class OngoingGameAdditionalInfoController {
   }
 
   update() {
-    const { featureGating, leagueClient, queueKeeper, state } = this._context
+    const { leagueClient, queueKeeper, state } = this._context
 
     if (
       state.draft ||
@@ -157,9 +156,8 @@ export class OngoingGameAdditionalInfoController {
 
     const tasks: (() => Promise<AdditionalInfoQueryResult | null>)[] = []
 
-    if (featureGating.isEnabled(ONGOING_GAME_GSM_BY_PUUID_FEATURE_GATE, true)) {
-      tasks.push(() => this._getGsmGameMembers(puuid))
-    }
+    // 1.6.60：gsm-by-puuid 原由功能开关控制（默认开启），现固定执行
+    tasks.push(() => this._getGsmGameMembers(puuid))
 
     Promise.allSettled(tasks.map((t) => t())).then((results) => {
       if (state.draft || state.queryStage.phase !== 'in-game') {

@@ -1,15 +1,6 @@
 import { NATIVE_SUPPORT, getLeagueClientWindowPlacement } from '@main/native'
 import { BrowserWindow, Display, Rectangle, screen } from 'electron'
 
-export function rectsIntersect(rect1: Rectangle, rect2: Rectangle) {
-  return (
-    rect1.x < rect2.x + rect2.width &&
-    rect1.x + rect1.width > rect2.x &&
-    rect1.y < rect2.y + rect2.height &&
-    rect1.y + rect1.height > rect2.y
-  )
-}
-
 export function rectDistance(rect1: Rectangle, rect2: Rectangle) {
   let dx = 0
   let dy = 0
@@ -187,15 +178,6 @@ export function isWindowPartiallyVisible(win: BrowserWindow, threshold = 0.98) {
 
   const visibleFraction = winArea > 0 ? visibleArea / winArea : 0
   return visibleFraction >= threshold
-}
-
-export function getCenteredRectangle(width: number, height: number) {
-  let { width: screenWidth, height: screenHeight } = screen.getPrimaryDisplay().workAreaSize
-
-  let x = Math.round((screenWidth - width) / 2)
-  let y = Math.round((screenHeight - height) / 2)
-
-  return { x, y, width, height }
 }
 
 export function repositionToAlignLeagueClientUx(

@@ -7,7 +7,7 @@ import { AutoSelectSettings } from './state'
 function createGroup(groupId: string, supportedSgpServers: string[]): AkariAutoSelectGroup {
   return {
     groupId,
-    name: { 'zh-CN': groupId, en: groupId },
+    name: { 'zh-CN': groupId },
     iconPath: '/lol-game-data/assets/test.png',
     isCustom: false,
     supportedSgpServers,

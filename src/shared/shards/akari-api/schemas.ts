@@ -1,12 +1,8 @@
-import { gte, valid } from 'semver'
 import { z } from 'zod'
 
 import type {
   AkariAutoSelectGroupsConfig,
-  AkariContactChannels,
-  AkariFeatureGateSnapshot,
   AkariLeagueServersConfig,
-  AkariNotice,
   AkariRelease,
   AkariSupportedQueuesConfig,
   AkariTftTablesConfig
@@ -16,103 +12,6 @@ const ConfigMetadataShape = {
   updatedAt: z.iso.datetime({ offset: true })
 }
 
-const UniqueNonEmptyStringArraySchema = z
-  .array(z.string().trim().min(1).max(64))
-  .min(1)
-  .refine((values) => new Set(values).size === values.length)
-
-const AkariFeatureGateRuntimeRuleSchema = z
-  .object({
-    platforms: z
-      .array(z.enum(['win32', 'darwin']))
-      .min(1)
-      .refine((values) => new Set(values).size === values.length)
-      .optional(),
-    minVersionInclusive: z.string().optional(),
-    maxVersionExclusive: z.string().optional(),
-    sgpServers: UniqueNonEmptyStringArraySchema.optional()
-  })
-  .superRefine((gate, context) => {
-    const minVersion = gate.minVersionInclusive && valid(gate.minVersionInclusive)
-    const maxVersion = gate.maxVersionExclusive && valid(gate.maxVersionExclusive)
-
-    if (gate.minVersionInclusive && !minVersion) {
-      context.addIssue({
-        code: 'custom',
-        path: ['minVersionInclusive'],
-        message: 'minVersionInclusive must be valid SemVer'
-      })
-    }
-    if (gate.maxVersionExclusive && !maxVersion) {
-      context.addIssue({
-        code: 'custom',
-        path: ['maxVersionExclusive'],
-        message: 'maxVersionExclusive must be valid SemVer'
-      })
-    }
-    if (minVersion && maxVersion && gte(minVersion, maxVersion)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['maxVersionExclusive'],
-        message: 'maxVersionExclusive must be greater than minVersionInclusive'
-      })
-    }
-  })
-  .strict()
-
-export const AkariFeatureGateSnapshotSchema: z.ZodType<AkariFeatureGateSnapshot> = z
-  .object({
-    ...ConfigMetadataShape,
-    gates: z.record(
-      z.string().regex(/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/),
-      AkariFeatureGateRuntimeRuleSchema
-    )
-  })
-  .strict()
-
-export const AkariNoticeSchema: z.ZodType<AkariNotice> = z
-  .object({
-    revision: z.string(),
-    language: z.enum(['zh-CN', 'en']),
-    severity: z.enum(['low', 'medium', 'high']),
-    summary: z.string(),
-    contentType: z.literal('text/markdown'),
-    content: z.string(),
-    updatedAt: z.iso.datetime({ offset: true })
-  })
-  .passthrough()
-
-const AkariContactChannelUrlSchema = z.url().refine(
-  (value) => {
-    const protocol = new URL(value).protocol
-    return protocol === 'https:' || protocol === 'mailto:'
-  },
-  { message: 'url must use https or mailto' }
-)
-
-export const AkariContactChannelsSchema: z.ZodType<AkariContactChannels> = z
-  .object({
-    ...ConfigMetadataShape,
-    channels: z.array(
-      z
-        .object({
-          id: z
-            .string()
-            .trim()
-            .min(1)
-            .max(64)
-            .regex(/^[a-z0-9][a-z0-9_-]*$/i),
-          platform: z.enum(['qq', 'telegram', 'discord', 'email', 'website', 'other']),
-          name: z.string().trim().min(1).max(80),
-          identifier: z.string().trim().min(1).max(120),
-          url: AkariContactChannelUrlSchema,
-          password: z.string().trim().min(1).max(120).nullable()
-        })
-        .passthrough()
-    )
-  })
-  .passthrough()
-
 export const AkariAutoSelectGroupsConfigSchema: z.ZodType<AkariAutoSelectGroupsConfig> = z
   .object({
     ...ConfigMetadataShape,
@@ -121,8 +20,8 @@ export const AkariAutoSelectGroupsConfigSchema: z.ZodType<AkariAutoSelectGroupsC
         .object({
           groupId: z.string(),
           name: z.object({
-            'zh-CN': z.string(),
-            en: z.string()
+            // 1.6.60：只保留简体中文名称，旧配置里的 en 字段会被忽略
+            'zh-CN': z.string()
           }),
           iconPath: z.string().regex(/^\/lol-game-data\/assets\/.+/),
           isCustom: z.boolean(),

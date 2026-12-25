@@ -13,10 +13,6 @@ export function isAppThemeSetting(value: unknown): value is AppThemeSetting {
   return value === 'dark'
 }
 
-export function getThemeColorTheme(_themeId?: unknown): AppColorTheme {
-  return 'dark'
-}
-
 export interface ResolvedThemeSetting {
   colorTheme: AppColorTheme
   themeId: AppThemeId

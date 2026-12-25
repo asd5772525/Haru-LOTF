@@ -103,7 +103,6 @@ function createSession(overrides: Partial<ChampSelectSession>): ChampSelectSessi
 }
 
 function createContext(options: {
-  deobfuscation?: boolean
   persistedSnapshot?: unknown
   session?: ChampSelectSession | null
 }) {
@@ -140,9 +139,6 @@ function createContext(options: {
       _removeFromStorage: storage.remove
     },
     state,
-    featureGating: {
-      isEnabled: vi.fn(() => options.deobfuscation ?? true)
-    },
     leagueClient: {
       data: {
         champSelect: {
@@ -316,7 +312,7 @@ describe('ChampSelectHandoffSnapshotSchema', () => {
 })
 
 describe('OngoingGameChampSelectHandoffController', () => {
-  it('restores a persisted snapshot when deobfuscation is enabled', async () => {
+  it('restores a persisted snapshot', async () => {
     const snapshot: ChampSelectHandoffSnapshot = {
       gameId: 12345,
       teams: {
@@ -332,8 +328,7 @@ describe('OngoingGameChampSelectHandoffController', () => {
       }
     }
     const { context, state, storage } = createContext({
-      persistedSnapshot: snapshot,
-      deobfuscation: true
+      persistedSnapshot: snapshot
     })
 
     await new OngoingGameChampSelectHandoffController(context).init()
@@ -341,17 +336,6 @@ describe('OngoingGameChampSelectHandoffController', () => {
     expect(storage.get).toHaveBeenCalledWith(SNAPSHOT_STORAGE_KEY)
     expect(storage.remove).not.toHaveBeenCalled()
     expect(state.champSelectHandoffSnapshot).toEqual(snapshot)
-  })
-
-  it('clears the persisted snapshot when deobfuscation is disabled', async () => {
-    const { context, storage } = createContext({
-      deobfuscation: false
-    })
-
-    await new OngoingGameChampSelectHandoffController(context).init()
-
-    expect(storage.get).not.toHaveBeenCalled()
-    expect(storage.remove).toHaveBeenCalledWith(SNAPSHOT_STORAGE_KEY)
   })
 
   it('records and persists the current champ-select snapshot', () => {
@@ -369,8 +353,7 @@ describe('OngoingGameChampSelectHandoffController', () => {
       ]
     })
     const { context, state, storage } = createContext({
-      session,
-      deobfuscation: true
+      session
     })
 
     new OngoingGameChampSelectHandoffController(context).watch()

@@ -1,3 +1,4 @@
+// 1.6.60：只保留简体中文名字
 const NAMES = {
   'zh-CN': [
     '灯里',
@@ -27,35 +28,6 @@ const NAMES = {
     '古谷',
     '松本',
     '西垣'
-  ],
-  en: [
-    'Akari',
-    'Kyoko',
-    'Yui',
-    'Chinatsu',
-    'Ayano',
-    'Chitose',
-    'Sakurako',
-    'Himawari',
-    'Rise',
-    'Akane',
-    'Tomoko',
-    'Chizuru',
-    'Nadeshiko',
-    'Hanako',
-    'Kaede',
-    'Nana',
-    'Mari',
-    'Akaza',
-    'Toshino',
-    'Funami',
-    'Yoshikawa',
-    'Sugiura',
-    'Ikeda',
-    'Omuro',
-    'Furutani',
-    'Matsumoto',
-    'Nishigaki'
   ]
 } as const
 
@@ -85,18 +57,14 @@ const cachedNames = new Map<string, string[]>()
 function getNames(locale: string) {
   if (cachedNames.has(locale)) return cachedNames.get(locale)!
 
-  const names = NAMES[locale] || NAMES.en
+  const names = NAMES['zh-CN']
 
   // 两两组合 (可重复)
   const result: string[] = []
   for (let i = 0; i < names.length; i++) {
     for (let j = 0; j < names.length; j++) {
       // chinese name normally don't have space
-      if (locale === 'zh-CN') {
-        result.push(`${names[i]}${names[j]}`)
-      } else {
-        result.push(`${names[i]} ${names[j]}`)
-      }
+      result.push(`${names[i]}${names[j]}`)
     }
   }
 

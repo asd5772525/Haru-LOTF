@@ -44,7 +44,7 @@
       @keydown="handleInputKeydown"
     />
 
-    <div v-if="isChineseLocale" class="mt-2 flex flex-col gap-1.5">
+    <div class="mt-2 flex flex-col gap-1.5">
       <div class="flex items-center justify-between">
         <NButton size="tiny" quaternary :focusable="false" @click="toggleSuggestionPanel">
           <template #icon>
@@ -165,7 +165,6 @@ const phraseRows = [
   ['的']
 ]
 
-const isChineseLocale = computed(() => as.settings.locale.toLowerCase() === 'zh-cn')
 
 const displayName = computed(() => {
   if (!props.summoner) {

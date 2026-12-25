@@ -13,7 +13,6 @@ export class TrayStateWatcher {
     this._watchAuxWindow()
     this._watchOngoingGameWindow()
     this._watchCdTimerWindow()
-    this._watchLocale()
   }
 
   private _watchAuxWindow() {
@@ -66,15 +65,6 @@ export class TrayStateWatcher {
         }
       },
       { fireImmediately: true }
-    )
-  }
-
-  private _watchLocale() {
-    this.context.mobxUtils.reaction(
-      () => this.context.appCommon.settings.locale,
-      () => {
-        this.menuController.rebuild()
-      }
     )
   }
 }

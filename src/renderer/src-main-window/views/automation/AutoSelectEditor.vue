@@ -31,7 +31,7 @@
           >
             <LcuImage class="mr-2 h-4 w-4" :src="group.iconPath" />
             <span class="flex-1 truncate">
-              {{ group.name[app.settings.locale === 'en' ? 'en' : 'zh-CN'] }}
+              {{ group.name['zh-CN'] }}
             </span>
             <div class="ml-auto flex gap-1">
               <NIcon
@@ -406,7 +406,6 @@ import LcuImage from '@renderer-shared/components/LcuImage.vue'
 import TooltipWithIcon from '@renderer-shared/components/TooltipWithIcon.vue'
 import PositionIcon from '@renderer-shared/components/icons/position-icons/PositionIcon.vue'
 import { useInstance } from '@renderer-shared/shards'
-import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
 import { AutoSelectRenderer } from '@renderer-shared/shards/auto-select'
 import { useAutoSelectStore } from '@renderer-shared/shards/auto-select/store'
 import { useSgpStore } from '@renderer-shared/shards/sgp/store'
@@ -433,7 +432,6 @@ import OrderedChampionList from './components/ordered-champion-list/OrderedChamp
 
 const { t } = useTranslation()
 
-const app = useAppCommonStore()
 const as = useInstance(AutoSelectRenderer)
 const as2 = useAutoSelectStore()
 const sgp = useSgpStore()

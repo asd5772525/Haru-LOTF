@@ -149,10 +149,6 @@ export function isNodeArg(arg: CombinatorArg): arg is CombinatorArgNodeRef & {
   return !!arg && arg.kind === 'node'
 }
 
-export function isParamArg(arg: CombinatorArg): arg is CombinatorArgParam<unknown> {
-  return !!arg && arg.kind === 'param'
-}
-
 export function collectSubtreeNodeIds(
   rootId: string,
   nodeMap: Record<string, CombinatorNode>

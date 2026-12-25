@@ -123,7 +123,7 @@ const options = computed<ChartOptions<'bar'>>(() => ({
       },
       formatter: (value) =>
         typeof value === 'number'
-          ? value.toLocaleString('en-US', { maximumFractionDigits: 2 })
+          ? value.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
           : value
     }
   },

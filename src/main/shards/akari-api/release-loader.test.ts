@@ -36,7 +36,6 @@ const githubRelease = {
 
 function createContext() {
   return {
-    api: { getLatestRelease: vi.fn() },
     appCommon: { settings: { locale: 'zh-CN' } },
     logger: { info: vi.fn(), warn: vi.fn() },
     state: new AkariApiState()
@@ -49,16 +48,15 @@ afterEach(() => {
 })
 
 describe('release loader (GitHub)', () => {
-  it('reads the latest release from GitHub and never calls the Akari API', async () => {
+  it('reads the latest release from GitHub', async () => {
     get.mockResolvedValue({ data: githubRelease })
     const context = createContext()
-    const release = await new AkariApiReleaseLoader(context).updateLatestRelease('zh-CN')
+    const release = await new AkariApiReleaseLoader(context).updateLatestRelease()
 
     expect(get).toHaveBeenCalledWith(
       'https://api.github.com/repos/me/repo/releases/latest',
       expect.anything()
     )
-    expect((context.api as any).getLatestRelease).not.toHaveBeenCalled()
     expect(release.version).toBe('1.6.0')
     expect(context.state.latestRelease?.artifacts[0].fileName).toBe('haru-lotf-win-x64-1.6.0.7z')
     expect(context.state.isUpdatingLatestRelease).toBe(false)
@@ -67,8 +65,8 @@ describe('release loader (GitHub)', () => {
   it('shares an in-flight request', async () => {
     get.mockResolvedValue({ data: githubRelease })
     const loader = new AkariApiReleaseLoader(createContext())
-    const a = loader.updateLatestRelease('zh-CN')
-    const b = loader.updateLatestRelease('zh-CN')
+    const a = loader.updateLatestRelease()
+    const b = loader.updateLatestRelease()
     expect(a).toBe(b)
     await a
     expect(get).toHaveBeenCalledTimes(1)
@@ -77,7 +75,7 @@ describe('release loader (GitHub)', () => {
   it('reports failures', async () => {
     get.mockRejectedValue(new Error('offline'))
     const context = createContext()
-    await expect(new AkariApiReleaseLoader(context).updateLatestRelease('zh-CN')).rejects.toThrow(
+    await expect(new AkariApiReleaseLoader(context).updateLatestRelease()).rejects.toThrow(
       'offline'
     )
     expect(context.logger.warn).toHaveBeenCalled()
@@ -99,7 +97,7 @@ describe('release loader (GitHub)', () => {
     })
     head.mockResolvedValue({ headers: { 'content-length': '78609648' } })
 
-    const release = await new AkariApiReleaseLoader(createContext()).updateLatestRelease('zh-CN')
+    const release = await new AkariApiReleaseLoader(createContext()).updateLatestRelease()
     expect(release.version).toBe('1.6.10')
     expect(release.artifacts[0].size).toBe(78609648)
     expect(release.artifacts[0].fileName).toBe('haru-lotf-win-x64-1.6.10.7z')

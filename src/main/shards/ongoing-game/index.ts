@@ -4,7 +4,6 @@ import { comparer } from 'mobx'
 import { z } from 'zod'
 
 import { AppCommonMain } from '../app-common'
-import { FeatureGatingMain } from '../feature-gating'
 import { AkariIpcMain } from '../ipc'
 import { LeagueClientMain } from '../league-client'
 import { AkariLogger, LoggerFactoryMain } from '../logger-factory'
@@ -61,8 +60,7 @@ export class OngoingGameMain implements IAkariShardInitDispose {
     private readonly _ipc: AkariIpcMain,
     private readonly _sgpMain: SgpMain,
     private readonly _savedPlayer: SavedPlayerMain,
-    private readonly _appCommon: AppCommonMain,
-    private readonly _featureGating: FeatureGatingMain
+    private readonly _appCommon: AppCommonMain
   ) {
     this.settings = new OngoingGameSettings()
     this._logger = _loggerFactory.create(OngoingGameMain.id)
@@ -143,8 +141,7 @@ export class OngoingGameMain implements IAkariShardInitDispose {
       this._leagueClient.data,
       this._appCommon,
       this._sgpMain,
-      this.settings,
-      this._featureGating
+      this.settings
     )
 
     this._context = {
@@ -158,8 +155,7 @@ export class OngoingGameMain implements IAkariShardInitDispose {
       settingService: this._settingService,
       leagueClient: this._leagueClient,
       sgp: this._sgpMain,
-      savedPlayer: this._savedPlayer,
-      featureGating: this._featureGating
+      savedPlayer: this._savedPlayer
     }
 
     this._matchHistory = new OngoingGameMatchHistoryLoader(this._context)

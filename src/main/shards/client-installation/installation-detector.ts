@@ -1,5 +1,5 @@
 import { execFileHelper } from '@main/utils/helper-proc'
-import RES_POSITIONER from '@resources/AKARI?asset&asarUnpack'
+import RES_POSITIONER from '@resources/HARU?asset&asarUnpack'
 import fs from 'node:fs'
 import path from 'node:path'
 
