@@ -325,7 +325,7 @@
         <div class="sec-h">
           <span class="eyebrow">海克斯推荐</span>
           <span class="meta"
-            >国服掌盟{{ augStatDate ? ` · ${augStatDate}` : '' }}{{ augStale ? '（离线缓存）' : '' }} · 同品质 S→C，再按选取率</span
+            >国服掌盟{{ augStatDate ? ` · ${augStatDate}` : '' }}{{ augPatch ? ` · ${augPatch} 胜率` : '' }}{{ augStale ? '（离线缓存）' : '' }} · 同品质 S→C，再按选取率</span
           >
           <span class="sp" />
           <span v-if="augTotal" class="meta hide-narrow">右侧小图 = 和本套出装的搭配</span>
@@ -702,6 +702,7 @@ const {
   loading: augLoading,
   statDate: augStatDate,
   stale: augStale,
+  patch: augPatch,
   nameOf: augName
 } = useAramAugmentPicks(targetChampionId, opggCtx)
 const openGroups = reactive<Record<string, boolean>>({})
@@ -736,13 +737,24 @@ const pairing = computed(() => {
   const augs = ids.map(augmentOf).filter((a): a is SynergyAugment => !!a)
   return pairAugmentsWithBuild(augs, allItems.value, championItems.value)
 })
+const augStatsById = computed(() => {
+  const m = new Map<number, { winRate?: number; lift?: number; games?: number }>()
+  for (const g of augGroups.value) for (const r of g.rows) if (r.winRate !== undefined) m.set(r.id, r)
+  return m
+})
+const fmtGames = (n?: number) => (!n ? '' : n >= 10000 ? `${(n / 10000).toFixed(1)} 万局` : `${n} 局`)
 const augTip = (id: number, pickRate: number, letter: string) => {
   const desc = augmentPlainText(extra.kiwiAugmentsMap?.[id]?.tooltip || extra.kiwiAugmentsMap?.[id]?.desc)
   const p = pairing.value.get(id)
+  const st = augStatsById.value.get(id)
+  const stat =
+    st?.winRate !== undefined
+      ? `胜率 ${pct(st.winRate)}${st.lift !== undefined ? `（比该英雄平均 ${st.lift >= 0 ? '+' : ''}${(st.lift * 100).toFixed(1)}）` : ''}${st.games ? ` · ${fmtGames(st.games)}` : ''}`
+      : ''
   const body = [
     desc,
     p ? `搭配：${p.items.map(itemName).join('、')}（${p.why}）` : '',
-    `${letter} 级 · 选取率 ${pct(pickRate)}`
+    [`${letter} 级`, pickRate > 0 ? `选取率 ${pct(pickRate)}` : '', stat].filter(Boolean).join(' · ')
   ]
     .filter(Boolean)
     .join('\n')

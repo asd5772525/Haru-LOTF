@@ -12,7 +12,7 @@ export const TENCENT_HEXTECH_RANK_URL = (championId: number) =>
 export const TIER_ORDER = ['S', 'A', 'B', 'C', 'D'] as const
 
 /** 1.6.45：解析结果的版本（磁盘缓存里旧版本没有品质 / 加点，联网时重新取） */
-export const HEXTECH_PARSE_VERSION = 2
+export const HEXTECH_PARSE_VERSION = 3
 
 export type TencentAugmentRarity = 'kPrismatic' | 'kGold' | 'kSilver'
 const RARITIES: readonly string[] = ['kPrismatic', 'kGold', 'kSilver']
@@ -26,6 +26,10 @@ export interface TencentAugmentRankItem {
   rank: number
   /** 1.6.45：品质（来自 augment_json 的分段）；旧缓存 / 接口没给时为 null，由调用方按游戏数据补 */
   rarity: TencentAugmentRarity | null
+  /** 1.6.57：掌盟版本数据（hex_hero_augment_performance）——胜率 0..1、相对英雄平均的提升、局数；没有时缺省 */
+  winRate?: number
+  lift?: number
+  games?: number
 }
 
 /** 1.6.45：技能加点（skill_json）：主升顺序 + 最常见的 15 级加点 */
@@ -61,6 +65,63 @@ export interface TencentHextechRank {
   stale?: boolean
   /** 解析版本，见 HEXTECH_PARSE_VERSION */
   v?: number
+  /** 1.6.57：胜率等版本数据来自哪个版本（如 16.24） */
+  patch?: string
+}
+
+/**
+ * 1.6.57：把掌盟版本数据（胜率 / 提升 / 局数 / 评级）并进日榜结果。
+ * 日榜有的强化补上胜率；日榜评级未知时用版本评级；日榜没有的强化按版本评级排在后面。
+ * 日榜整个拿不到时，直接用版本数据（选取率为 0）。
+ */
+export function mergeHexAugments(
+  base: TencentHextechRank | null,
+  hex: { statDate: string | null; augments: import('./hex-station').HexHeroAugment[] } | null,
+  championId: number,
+  patch?: string
+): TencentHextechRank | null {
+  if (!hex || !hex.augments.length) return base
+  const tierOf = (g: string) => {
+    const i = TIER_ORDER.indexOf(g as any)
+    return i === -1 ? TIER_ORDER.length : i
+  }
+  const byId = new Map(hex.augments.map((a) => [a.id, a]))
+  const out: TencentAugmentRankItem[] = (base?.augments ?? []).map((a) => {
+    const h = byId.get(a.id)
+    if (!h) return a
+    return {
+      ...a,
+      tier: a.tier >= TIER_ORDER.length ? tierOf(h.grade) : a.tier,
+      rarity: a.rarity ?? h.rarity,
+      winRate: h.winRate,
+      lift: h.lift,
+      games: h.games
+    }
+  })
+  const seen = new Set(out.map((a) => a.id))
+  for (const h of hex.augments) {
+    if (seen.has(h.id)) continue
+    seen.add(h.id)
+    out.push({
+      id: h.id,
+      rank: out.length + 1,
+      tier: tierOf(h.grade),
+      pickRate: 0,
+      rarity: h.rarity,
+      winRate: h.winRate,
+      lift: h.lift,
+      games: h.games
+    })
+  }
+  out.sort((a, b) => a.tier - b.tier || a.rank - b.rank)
+  return {
+    championId,
+    statDate: base?.statDate ?? hex.statDate,
+    augments: out,
+    build: base?.build,
+    v: HEXTECH_PARSE_VERSION,
+    patch
+  }
 }
 
 /** 按字段名找含 augment_json_irank 的那一段，找不到才退回第一个 */

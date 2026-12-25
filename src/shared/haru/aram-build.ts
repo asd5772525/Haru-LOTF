@@ -296,6 +296,10 @@ export interface AugmentRecRow {
   /** 选取率 0..1 */
   pickRate: number
   rarity: AugmentRarity
+  /** 1.6.57：掌盟版本数据（只在主界面显示，小窗不带） */
+  winRate?: number
+  lift?: number
+  games?: number
 }
 
 export interface AugmentRecGroup {
@@ -311,7 +315,15 @@ const isRarity = (r: unknown): r is AugmentRarity => r === 'kPrismatic' || r ===
  * 组内 S→C，同级按选取率从高到低，再按原顺序。品质优先用接口给的，没有再用游戏数据。
  */
 export function augmentRecGroups(
-  augs: readonly { id: number; tier: number; pickRate?: number | null; rarity?: string | null }[],
+  augs: readonly {
+    id: number
+    tier: number
+    pickRate?: number | null
+    rarity?: string | null
+    winRate?: number
+    lift?: number
+    games?: number
+  }[],
   rarityOf: (id: number) => string | null | undefined = () => null
 ): AugmentRecGroup[] {
   const groups = AUGMENT_RARITY_TABS.map((t) => ({ rarity: t.key, label: t.label, rows: [] as (AugmentRecRow & { i: number })[] }))
@@ -326,6 +338,7 @@ export function augmentRecGroups(
       tierLetter: AUGMENT_TIER_LETTER[a.tier] ?? '?',
       pickRate: a.pickRate ?? 0,
       rarity: r,
+      ...(a.winRate !== undefined ? { winRate: a.winRate, lift: a.lift, games: a.games } : {}),
       i
     })
   })

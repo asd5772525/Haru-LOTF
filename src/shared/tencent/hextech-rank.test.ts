@@ -19,7 +19,7 @@ describe('tencent hextech augment rank', () => {
     // 1.6.45：品质来自 augment_json
     expect(r.augments.find((a) => a.id === 1030)!.rarity).toBe('kPrismatic')
     expect(r.augments.find((a) => a.id === 2132)!.rarity).toBe('kGold')
-    expect(r.v).toBe(2)
+    expect(r.v).toBe(3)
     const sk = r.build!.skills![0]
     expect(sk.main).toEqual(['Q', 'E', 'W'])
     expect(sk.pickRate).toBeCloseTo(0.372)

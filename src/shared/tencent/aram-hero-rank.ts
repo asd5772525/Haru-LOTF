@@ -23,6 +23,8 @@ export interface AramHeroRankItem {
 export interface AramHeroRank {
   statDate: string
   heroes: AramHeroRankItem[]
+  /** 1.6.57：来自掌盟版本榜时的版本号（如 16.24）；日榜没有 */
+  patch?: string
   /** 接口失败时返回的本地缓存 */
   stale?: boolean
 }

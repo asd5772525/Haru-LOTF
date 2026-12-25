@@ -10,8 +10,17 @@ import {
   TENCENT_HEXTECH_RANK_URL,
   type TencentHextechRank,
   HEXTECH_PARSE_VERSION,
+  mergeHexAugments,
   parseTencentHextechRank
 } from '@shared/tencent/hextech-rank'
+import {
+  HEX_HERO_AUGMENTS_URL,
+  HEX_HERO_RANK_URL,
+  ZM_VERSION_LIST_URL,
+  parseHexHeroAugments,
+  parseHexHeroRank,
+  parseVersionNames
+} from '@shared/tencent/hex-station'
 import { app } from 'electron'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -130,7 +139,79 @@ export class TencentDataMain implements IAkariShardInitDispose {
     return this._heroRankPending
   }
 
+  /** 1.6.57：掌盟版本数据用哪个版本——最近 3 个版本里第一个有英雄榜的；6 小时重查 */
+  private _hexPatch: { at: number; patch: string | null } | null = null
+  private _hexPatchPending: Promise<string | null> | null = null
+
+  private _resolveHexPatch(): Promise<string | null> {
+    if (this._hexPatch && Date.now() - this._hexPatch.at < (this._hexPatch.patch ? 6 * 3600e3 : 10 * 60e3)) {
+      return Promise.resolve(this._hexPatch.patch)
+    }
+    if (!this._hexPatchPending) {
+      this._hexPatchPending = (async () => {
+        let patch: string | null = null
+        try {
+          const { data } = await this._http.get(ZM_VERSION_LIST_URL, { timeout: 10000, responseType: 'json' })
+          for (const name of parseVersionNames(data).slice(0, 3)) {
+            const { data: rank } = await this._http.get(HEX_HERO_RANK_URL(name), {
+              timeout: 10000,
+              responseType: 'json'
+            })
+            const parsed = parseHexHeroRank(rank)
+            if (parsed) {
+              patch = name
+              this._hexHeroRank = { patch: name, value: parsed }
+              break
+            }
+          }
+        } catch (error) {
+          this._logger.warn('Failed to resolve hex_station patch', error)
+        }
+        this._hexPatch = { at: Date.now(), patch }
+        return patch
+      })().finally(() => {
+        this._hexPatchPending = null
+      })
+    }
+    return this._hexPatchPending
+  }
+
+  private _hexHeroRank: { patch: string; value: NonNullable<ReturnType<typeof parseHexHeroRank>> } | null = null
+
+  /** 1.6.57：先用掌盟版本英雄榜（按版本、带胜率），拿不到再走日榜 */
+  private async _loadHexHeroRank(): Promise<AramHeroRank | null> {
+    const patch = await this._resolveHexPatch()
+    if (!patch) return null
+    let value = this._hexHeroRank?.patch === patch ? this._hexHeroRank.value : null
+    if (!value) {
+      try {
+        const { data } = await this._http.get(HEX_HERO_RANK_URL(patch), { timeout: 15000, responseType: 'json' })
+        value = parseHexHeroRank(data)
+        if (value) this._hexHeroRank = { patch, value }
+      } catch (error) {
+        this._logger.warn('Failed to load hex_station hero rank', error)
+      }
+    }
+    if (!value) return null
+    return {
+      statDate: value.statDate ?? '',
+      patch,
+      heroes: value.heroes.map((h) => ({
+        championId: h.championId,
+        rank: h.rank,
+        winRate: h.winRate,
+        pickRate: h.pickRate
+      }))
+    }
+  }
+
   private async _loadAramHeroRank(): Promise<AramHeroRank | null> {
+    const fromHex = await this._loadHexHeroRank().catch(() => null)
+    if (fromHex && fromHex.heroes.length) {
+      this._heroRankCache = { at: Date.now(), value: fromHex }
+      this._scheduleSave()
+      return fromHex
+    }
     for (const date of recentStatDates()) {
       try {
         const { data } = await this._http.get(TENCENT_ARAM_HERO_RANK_URL(date), {
@@ -162,11 +243,18 @@ export class TencentDataMain implements IAkariShardInitDispose {
     }
 
     try {
-      const { data } = await this._http.get(TENCENT_HEXTECH_RANK_URL(championId), {
-        timeout: 10000,
-        responseType: 'json'
-      })
-      const parsed = parseTencentHextechRank(data, championId)
+      // 1.6.57：日榜（选取率、出装）和版本数据（胜率、提升）并行取，版本数据失败不影响日榜
+      const [base, hex] = await Promise.all([
+        this._http
+          .get(TENCENT_HEXTECH_RANK_URL(championId), { timeout: 10000, responseType: 'json' })
+          .then(({ data }) => parseTencentHextechRank(data, championId))
+          .catch((error) => {
+            this._logger.warn(`Failed to load Tencent hextech rank for ${championId}`, error)
+            return null
+          }),
+        this._loadHexHeroAugments(championId)
+      ])
+      const parsed = mergeHexAugments(base && base.augments.length ? base : null, hex?.value ?? null, championId, hex?.patch)
       if (parsed && parsed.augments.length) {
         this._cache.set(championId, { at: Date.now(), value: parsed })
         this._scheduleSave()
@@ -176,6 +264,22 @@ export class TencentDataMain implements IAkariShardInitDispose {
     } catch (error) {
       this._logger.warn(`Failed to load Tencent hextech rank for ${championId}`, error)
       return this._staleHextech(championId)
+    }
+  }
+
+  private async _loadHexHeroAugments(championId: number) {
+    try {
+      const patch = await this._resolveHexPatch()
+      if (!patch) return null
+      const { data } = await this._http.get(HEX_HERO_AUGMENTS_URL(patch, championId), {
+        timeout: 10000,
+        responseType: 'json'
+      })
+      const value = parseHexHeroAugments(data)
+      return value ? { patch, value } : null
+    } catch (error) {
+      this._logger.warn(`Failed to load hex_station augments for ${championId}`, error)
+      return null
     }
   }
 

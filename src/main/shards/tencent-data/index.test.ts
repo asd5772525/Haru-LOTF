@@ -26,16 +26,21 @@ function create() {
   return { shard, handlers, logger }
 }
 
+// 1.6.57：版本数据（versionlist / hex_*）在测试里返回空，只数日榜请求
+const calls = (k: string) => get.mock.calls.filter((c) => String(c[0]).includes(k)).length
+const withNoHex = (impl: (url: string) => any) => (url: string) =>
+  url.includes('versionlist') ? Promise.resolve({ data: { code: 0, data: [] } }) : impl(url)
+
 describe('TencentDataMain', () => {
   it('serves the augment rank over IPC and caches it', async () => {
-    get.mockResolvedValue({ data: fixture })
+    get.mockImplementation(withNoHex(() => Promise.resolve({ data: fixture })))
     const { shard, handlers } = create()
     await shard.onInit()
     const r = await handlers.getHextechAugmentRank({}, 103)
     expect(r.augments[0].id).toBe(1030)
     await handlers.getHextechAugmentRank({}, 103)
-    expect(get).toHaveBeenCalledTimes(1)
-    expect(get.mock.calls[0][0]).toContain('championid=103')
+    expect(calls('fuwen_hero_rank')).toBe(1)
+    expect(get.mock.calls.find((c) => String(c[0]).includes('fuwen_hero_rank'))![0]).toContain('championid=103')
   })
 
   it('returns null on network errors and bad ids', async () => {
@@ -49,16 +54,17 @@ describe('TencentDataMain', () => {
 
   it('falls back to earlier dates for the hero rank', async () => {
     get.mockReset()
-    get
-      .mockResolvedValueOnce({ data: { code: 0, data: null } })
-      .mockResolvedValueOnce({ data: heroFixture })
+    let n = 0
+    get.mockImplementation(
+      withNoHex(() => Promise.resolve({ data: n++ === 0 ? { code: 0, data: null } : heroFixture }))
+    )
     const { shard, handlers } = create()
     await shard.onInit()
     const r = await handlers.getAramHeroRank({})
     expect(r.heroes[0].championId).toBe(4)
-    expect(get).toHaveBeenCalledTimes(2)
+    expect(calls('fuwen_aram_hero_rank')).toBe(2)
     await shard.getAramHeroRank()
-    expect(get).toHaveBeenCalledTimes(2)
+    expect(calls('fuwen_aram_hero_rank')).toBe(2)
   })
 
   it('falls back to the disk cache when offline', async () => {

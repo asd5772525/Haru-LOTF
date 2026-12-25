@@ -56,6 +56,8 @@ export function useAramAugmentPicks(
     return /^\d{8}$/.test(d) ? `${d.slice(4, 6)}-${d.slice(6)}` : null
   })
   const stale = computed(() => !!tencentAram.value?.stale)
+  /** 1.6.57：胜率数据所在版本（掌盟版本数据），没有时为 null */
+  const patch = computed(() => (synced.value ? (tencentAram.value?.patch ?? null) : null))
 
   /** 置顶小窗快照：每个品质前 perRarity 个 */
   const snapshot = (gameId: number | null, perRarity = 4): AramOverlayAugments | null => {
@@ -76,5 +78,5 @@ export function useAramAugmentPicks(
     )
   }
 
-  return { groups, total, loading, empty, statDate, stale, nameOf, iconOf, snapshot }
+  return { groups, total, loading, empty, statDate, stale, patch, nameOf, iconOf, snapshot }
 }
