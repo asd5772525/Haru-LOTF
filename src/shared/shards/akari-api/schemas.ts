@@ -8,7 +8,8 @@ import type {
   AkariLeagueServersConfig,
   AkariNotice,
   AkariRelease,
-  AkariSupportedQueuesConfig
+  AkariSupportedQueuesConfig,
+  AkariTftTablesConfig
 } from './types'
 
 const ConfigMetadataShape = {
@@ -167,6 +168,23 @@ export const AkariSupportedQueuesConfigSchema: z.ZodType<AkariSupportedQueuesCon
   .object({
     ...ConfigMetadataShape,
     queues: z.array(z.number())
+  })
+  .passthrough()
+
+const PercentSchema = z.number().min(0).max(100)
+const ShopOddsRowSchema = z
+  .tuple([PercentSchema, PercentSchema, PercentSchema, PercentSchema, PercentSchema])
+  .refine((row) => Math.abs(row.reduce((a, b) => a + b, 0) - 100) < 0.01, {
+    message: 'each shop odds row must sum to 100'
+  })
+const LevelKeySchema = z.string().regex(/^(?:[1-9]|1[0-1])$/)
+
+export const AkariTftTablesConfigSchema: z.ZodType<AkariTftTablesConfig> = z
+  .object({
+    ...ConfigMetadataShape,
+    patch: z.string().min(1).max(64),
+    shopOdds: z.record(LevelKeySchema, ShopOddsRowSchema),
+    xpToNext: z.record(LevelKeySchema, z.number().int().positive())
   })
   .passthrough()
 

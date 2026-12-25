@@ -24,5 +24,5 @@ describe('runtime-deps', () => {
     // typeorm 依赖 dayjs，而项目根目录的 dayjs 是开发依赖：按名字判断必须保留
     expect(unused).not.toContain('dayjs')
     expect(unused).not.toContain('league-akari-native-win32')
-  })
+  }, 30_000) // 1.6.60：要扫一遍 node_modules，磁盘慢时 5 秒默认超时不够
 })

@@ -82,6 +82,12 @@ export class SelfUpdateExecutor {
       return { result: 'no-op' }
     }
 
+    // 1.6.60：Release 没有提供 SHA256 时拒绝自动更新（原来是跳过校验直接装；程序以管理员权限运行，宁可不更新）
+    if (!artifact.sha256) {
+      this._context.logger.warn('Release artifact has no SHA256 digest, refusing to self-update')
+      return { result: 'failed', reason: 'missing-sha256' }
+    }
+
     const job = this._createJob()
 
     try {

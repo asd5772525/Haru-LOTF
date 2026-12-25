@@ -2,7 +2,8 @@ import {
   type AkariApiConfigResource,
   AkariAutoSelectGroupsConfigSchema,
   AkariLeagueServersConfigSchema,
-  AkariSupportedQueuesConfigSchema
+  AkariSupportedQueuesConfigSchema,
+  AkariTftTablesConfigSchema
 } from '@shared/shards/akari-api'
 
 import { AKARI_API_CACHED_RESOURCE_UPDATE_INTERVAL } from './context'
@@ -70,5 +71,19 @@ export const AKARI_API_CACHED_RESOURCES: CachedResource<any>[] = [
     apply: (state, data) => state.setAutoSelectGroups(data),
     getUpdating: (state) => state.isUpdatingAutoSelectGroups,
     setUpdating: (state, isUpdating) => state.setUpdatingAutoSelectGroups(isUpdating)
+  },
+  {
+    id: 'tftTables',
+    name: 'tft tables',
+    resource: 'tft/tables',
+    remoteFile: 'tft-tables.json',
+    cachePath: 'config/v1/tft/tables.json',
+    intervalMs: AKARI_API_CACHED_RESOURCE_UPDATE_INTERVAL,
+    schema: AkariTftTablesConfigSchema,
+    getTimestamp: (data) => data.updatedAt,
+    getCurrentTimestamp: (state) => state.tftTables.updatedAt,
+    apply: (state, data) => state.setTftTables(data),
+    getUpdating: (state) => state.isUpdatingTftTables,
+    setUpdating: (state, isUpdating) => state.setUpdatingTftTables(isUpdating)
   }
 ]

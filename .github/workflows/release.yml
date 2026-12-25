@@ -98,7 +98,7 @@ jobs:
 
       - name: Install dependencies
         if: steps.deps.outputs.cache-hit != 'true'
-        run: yarn install --no-immutable
+        run: yarn install --immutable
 
       - name: Type check (node + web 并行)
         shell: bash
@@ -108,7 +108,7 @@ jobs:
           wait $p1 && wait $p2
 
       - name: Unit tests
-        run: yarn vitest run scripts src/shared src/main/shards/tencent-data src/main/shards/akari-api src/main/shards/self-update src/main/shards/sgp src/main/shards/haru-diagnostics src/main/shards/tft-client src/main/logger src/main/utils src/renderer native
+        run: yarn vitest run   # 1.6.60：跑全部测试（原来只列了部分目录，src/main 下 24 个测试文件从没在 CI 跑过）
 
   # 打包：不再重复做类型检查（check 任务已经做了）
   build:
@@ -153,7 +153,7 @@ jobs:
 
       - name: Install dependencies
         if: steps.deps.outputs.cache-hit != 'true'
-        run: yarn install --no-immutable
+        run: yarn install --immutable
 
       - name: Set version and update repository
         id: version

@@ -35,6 +35,9 @@ ffprobe -v error -show_entries format=duration -of csv=p=0 "$D/$1.ogg"
 #   ./gen-voice.sh J1-系统上线   "Connection established. All systems online."
 #   ./gen-voice.sh U1-新版本可用 "A new version is available."
 #   ./gen-voice.sh A2-已接受祝好运 "Match accepted. Good luck."
-#   ./gen-voice.sh H-哈鲁哥真帅  "哈鲁哥真帅" zh
+#   ./gen-voice.sh H-哈鲁哥真帅  "哈鲁哥真帅" zh          # 1.6.60 起是彩蛋，约 1/10 概率
+#   ./gen-voice.sh G1-欢迎回来   "欢迎回来，召唤师。" zh    # 1.6.60 启动问候 3 句，顺序同 GREETING_LINES
+#   ./gen-voice.sh G2-峡谷就绪   "峡谷已就绪，随时出发。" zh
+#   ./gen-voice.sh G3-弈子备好   "弈子已备好，等你入局。" zh
 # 然后复制 .ogg 到 src/renderer-shared/assets/sound/：J1→haru-connect.ogg，U1→haru-update-available.ogg，
-#   A2→haru-accepted.ogg，H→haru-praise.ogg；改 shared/haru/connect-chime.ts 的 CONNECT_SOUND_DURATION_MS
+#   A2→haru-accepted.ogg，H→haru-praise.ogg，G1~G3→haru-greet-1~3.ogg；改 shared/haru/connect-chime.ts 的 CONNECT_SOUND_DURATION_MS

@@ -50,7 +50,7 @@ describe('voice cue queue (1.6.45)', () => {
     expect(played).toEqual(['accept', 'accept', 'accept'])
   })
 
-  it('connect stays quiet right after another cue and repeats at most every 3 min (1.6.53)', async () => {
+  it('connect stays quiet right after another cue and repeats at most every 30 min (1.6.60)', async () => {
     let t = 0
     const played: string[] = []
     const q = createCueQueue(async (c) => void played.push(c), () => t)
@@ -61,9 +61,9 @@ describe('voice cue queue (1.6.45)', () => {
     t = 40000
     expect(q.push('connect')).toBe(true)
     await tick()
-    t = 120000
-    expect(q.push('connect')).toBe(false)
     t = 230000
+    expect(q.push('connect')).toBe(false)
+    t = 40000 + 30 * 60_000
     expect(q.push('connect')).toBe(true)
     await tick()
     expect(played).toEqual(['praise', 'connect', 'connect'])
@@ -93,6 +93,15 @@ describe('triggers (1.6.45)', () => {
     expect(launchCues(null, '1.6.45', { praise: true, alreadyPlayedThisLaunch: false }).upgraded).toBe(false)
     expect(launchCues('1.6.44', '1.6.45', { praise: true, alreadyPlayedThisLaunch: true }).cues).toEqual([])
     expect(launchCues('1.6.44', '1.6.45', { praise: false, alreadyPlayedThisLaunch: false }).cues).toEqual([])
+  })
+
+  it('launch greeting plays at most once per 20 hours', () => {
+    const now = 1_000_000_000_000
+    const h = 60 * 60_000
+    const base = { praise: true, alreadyPlayedThisLaunch: false, now }
+    expect(launchCues('1.6.60', '1.6.60', { ...base, lastGreetingAt: now - 2 * h }).cues).toEqual([])
+    expect(launchCues('1.6.60', '1.6.60', { ...base, lastGreetingAt: now - 21 * h }).cues).toEqual(['praise'])
+    expect(launchCues('1.6.60', '1.6.60', { ...base, lastGreetingAt: null }).cues).toEqual(['praise'])
   })
 
   it('LOL auto-accept success = response turns Accepted with auto accept on', () => {

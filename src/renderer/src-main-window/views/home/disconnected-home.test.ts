@@ -45,17 +45,17 @@ describe('nextBrowsingOffline', () => {
 
 describe('客户端卡片状态', () => {
   it('英雄联盟', () => {
-    expect(lcuCardState({ connected: false, connecting: false, launched: 0 }).text).toBe('未运行 · 扫描中')
-    expect(lcuCardState({ connected: false, connecting: false, launched: 1 }).text).toBe('已运行 · 等待连接')
-    expect(lcuCardState({ connected: false, connecting: true, launched: 1 }).text).toBe('已运行 · 连接中')
+    expect(lcuCardState({ connected: false, connecting: false, launched: 0 }).text).toBe('待命 · 等候召唤师')
+    expect(lcuCardState({ connected: false, connecting: false, launched: 1 }).text).toBe('已发现 · 等待登录')
+    expect(lcuCardState({ connected: false, connecting: true, launched: 1 }).text).toBe('已发现 · 握手中')
     const ok = lcuCardState({ connected: true, connecting: false, launched: 1 })
     expect(ok.tone).toBe('ok')
     expect(ok.scanning).toBe(false)
   })
   it('云顶', () => {
-    expect(tftCardState(null, false).text).toBe('检测中')
-    expect(tftCardState(null, true).text).toBe('未运行 · 扫描中')
-    expect(tftCardState({ clientActive: false, processRunning: true }, true).text).toBe('已运行 · 等待识别')
+    expect(tftCardState(null, false).text).toBe('感应中')
+    expect(tftCardState(null, true).text).toBe('待命 · 等候开弈')
+    expect(tftCardState({ clientActive: false, processRunning: true }, true).text).toBe('已发现 · 识别中')
     expect(tftCardState({ clientActive: true }, true).tone).toBe('ok')
   })
 })

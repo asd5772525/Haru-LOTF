@@ -1,9 +1,9 @@
 <template>
-  <!-- 1.6.54：本版前五（按 OP.GG 名次），点卡片进出装 -->
+  <!-- 1.6.54：本版前五，点卡片进出装。1.6.60：跟英雄榜同一来源（国服 / 全球），样本少的不算 -->
   <div v-if="top.length" class="atp">
     <div class="atp-head">
       <span class="atp-title">本版前五</span>
-      <span class="atp-sub">{{ t1Count ? `T1 共 ${t1Count} 个` : '' }}{{ version ? ` · ${version}` : '' }}</span>
+      <span class="atp-sub">{{ sourceLabel }}{{ t1Count ? ` · T1 共 ${t1Count} 个` : '' }}{{ versionLabel ? ` · ${versionLabel}` : '' }}</span>
     </div>
     <div class="atp-grid">
       <button v-for="(c, i) in top" :key="c.id" class="atp-card" @click="setTab('champion', c.id)">
@@ -12,8 +12,8 @@
         <span class="atp-text">
           <b>{{ lcs.gameData.championName(c.id) }}</b>
           <small>
-            <span :class="['atp-wr', wrClass(c.average_stats?.win_rate)]">{{ pct(c.average_stats?.win_rate) }}</span>
-            <span class="atp-pr">登场 {{ pct(c.average_stats?.pick_rate) }}</span>
+            <span :class="['atp-wr', wrClass(c.winRate)]">{{ pct(c.winRate) }}</span>
+            <span class="atp-pr">登场 {{ pct(c.pickRate) }}</span>
           </small>
         </span>
       </button>
@@ -26,19 +26,20 @@ import ChampionIcon from '@renderer-shared/components/widgets/ChampionIcon.vue'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { computed } from 'vue'
 
+import { topPicks } from '@shared/haru/aram-hero-board'
+
 import { championFilterText } from '../champion-filter'
 import { useOpgg } from '../context'
+import { useAramBoard } from '../use-aram-board'
 
 const lcs = useLeagueClientStore()
-const { champions, setTab, version } = useOpgg()
+const { setTab, version } = useOpgg()
+const { rows, source, heroRank, lowSampleThreshold } = useAramBoard()
 
-const sorted = computed(() =>
-  (champions.value?.data ?? [])
-    .filter((c) => c.average_stats?.rank)
-    .toSorted((a, b) => (a.average_stats!.rank || 9999) - (b.average_stats!.rank || 9999))
-)
-const top = computed(() => (championFilterText.value ? [] : sorted.value.slice(0, 5)))
-const t1Count = computed(() => sorted.value.filter((c) => c.average_stats?.tier === 1 || c.average_stats?.tier === 0).length)
+const top = computed(() => (championFilterText.value ? [] : topPicks(rows.value, lowSampleThreshold.value, 5)))
+const t1Count = computed(() => rows.value.filter((c) => c.tier === 1 || c.tier === 0).length)
+const sourceLabel = computed(() => (source.value === 'tencent' ? '国服' : 'OP.GG 全球'))
+const versionLabel = computed(() => (source.value === 'tencent' ? (heroRank.value?.patch ?? '') : (version.value ?? '')))
 
 const pct = (r: number | null | undefined) => (typeof r === 'number' ? `${(r * 100).toFixed(1)}%` : '-')
 const wrClass = (r: number | null | undefined) =>

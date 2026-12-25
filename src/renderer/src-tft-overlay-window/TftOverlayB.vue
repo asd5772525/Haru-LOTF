@@ -310,6 +310,8 @@
 <script setup lang="ts">
 import { levelHint } from '@shared/tft/odds'
 import { useInstance } from '@renderer-shared/shards'
+import { useAkariApiStore } from '@renderer-shared/shards/akari-api/store'
+import { PiniaMobxUtilsRenderer } from '@renderer-shared/shards/pinia-mobx-utils'
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import { useTftOverlayWindowStore } from '@renderer-shared/shards/window-manager/store'
 import type { OverlayLineup } from '@shared/tft/lineup-insights'
@@ -319,6 +321,12 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 
 const s = useTftOverlayWindowStore()
 const wm = useInstance(WindowManagerRenderer)
+
+// 云顶数值表：从主进程同步远程 config/tft-tables.json，同步失败就用内置数值
+const akariApi = useAkariApiStore()
+useInstance(PiniaMobxUtilsRenderer)
+  .sync('akari-api-main', 'state', akariApi)
+  .catch((error) => console.warn('tft tables sync failed, using builtin values', error))
 
 // ---------------------------------------------------------------- 本局状态（只在小窗本地）
 
@@ -359,9 +367,9 @@ const setHintLevel = (lv: number) => {
   hintLevel.value = Math.min(Math.max(lv, 3), 10)
   localStorage.setItem(HINT_LEVEL_KEY, String(hintLevel.value))
 }
-const hint = computed(() => levelHint(hintLevel.value))
+const hint = computed(() => levelHint(hintLevel.value, 0, akariApi.tftTables))
 const oddsOpen = ref(false)
-const oddsRows = [3, 4, 5, 6, 7, 8, 9, 10].map((lv) => levelHint(lv))
+const oddsRows = computed(() => [3, 4, 5, 6, 7, 8, 9, 10].map((lv) => levelHint(lv, 0, akariApi.tftTables)))
 
 const st = reactive<OvState>(readState())
 // 超过 40 分钟没动过：视为新一局（回合 / 勾选 / 散件清零，折叠和页签保留）

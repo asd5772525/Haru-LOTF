@@ -10,11 +10,12 @@ export const CUE_DEDUPE_MS = 7_000
 
 /**
  * 1.6.53：减少语音密度
- * - 同一种提示的最小间隔按种类：连接 3 分钟、接受 30 秒、其它 7 秒；
+ * - 同一种提示的最小间隔按种类：连接 30 分钟（1.6.60，原 3 分钟）、接受 30 秒、其它 7 秒；
  * - 「连接成功」是最不重要的：30 秒内已有任何提示（如启动时的「哈鲁哥真帅」）就不播。
  */
 export const CUE_DEDUPE_BY_KIND: Partial<Record<VoiceCue, number>> = {
-  connect: 180_000,
+  // 1.6.60：连接提示 3 分钟 → 30 分钟（断线重连、切账号不再反复播）
+  connect: 30 * 60_000,
   accept: 30_000
 }
 export const CONNECT_QUIET_MS = 30_000
@@ -74,16 +75,25 @@ export function createCueQueue(
 }
 
 /**
- * Haru 启动时：每次启动播一次「哈鲁哥真帅」（升级后的第一次启动也只播这一次，不重复）。
+ * Haru 启动时播一句启动问候（升级后的第一次启动也只播这一次，不重复）。
+ * 1.6.60：降低频次——距上次问候不足 20 小时不播（一天最多一次）。
  * lastRunVersion = 上次运行记下的版本；返回这次要播的提示，以及是不是刚升级（给提示文字用）。
  */
 export function launchCues(
   lastRunVersion: string | null,
   currentVersion: string,
-  opts: { praise: boolean; alreadyPlayedThisLaunch: boolean }
+  opts: {
+    praise: boolean
+    alreadyPlayedThisLaunch: boolean
+    /** 1.6.60：上次播启动问候的时间；距今不足 GREETING_MIN_GAP_MS 就不播 */
+    lastGreetingAt?: number | null
+    now?: number
+  }
 ): { cues: VoiceCue[]; upgraded: boolean } {
   const upgraded = !!lastRunVersion && lastRunVersion !== currentVersion
   if (opts.alreadyPlayedThisLaunch || !opts.praise) return { cues: [], upgraded }
+  const now = opts.now ?? Date.now()
+  if (opts.lastGreetingAt != null && now - opts.lastGreetingAt < GREETING_MIN_GAP_MS) return { cues: [], upgraded }
   return { cues: ['praise'], upgraded }
 }
 
@@ -103,4 +113,29 @@ export function shouldAnnounceUpdate(
   announcedVersion: string | null
 ): boolean {
   return !!isNew && !!version && version !== announcedVersion
+}
+
+/**
+ * 1.6.60 启动问候改成 3 句轮播：原来每次都是「哈鲁哥真帅」，听多了腻。
+ * - 每次从 GREETING_LINES 里随机挑一条，不和上一次重复；
+ * - 原版「哈鲁哥真帅」留作彩蛋，约 1/10 概率出现（也不会连续两次）。
+ */
+export const GREETING_LINES = ['欢迎回来，召唤师。', '峡谷已就绪，随时出发。', '弈子已备好，等你入局。'] as const
+
+/** 两次启动问候之间的最小间隔：20 小时（一天最多一次） */
+export const GREETING_MIN_GAP_MS = 20 * 60 * 60_000
+
+/** 彩蛋：原版「哈鲁哥真帅」，用 -1 表示 */
+export const GREETING_EASTER_EGG = -1
+export const GREETING_EASTER_EGG_CHANCE = 0.1
+
+/**
+ * 挑这次播哪条问候：返回 GREETING_LINES 的下标，或 GREETING_EASTER_EGG。
+ * last = 上次播的（null 表示没播过），random 注入便于测试。
+ */
+export function pickGreeting(last: number | null, random: () => number = Math.random): number {
+  if (last !== GREETING_EASTER_EGG && random() < GREETING_EASTER_EGG_CHANCE) return GREETING_EASTER_EGG
+  const n = GREETING_LINES.length
+  const candidates = Array.from({ length: n }, (_, i) => i).filter((i) => i !== last)
+  return candidates[Math.min(candidates.length - 1, Math.floor(random() * candidates.length))]
 }

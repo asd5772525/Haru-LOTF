@@ -136,11 +136,22 @@ export interface AkariSupportedQueuesConfig extends AkariConfigMetadata {
   queues: number[]
 }
 
+/** 云顶静态数值表（商店概率、升级经验），放在仓库 config/tft-tables.json，换赛季 / 改数值不用发版 */
+export interface AkariTftTablesConfig extends AkariConfigMetadata {
+  /** 赛季 / 补丁说明，例如 "Set 19 (19.2)" */
+  patch: string
+  /** 等级 → [1费,2费,3费,4费,5费] 百分比，每行合计 100 */
+  shopOdds: Record<string, [number, number, number, number, number]>
+  /** 当前等级 → 升到下一级需要的经验 */
+  xpToNext: Record<string, number>
+}
+
 export interface AkariApiConfigResourceMap {
   'app/feature-gates': AkariFeatureGateSnapshot
   'auto-select/groups': AkariAutoSelectGroupsConfig
   'sgp/league-servers': AkariLeagueServersConfig
   'sgp/supported-queues': AkariSupportedQueuesConfig
+  'tft/tables': AkariTftTablesConfig
 }
 
 export type AkariApiConfigResource = keyof AkariApiConfigResourceMap

@@ -63,7 +63,7 @@ function createRelease(): SelfUpdateReleaseInfo {
       size: 100,
       downloadUrl: 'https://example.com/haru-lotf-win-x64-2.0.0.7z',
       contentType: 'application/x-7z-compressed',
-      sha256: null
+      sha256: 'e16e9e2c47cef1d1ff41e49eb6a360e4e787cc4a7ef88c886c1af65a916e56ef' // sha256('update archive')，和下面模拟下载的内容一致
     }
   }
 }
@@ -147,6 +147,20 @@ describe('SelfUpdateExecutor', () => {
       result: 'failed',
       reason: 'platform-unsupported'
     })
+    expect(httpClient.get).not.toHaveBeenCalled()
+  })
+
+  test('refuses to update when the release has no SHA256 digest', async () => {
+    const httpClient = {
+      get: vi.fn(),
+      defaults: {}
+    } as unknown as SelfUpdateMainContext['httpClient']
+    const context = createContext(httpClient)
+    const executor = new SelfUpdateExecutor(context)
+    const release = createRelease()
+    release.artifact!.sha256 = null
+
+    await expect(executor.start(release)).resolves.toEqual({ result: 'failed', reason: 'missing-sha256' })
     expect(httpClient.get).not.toHaveBeenCalled()
   })
 

@@ -43,7 +43,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: 'general.connectSound', tab: 'general', section: '客户端连接', label: '语音提示 · 连接成功', keywords: ['声音', '提示音', '音效', '音量', '语音', '语音提示', '系统上线', '连接成功', 'sound'] },
   { id: 'general.acceptSound', tab: 'general', section: '客户端连接', label: '语音提示 · 自动接受成功', keywords: ['声音', '提示音', '音效', '语音', '语音提示', '接受成功', '自动接受', '云顶自动接受', '祝好运', 'sound'] },
   { id: 'general.updateSound', tab: 'general', section: '客户端连接', label: '语音提示 · 新版本可用', keywords: ['声音', '提示音', '音效', '语音', '语音提示', '新版本', '更新', 'update', 'sound'] },
-  { id: 'general.praiseSound', tab: 'general', section: '客户端连接', label: '语音提示 · 哈鲁哥真帅', keywords: ['声音', '提示音', '音效', '语音', '语音提示', '哈鲁哥真帅', '启动', '打开', '彩蛋', 'sound'] },
+  { id: 'general.praiseSound', tab: 'general', section: '客户端连接', label: '语音提示 · 启动问候', keywords: ['问候', '欢迎', '声音', '提示音', '音效', '语音', '语音提示', '哈鲁哥真帅', '启动', '打开', '彩蛋', 'sound'] },
   { id: 'general.wegamePath', tab: 'general', section: '客户端连接', label: 'WeGame 路径', keywords: ['wegame', '启动', 'wegame.exe', '腾讯', '图标'] },
   { id: 'general.respawnTimer', tab: 'general', section: '对局中', label: '复活倒计时', keywords: ['重生'], topbar: true },
   { id: 'general.streamerMode', tab: 'general', section: '隐私', label: '直播模式（隐藏敏感信息）', keywords: ['主播', '隐私', '名字'] },

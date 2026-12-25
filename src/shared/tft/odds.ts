@@ -1,7 +1,7 @@
 /**
  * 云顶之弈商店概率（各等级卡池概率）+ 升级提示（纯计算，可单测）
  *
- * 默认数值为 Set 19（2026-12）公开资料。1.6.46：追三计算随「工具资料」页一起删掉，
+ * 默认数值为 Set 19（19.1 / 19.2 补丁，2026-12 核对过）公开资料；运行时可被仓库 config/tft-tables.json 覆盖（见 tables.ts）。1.6.46：追三计算随「工具资料」页一起删掉，
  * 这里只留置顶小窗「升级提示」用的静态资料。
  */
 import { MAX_LEVEL, XP_TO_NEXT } from './economy'
@@ -31,11 +31,17 @@ export interface LevelHint {
   buysToNext: number | null
 }
 
-/** 某个等级的卡池概率 + 升级所需经验 */
-export function levelHint(level: number, currentXp = 0): LevelHint {
+/** 可覆盖的数值表（结构同 config/tft-tables.json 里的 shopOdds / xpToNext） */
+export interface LevelHintTables {
+  shopOdds?: Record<string, [number, number, number, number, number]>
+  xpToNext?: Record<string, number>
+}
+
+/** 某个等级的卡池概率 + 升级所需经验；tables 缺某一级时退回内置数值 */
+export function levelHint(level: number, currentXp = 0, tables?: LevelHintTables | null): LevelHint {
   const lv = Math.min(Math.max(Math.round(level) || 1, 1), MAX_LEVEL)
-  const odds = DEFAULT_SHOP_ODDS[lv] ?? DEFAULT_SHOP_ODDS[1]
-  const need = XP_TO_NEXT[lv]
+  const odds = tables?.shopOdds?.[lv] ?? DEFAULT_SHOP_ODDS[lv] ?? DEFAULT_SHOP_ODDS[1]
+  const need = lv >= MAX_LEVEL ? undefined : (tables?.xpToNext?.[lv] ?? XP_TO_NEXT[lv])
   const xpToNext = need === undefined ? null : Math.max(need - Math.max(currentXp, 0), 0)
   return { level: lv, odds, xpToNext, buysToNext: xpToNext === null ? null : Math.ceil(xpToNext / 4) }
 }

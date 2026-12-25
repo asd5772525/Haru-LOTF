@@ -1,13 +1,18 @@
 import acceptSoundUrl from '@renderer-shared/assets/sound/haru-accepted.ogg'
 import connectSoundUrl from '@renderer-shared/assets/sound/haru-connect.ogg'
+import greet1Url from '@renderer-shared/assets/sound/haru-greet-1.ogg'
+import greet2Url from '@renderer-shared/assets/sound/haru-greet-2.ogg'
+import greet3Url from '@renderer-shared/assets/sound/haru-greet-3.ogg'
 import praiseSoundUrl from '@renderer-shared/assets/sound/haru-praise.ogg'
 import updateSoundUrl from '@renderer-shared/assets/sound/haru-update-available.ogg'
 import { type ChimeGate, newChimeGate, stepChimeGate } from '@shared/haru/connect-chime'
 import {
   type VoiceCue,
+  GREETING_EASTER_EGG,
   createCueQueue,
   isAutoAcceptSuccess,
   launchCues,
+  pickGreeting,
   shouldAnnounceUpdate
 } from '@shared/haru/voice-cues'
 import { watch } from 'vue'
@@ -22,11 +27,32 @@ import {
   updateSoundEnabled
 } from './haru-prefs'
 
-const URLS: Record<VoiceCue, string> = {
+const URLS: Record<Exclude<VoiceCue, 'praise'>, string> = {
   connect: connectSoundUrl,
   update: updateSoundUrl,
-  accept: acceptSoundUrl,
-  praise: praiseSoundUrl
+  accept: acceptSoundUrl
+}
+
+/** 1.6.60 启动问候：和 GREETING_LINES 顺序一一对应 */
+const GREETING_URLS = [greet1Url, greet2Url, greet3Url]
+const LAST_GREETING_AT_KEY = 'haru-last-greeting-at'
+const LAST_GREETING_KEY = 'haru-last-greeting'
+
+function nextGreetingUrl() {
+  let last: number | null = null
+  try {
+    const raw = localStorage.getItem(LAST_GREETING_KEY)
+    if (raw !== null && raw !== '') last = Number(raw)
+  } catch {}
+  const pick = pickGreeting(Number.isFinite(last) ? last : null)
+  try {
+    localStorage.setItem(LAST_GREETING_KEY, String(pick))
+  } catch {}
+  return pick === GREETING_EASTER_EGG ? praiseSoundUrl : (GREETING_URLS[pick] ?? praiseSoundUrl)
+}
+
+function urlOf(cue: VoiceCue) {
+  return cue === 'praise' ? nextGreetingUrl() : URLS[cue]
 }
 
 /** 播一条，播完（或出错 / 最长 8 秒）才 resolve，队列里下一条再开始 */
@@ -41,7 +67,7 @@ function playOnce(cue: VoiceCue): Promise<void> {
     }
     const timer = setTimeout(finish, 8000)
     try {
-      const a = new Audio(URLS[cue])
+      const a = new Audio(urlOf(cue))
       a.volume = Math.min(1, Math.max(0, Number(connectSoundVolume.value) || 0))
       a.addEventListener('ended', finish)
       a.addEventListener('error', finish)
@@ -89,7 +115,7 @@ const LAUNCH_KEY = 'haru-praise-played-this-launch'
 
 /**
  * 1.6.45 其它语音提示（主窗口顶栏调用一次）：
- * - 每次打开 Haru 播一次「哈鲁哥真帅」（升级后第一次打开也只播这一次）；
+ * - 每次打开 Haru 播一句启动问候（1.6.60 起多条轮播，「哈鲁哥真帅」变成小概率彩蛋；升级后第一次打开也只播这一次）；
  * - 英雄联盟自动接受成功 →「已接受，祝好运」；
  * - Haru 有新版本可用 →「A new version is available.」（同一版本只提示一次）。
  */
@@ -107,11 +133,22 @@ export function useVoiceCues(sources: {
       try {
         played = sessionStorage.getItem(LAUNCH_KEY) === '1'
       } catch {}
+      let lastGreetingAt: number | null = null
+      try {
+        const raw = Number(localStorage.getItem(LAST_GREETING_AT_KEY))
+        if (Number.isFinite(raw) && raw > 0) lastGreetingAt = raw
+      } catch {}
       const r = launchCues(lastRunVersion.value, v, {
         praise: praiseSoundEnabled.value,
-        alreadyPlayedThisLaunch: played
+        alreadyPlayedThisLaunch: played,
+        lastGreetingAt
       })
       r.cues.forEach((c) => playCue(c))
+      if (r.cues.includes('praise')) {
+        try {
+          localStorage.setItem(LAST_GREETING_AT_KEY, String(Date.now()))
+        } catch {}
+      }
       try {
         sessionStorage.setItem(LAUNCH_KEY, '1')
       } catch {}

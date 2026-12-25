@@ -4,6 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { KeyboardShortcutsMain } from './index'
 
+// 1.6.60：CI 用 ELECTRON_SKIP_BINARY_DOWNLOAD，没有 electron 二进制；这个测试只测快捷键逻辑，不需要真的 electron
+vi.mock('electron', () => ({
+  app: { on: vi.fn(), getPath: vi.fn(() => ''), isPackaged: false },
+  ipcMain: { handle: vi.fn(), on: vi.fn(), removeHandler: vi.fn() },
+  BrowserWindow: { getAllWindows: vi.fn(() => []) },
+  webContents: { getAllWebContents: vi.fn(() => []) }
+}))
+
 const nativeInputMock = vi.hoisted(() => {
   const pressed = new Set<number>()
 

@@ -56,20 +56,21 @@ export function lcuCardState(i: {
   /** 主进程扫到的英雄联盟客户端进程数 */
   launched: number
 }): ClientCardState {
-  if (i.connected) return { tone: 'ok', text: '已连接', short: '已连接', scanning: false }
-  if (i.connecting) return { tone: 'warn', text: '已运行 · 连接中', short: '连接中', scanning: true }
-  if (i.launched > 0) return { tone: 'warn', text: '已运行 · 等待连接', short: '等待连接', scanning: true }
-  return { tone: 'scan', text: '未运行 · 扫描中', short: '扫描中', scanning: true }
+  // 1.6.60 文案：「未运行 · 扫描中」太像报错，换成待命语气
+  if (i.connected) return { tone: 'ok', text: '已就绪 · 峡谷连通', short: '已就绪', scanning: false }
+  if (i.connecting) return { tone: 'warn', text: '已发现 · 握手中', short: '握手中', scanning: true }
+  if (i.launched > 0) return { tone: 'warn', text: '已发现 · 等待登录', short: '等待登录', scanning: true }
+  return { tone: 'scan', text: '待命 · 等候召唤师', short: '待命', scanning: true }
 }
 
 export function tftCardState(
   st: { clientActive?: boolean; processRunning?: boolean } | null,
   known: boolean
 ): ClientCardState {
-  if (!known) return { tone: 'scan', text: '检测中', short: '检测中', scanning: true }
-  if (st?.clientActive) return { tone: 'ok', text: '已连接', short: '已连接', scanning: false }
-  if (st?.processRunning) return { tone: 'warn', text: '已运行 · 等待识别', short: '等待识别', scanning: true }
-  return { tone: 'scan', text: '未运行 · 扫描中', short: '扫描中', scanning: true }
+  if (!known) return { tone: 'scan', text: '感应中', short: '感应中', scanning: true }
+  if (st?.clientActive) return { tone: 'ok', text: '已就绪 · 棋盘连通', short: '已就绪', scanning: false }
+  if (st?.processRunning) return { tone: 'warn', text: '已发现 · 识别中', short: '识别中', scanning: true }
+  return { tone: 'scan', text: '待命 · 等候开弈', short: '待命', scanning: true }
 }
 
 const QUALITY_ORDER: Record<string, number> = { SS: 0, S: 1, A: 2, B: 3, C: 4 }

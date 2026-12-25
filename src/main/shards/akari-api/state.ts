@@ -3,8 +3,10 @@ import type {
   AkariFeatureGateSnapshot,
   AkariLeagueServersConfig,
   AkariRelease,
-  AkariSupportedQueuesConfig
+  AkariSupportedQueuesConfig,
+  AkariTftTablesConfig
 } from '@shared/shards/akari-api'
+import { BUILTIN_TFT_TABLES } from '@shared/tft/tables'
 import { makeAutoObservable, observable } from 'mobx'
 
 import {
@@ -18,6 +20,7 @@ export class AkariApiState {
   leagueServers = BUILTIN_SGP_LEAGUE_SERVERS_CONFIG
   supportedQueues = BUILTIN_SUPPORTED_QUEUES
   autoSelectGroups = BUILTIN_AUTO_SELECT_GROUPS
+  tftTables: AkariTftTablesConfig = BUILTIN_TFT_TABLES
 
   latestRelease: AkariRelease | null = null
 
@@ -30,6 +33,7 @@ export class AkariApiState {
   isUpdatingLeagueServers = false
   isUpdatingSupportedQueues = false
   isUpdatingAutoSelectGroups = false
+  isUpdatingTftTables = false
 
   setFeatureGates(value: AkariFeatureGateSnapshot) {
     this.featureGates = value
@@ -45,6 +49,14 @@ export class AkariApiState {
 
   setAutoSelectGroups(value: AkariAutoSelectGroupsConfig) {
     this.autoSelectGroups = value
+  }
+
+  setTftTables(value: AkariTftTablesConfig) {
+    this.tftTables = value
+  }
+
+  setUpdatingTftTables(value: boolean) {
+    this.isUpdatingTftTables = value
   }
 
   setUpdatingLatestRelease(value: boolean) {
@@ -73,6 +85,7 @@ export class AkariApiState {
       leagueServers: observable.ref,
       supportedQueues: observable.ref,
       autoSelectGroups: observable.ref,
+      tftTables: observable.ref,
       latestRelease: observable.ref
     })
   }
