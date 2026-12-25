@@ -2,12 +2,13 @@
   <Transition name="la-fade">
     <div v-if="show" class="vpg">
       <div class="vpg-drag" aria-hidden="true"></div>
-      <div class="vpg-card la-card" :class="{ shake }">
+      <div class="vpg-card la-card" :class="{ shake }" @mousedown="grabFocus">
         <div class="vpg-title">双数版本认证 · {{ version }}</div>
         <div class="vpg-body">请输入下面这句话，<b>{{ left }}</b> 秒后不输入就自动关闭。</div>
-        <div class="vpg-phrase">{{ PHRASE }}</div>
+        <div class="vpg-phrase" title="打不进字时双击这里" @dblclick="input = PHRASE">{{ PHRASE }}</div>
         <NInput
           ref="inputRef"
+          :input-props="{ autocomplete: 'off', spellcheck: false }"
           v-model:value="input"
           :placeholder="PHRASE"
           size="large"
@@ -25,6 +26,7 @@
 
 <script setup lang="ts">
 import { useInstance } from '@renderer-shared/shards'
+import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import { AppCommonRenderer } from '@renderer-shared/shards/app-common'
 import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
 import {
@@ -84,6 +86,15 @@ const show = computed(
 
 const quit = () => app.exit()
 
+// 1.6.59：启动时系统键盘焦点可能在别的置顶小窗上——点到卡片 / 弹出时先把焦点拉回主窗口再聚焦输入框
+const wm = useInstance(WindowManagerRenderer)
+const grabFocus = () => {
+  void wm.mainWindow
+    .focusKeyboard()
+    .catch(() => {})
+    .finally(() => setTimeout(() => inputRef.value?.focus(), 30))
+}
+
 let timer: ReturnType<typeof setInterval> | null = null
 const inputRef = ref<InstanceType<typeof NInput> | null>(null)
 watch(
@@ -101,7 +112,7 @@ watch(
       }
     }, 1000)
     await nextTick()
-    setTimeout(() => inputRef.value?.focus(), 260)
+    setTimeout(grabFocus, 260)
   },
   { immediate: true }
 )

@@ -20,11 +20,10 @@ import {
 import { TftAcceptController, normalizeSession } from '@shared/haru/tft-accept'
 import { TftScreenFallback } from '@shared/haru/tft-screen-fallback'
 import axios, { type AxiosInstance } from 'axios'
-import cp from 'node:child_process'
+import { execFileHelper, stopAllHelpers } from '@main/utils/helper-proc'
 import { readFile, readdir, stat } from 'node:fs/promises'
 import https from 'node:https'
 import path from 'node:path'
-import util from 'node:util'
 import WebSocket from 'ws'
 
 import { AutoGameflowMain } from '../auto-gameflow'
@@ -36,7 +35,8 @@ import { getTftAcceptTrace, pushTftAcceptTrace } from './accept-trace'
 import { TftLogTailer } from './log-tailer'
 import { TftScreenClicker } from './screen-click'
 
-const execFileAsync = util.promisify(cp.execFile)
+// 1.6.59：辅助命令走 execFileHelper（工作目录 = 临时目录，退出时统一结束），避免占用安装目录导致更新失败
+const execFileAsync = execFileHelper
 
 const SCAN_INTERVAL = 10_000
 const PROC_CHECK_IDLE_MS = 2_500
@@ -183,6 +183,7 @@ export class TftClientMain implements IAkariShardInitDispose {
   private _saveFramesDispose: (() => void) | null = null
 
   async onDispose() {
+    stopAllHelpers()
     this._saveFramesDispose?.()
     if (this._scanTimer) clearInterval(this._scanTimer)
     if (this._procTimer) clearTimeout(this._procTimer)

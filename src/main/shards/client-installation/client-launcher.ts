@@ -1,3 +1,5 @@
+import { execFileHelper } from '@main/utils/helper-proc'
+import path from 'node:path'
 import { dialog } from 'electron'
 import cp from 'node:child_process'
 import util from 'node:util'
@@ -83,7 +85,7 @@ export class ClientInstallationLauncher {
     const regInstallPaths: string[] = []
     for (const key of WEGAME_REG_KEYS) {
       try {
-        const { stdout } = await execFileAsync('reg', ['query', key, '/v', 'InstallPath'], {
+        const { stdout } = await execFileHelper('reg', ['query', key, '/v', 'InstallPath'], {
           windowsHide: true,
           timeout: 3000
         })
@@ -114,7 +116,7 @@ export class ClientInstallationLauncher {
   async getLauncherProcesses(): Promise<LauncherProcs | null> {
     if (process.platform !== 'win32') return null
     try {
-      const { stdout } = await execFileAsync('tasklist.exe', ['/FO', 'CSV', '/NH'], {
+      const { stdout } = await execFileHelper('tasklist.exe', ['/FO', 'CSV', '/NH'], {
         windowsHide: true,
         timeout: 5000,
         maxBuffer: 4 * 1024 * 1024
@@ -171,15 +173,18 @@ export class ClientInstallationLauncher {
       return
     }
 
-    await execFileAsync(executablePath, args)
+    await execFileAsync(executablePath, args, { cwd: path.dirname(executablePath) })
   }
 
   private _spawnDetachedShell(executablePath: string, label: string, args: string[] = []) {
     return new Promise<void>((resolve, reject) => {
+      // 1.6.59：工作目录设成游戏 / WeGame 自己的目录。以前继承本程序的安装目录，
+      // WeGame、Riot Client 会一直占着 Haru 的安装目录，在线更新替换目录时报 os error 32
       const child = cp.spawn(`"${executablePath}"`, args, {
         detached: true,
         stdio: 'ignore',
-        shell: true
+        shell: true,
+        cwd: path.dirname(executablePath)
       })
 
       let hasError = false

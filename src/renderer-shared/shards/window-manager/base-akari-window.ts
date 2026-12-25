@@ -54,6 +54,11 @@ export class BaseAkariWindowRenderer<
     return this._context.ipc.call(this._mainShardNamespace, 'restore')
   }
 
+  /** 1.6.59：把系统键盘焦点拉回这个窗口 */
+  focusKeyboard() {
+    return this._context.ipc.call(this._mainShardNamespace, 'focusKeyboard')
+  }
+
   close() {
     return this._context.ipc.call(this._mainShardNamespace, 'close')
   }

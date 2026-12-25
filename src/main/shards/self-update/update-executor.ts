@@ -1,3 +1,4 @@
+import { stopAllHelpers } from '@main/utils/helper-proc'
 import { i18next } from '@main/i18n'
 import { verifySha256 } from '@main/utils/file-hash'
 import icon from '@resources/LA_ICON.ico?asset'
@@ -397,6 +398,8 @@ export class SelfUpdateExecutor {
     )
 
     const updateOnQuitFn = async () => {
+      // 1.6.59：先结束还在跑的 tasklist / powershell，免得它们占着安装目录
+      stopAllHelpers()
       const c = cp.spawn(
         copiedExecutablePath,
         createApplyUpdaterArguments({

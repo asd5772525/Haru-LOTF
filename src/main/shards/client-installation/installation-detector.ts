@@ -1,8 +1,7 @@
+import { execFileHelper } from '@main/utils/helper-proc'
 import RES_POSITIONER from '@resources/AKARI?asset&asarUnpack'
-import cp from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import util from 'node:util'
 
 import {
   type ClientInstallationMainContext,
@@ -19,7 +18,6 @@ import { shouldScanMacInstallations, shouldScanTencentInstallations } from './pl
 const MISSING_RECHECK_AFTER_MS = 7 * 24 * 3600 * 1000
 const BACKGROUND_RECHECK_DELAY_MS = 30 * 1000
 
-const execAsync = util.promisify(cp.exec)
 
 // regedit only works on Windows (depends on cscript/VBS). Avoid loading it on macOS/Linux.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -274,9 +272,11 @@ export class ClientInstallationDetector {
     }
 
     try {
-      const { stdout } = await execAsync(
-        'powershell -Command "Get-CimInstance -ClassName Win32_LogicalDisk | Where-Object {$_.DriveType -eq 3} | Select-Object -ExpandProperty DeviceID"'
-      )
+      const { stdout } = await execFileHelper('powershell', [
+        '-NoProfile',
+        '-Command',
+        'Get-CimInstance -ClassName Win32_LogicalDisk | Where-Object {$_.DriveType -eq 3} | Select-Object -ExpandProperty DeviceID'
+      ])
       return stdout
         .split('\n')
         .map((line) => line.trim())

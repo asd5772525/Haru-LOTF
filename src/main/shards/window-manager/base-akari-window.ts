@@ -213,6 +213,16 @@ export abstract class BaseAkariWindow<
       this._window?.unmaximize()
     })
 
+    // 1.6.59：把键盘焦点真正拉回这个窗口（启动时焦点可能落在别的置顶小窗上，输入框打不进字）
+    this._context.ipc.onCall(this._namespace, 'focusKeyboard', async () => {
+      const w = this._window
+      if (!w || w.isDestroyed()) return
+      if (w.isMinimized()) w.restore()
+      if (!w.isVisible()) w.show()
+      w.focus()
+      w.webContents.focus()
+    })
+
     this._context.ipc.onCall(this._namespace, 'restore', async () => {
       this._window?.restore()
     })
