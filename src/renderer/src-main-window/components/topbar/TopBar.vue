@@ -9,7 +9,7 @@
       @click="onBrandClick"
     >
       <img :src="logo" alt="" />
-      <span>HARU</span>
+      <span class="brand__w"><b>HARU</b><s>LOTF</s></span>
     </button>
     <SelfCheckModal v-model:show="showSelfCheck" />
 
@@ -1151,5 +1151,51 @@ const goMe = () => {
     left: 7px;
     right: 7px;
   }
+}
+
+/* 1.6.56 方案 A：图标加大 + 双行字标 + 右侧金色分隔线，和导航分开 */
+.brand {
+  gap: 9px;
+  padding: 2px 14px 2px 4px;
+  margin-right: 4px;
+  border-radius: 8px;
+}
+.brand::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 1px;
+  height: 22px;
+  transform: translateY(-50%);
+  background: linear-gradient(180deg, transparent, rgba(212, 175, 55, 0.45), transparent);
+}
+.brand img {
+  width: 28px !important;
+  height: 28px !important;
+  filter: drop-shadow(0 0 6px rgba(212, 175, 55, 0.35));
+}
+.brand__w {
+  display: flex;
+  flex-direction: column;
+  line-height: 1;
+  text-align: left;
+}
+.brand__w b {
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 4px;
+  background: linear-gradient(180deg, #fff1c4, #d4af37);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.brand__w s {
+  text-decoration: none;
+  margin-top: 3px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 3px;
+  color: #8c8778;
 }
 </style>

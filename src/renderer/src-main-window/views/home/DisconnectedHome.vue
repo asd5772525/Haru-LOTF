@@ -77,7 +77,8 @@
 
         <div class="dh__clients">
           <div class="dh__client dh__client--lcu" :class="`is-${lcu.tone}`">
-            <div class="dh__mk">LOL</div>
+            <div class="dh__art" :style="{ backgroundImage: `url(${artLolUrl})` }" />
+            <div class="dh__mk"><i>LOL</i></div>
             <div class="dh__client-text">
               <div class="dh__client-name">英雄联盟客户端</div>
               <div class="dh__client-sub">海克斯大乱斗 · 匹配 / 排位</div>
@@ -88,11 +89,13 @@
             </div>
           </div>
           <div class="dh__client dh__client--tft" :class="`is-${tft.tone}`">
-            <div class="dh__mk">TFT</div>
+            <div class="dh__art dh__art--tft" :style="{ backgroundImage: `url(${artTftUrl})` }" />
+            <div class="dh__mk"><i>TFT</i></div>
             <div class="dh__client-text">
               <div class="dh__client-name">云顶之弈客户端</div>
-              <div class="dh__client-sub">独立客户端 · 也支持从英雄联盟进入</div>
+              <div class="dh__client-sub">独立客户端 · 也能从 LOL 进入</div>
             </div>
+            <div class="dh__chess"><img v-for="c in chessUrls" :key="c" :src="c" alt="" /></div>
             <div class="dh__st" :class="`is-${tft.tone}`">
               <span class="dh__st-text"><i class="dh__st-dot" />{{ tft.text }}</span>
               <span class="dh__bar" :class="{ 'is-on': tft.scanning }" />
@@ -266,6 +269,11 @@ import type { TftChess } from '@shared/tft/tencent-data'
 import { computed, onMounted, reactive, ref, shallowRef } from 'vue'
 import { type RouteLocationRaw, useRouter } from 'vue-router'
 
+import artLolUrl from '@main-window/assets/home/art-lol.webp'
+import artTftUrl from '@main-window/assets/home/art-tft.webp'
+import chess1 from '@main-window/assets/home/chess-da_19_ahri.webp'
+import chess2 from '@main-window/assets/home/chess-da_akalikda19.webp'
+import chess3 from '@main-window/assets/home/chess-da_akali_truedamage19.webp'
 import gemUrl from '@main-window/assets/home/gem.jpg'
 import { aramAugmentOverlayEnabled, aramAutoItemSetEnabled } from '@main-window/composables/haru-prefs'
 import { useHaruNews } from '@main-window/composables/useHaruNews'
@@ -464,6 +472,8 @@ onMounted(async () => {
     aramLoading.value = false
   }
 })
+// 1.6.56：客户端卡片背景 = 至臻皮肤原画（真实伤害亚索 / K/DA 阿狸），云顶卡右侧三枚当前赛季棋子；均为腾讯官方素材，打包离线可用
+const chessUrls = [chess1, chess2, chess3]
 </script>
 
 <style scoped>
@@ -1195,16 +1205,6 @@ button.dh__foot-item:not(:disabled):hover {
     transform: rotate(360deg);
   }
 }
-@keyframes dh-pulse {
-  0% {
-    transform: scale(0.6);
-    opacity: 0.9;
-  }
-  100% {
-    transform: scale(2);
-    opacity: 0;
-  }
-}
 @keyframes dh-fill {
   0% {
     transform: scaleX(0);
@@ -1257,14 +1257,6 @@ button.dh__foot-item:not(:disabled):hover {
     box-shadow: none;
   }
 }
-@keyframes dh-scan {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(265%);
-  }
-}
 @keyframes dh-dot {
   0% {
     opacity: 1;
@@ -1285,7 +1277,153 @@ button.dh__foot-item:not(:disabled):hover {
     transition: none !important;
   }
   .dh__bar.is-on::after {
-    left: 31%;
+    transform: none;
+  }
+}
+
+/* ---------- 1.6.56 客户端卡片：原画背景 + 六边形徽记 + 胶囊状态 + 底边扫描条 ---------- */
+.dh__clients {
+  max-width: 600px;
+  gap: 12px;
+}
+.dh__client {
+  position: relative;
+  overflow: hidden;
+  height: 92px;
+  gap: 14px;
+  padding: 0 18px 0 18px;
+  border-color: rgba(212, 175, 55, 0.22);
+  background: #101014;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+}
+.dh__client::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(90deg, #0e0e12 32%, rgba(14, 14, 18, 0.45) 72%, rgba(14, 14, 18, 0.12));
+  pointer-events: none;
+}
+.dh__client > *:not(.dh__art) {
+  position: relative;
+  z-index: 1;
+}
+.dh__art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-size: cover;
+  background-position: right 22%;
+  opacity: 0.62;
+  -webkit-mask-image: linear-gradient(90deg, transparent 20%, #000 72%);
+  mask-image: linear-gradient(90deg, transparent 20%, #000 72%);
+  transition: opacity 0.3s;
+}
+.dh__art--tft {
+  background-position: right 28%;
+}
+.dh__client.is-ok {
+  background: #0f1513;
+}
+.dh__client.is-ok .dh__art {
+  opacity: 0.78;
+}
+.dh__mk {
+  width: 50px;
+  height: 56px;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: linear-gradient(160deg, #f3d98b, #8a6a1f);
+  box-shadow: none !important;
+}
+.dh__mk i {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 50px;
+  clip-path: inherit;
+  background: linear-gradient(160deg, #1d1a13, #0c0b09);
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: var(--la-gold-1);
+}
+.dh__client.is-ok .dh__mk {
+  background: linear-gradient(160deg, #9ff0c0, #2f9a62);
+}
+.dh__client.is-ok .dh__mk i {
+  color: #9ff0c0;
+}
+.dh__client-name {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+}
+.dh__client-sub {
+  margin-top: 5px;
+  color: #a49e8c;
+}
+.dh__chess {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+.dh__chess img {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid rgba(212, 175, 55, 0.5);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+}
+.dh__chess img:nth-child(2) {
+  transform: translateY(-7px);
+}
+.dh__chess + .dh__st {
+  margin-left: 8px;
+}
+.dh__client > .dh__st {
+  position: static;
+  gap: 0;
+}
+.dh__st-text {
+  position: relative;
+  z-index: 1;
+}
+.dh__st-text {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: rgba(232, 182, 74, 0.12);
+  border: 1px solid rgba(232, 182, 74, 0.35);
+  backdrop-filter: blur(4px);
+}
+.dh__st.is-ok .dh__st-text {
+  background: rgba(79, 209, 165, 0.12);
+  border-color: rgba(79, 209, 165, 0.45);
+}
+/* 扫描条贴卡片底边，满宽 */
+.dh__bar {
+  position: absolute !important;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: auto;
+  height: 3px;
+  border-radius: 0;
+  z-index: 2 !important;
+}
+.dh__st.is-ok .dh__bar {
+  background: linear-gradient(90deg, #2f9a62, #5fd38a);
+}
+@media (max-width: 1100px) {
+  .dh__chess {
+    display: none;
   }
 }
 </style>

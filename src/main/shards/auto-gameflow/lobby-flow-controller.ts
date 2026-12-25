@@ -174,6 +174,19 @@ export class AutoGameflowLobbyFlowController {
   private _watchAutoPlayAgain() {
     const { leagueClient, logger, mobxUtils, settings } = this._context
 
+    // 1.6.56：记住自己在房间里的身份（进游戏后 lobby 会清空，所以只在有 lobby 时更新）
+    mobxUtils.reaction(
+      () => {
+        const lobby = leagueClient.data.lobby.lobby
+        if (!lobby) return null
+        return !lobby.localMember.isLeader && lobby.members.length > 1
+      },
+      (member) => {
+        if (member !== null) this._actionController.wasPartyMember = member
+      },
+      { fireImmediately: true }
+    )
+
     mobxUtils.reaction(
       () => [leagueClient.data.gameflow.phase, settings.playAgainEnabled] as const,
       async ([phase, enabled]) => {

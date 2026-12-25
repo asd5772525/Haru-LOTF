@@ -1,9 +1,11 @@
 import { i18next } from '@main/i18n'
-import { comparer, computed } from 'mobx'
+import { comparer, computed, observable } from 'mobx'
 
 import type { AutoSelectActionExecutor } from './action-executor'
 import type { AutoSelectMainContext } from './context'
 import type { AutoSelectLocalMessageService } from './local-message-service'
+
+export const TRADE_AUTO_DECLINE_MAX_PER_REQUESTER = 1
 
 export class AutoSelectTradeController {
   constructor(
@@ -14,6 +16,16 @@ export class AutoSelectTradeController {
 
   watch() {
     const { mobxUtils, state } = this._context
+
+    // 1.6.56：两个人都开 Haru 时可能互发互拒。同一个英雄（≈同一个队友）发来的交换，
+    // 每次选人最多自动拒绝 1 次，之后交给你手动处理；离开选人清零
+    const autoDeclined = observable.map<number, number>()
+    mobxUtils.reaction(
+      () => state.myTeamSlotChampions.length === 0,
+      (left) => {
+        if (left) autoDeclined.clear()
+      }
+    )
 
     /** 记录其可用的时间，在没有基准的时候手动提供基准 */
     mobxUtils.reaction(
@@ -66,6 +78,9 @@ export class AutoSelectTradeController {
         const herIndex = expected.findIndex((champion) => champion.id === herChampionId)
 
         if (herIndex === -1) {
+          if ((autoDeclined.get(herChampionId) ?? 0) >= TRADE_AUTO_DECLINE_MAX_PER_REQUESTER) {
+            return null
+          }
           return {
             action: 'decline',
             delayMs: Math.min(delayMs, timeLeft),
@@ -90,6 +105,9 @@ export class AutoSelectTradeController {
           }
         }
 
+        if ((autoDeclined.get(herChampionId) ?? 0) >= TRADE_AUTO_DECLINE_MAX_PER_REQUESTER) {
+          return null
+        }
         return {
           action: 'decline',
           delayMs: Math.min(timeLeft, Math.max(0, delayMs)),
@@ -161,6 +179,9 @@ export class AutoSelectTradeController {
               () =>
                 this._actionExecutor
                   .declineChampionSwap(tradeId)
+                  .then(() =>
+                    autoDeclined.set(requesterChampionId, (autoDeclined.get(requesterChampionId) ?? 0) + 1)
+                  )
                   .finally(() => state.setDelayedChampionSwap(null)),
               delayMs
             )

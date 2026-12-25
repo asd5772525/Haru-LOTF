@@ -4,6 +4,8 @@ import { formatError } from '@shared/utils/errors'
 
 import type { AutoGameflowMainContext } from './context'
 
+export const PLAY_AGAIN_MEMBER_WAIT_MS = 3000
+
 export class AutoGameflowActionController {
   private readonly _autoAcceptTask = new TimeoutTask(this._acceptMatch.bind(this))
   private readonly _playAgainTask = new TimeoutTask(this._playAgain.bind(this))
@@ -12,6 +14,9 @@ export class AutoGameflowActionController {
   constructor(private readonly _context: AutoGameflowMainContext) {}
 
   private _lastAcceptAt = 0
+
+  /** 1.6.56：上一局是组队里的队员（不是房主）——再来一局时先等房主回房，避免各自建房 */
+  wasPartyMember = false
 
   get isAutoAcceptStarted() {
     return this._autoAcceptTask.isStarted
@@ -111,6 +116,14 @@ export class AutoGameflowActionController {
     const { leagueClient, logger } = this._context
 
     try {
+      if (this.wasPartyMember) {
+        await new Promise((r) => setTimeout(r, PLAY_AGAIN_MEMBER_WAIT_MS))
+        const phase = leagueClient.data.gameflow.phase
+        if (phase !== 'EndOfGame' && phase !== 'PreEndOfGame' && phase !== 'WaitingForStats') {
+          logger.info(`Play again skipped: already ${phase} (leader brought us back)`)
+          return
+        }
+      }
       logger.info('Play again, returning to lobby')
       await leagueClient.api.lobby.playAgain()
     } catch (error) {

@@ -5,6 +5,8 @@ import type { AutoSelectActionExecutor } from './action-executor'
 import type { AutoSelectMainContext } from './context'
 import type { AutoSelectLocalMessageService } from './local-message-service'
 
+export const BENCH_SWAP_JITTER_MS = 700
+
 export class AutoSelectBenchController {
   constructor(
     private readonly _context: AutoSelectMainContext,
@@ -23,7 +25,8 @@ export class AutoSelectBenchController {
 
       current.forEach((championId) => {
         if (!previous || !previous[championId]) {
-          next[championId] = Date.now()
+          // 1.6.56：每个英雄上替补席时加 0–0.7 秒随机偏移，两个人都开 Haru 时不会同一毫秒去抢同一个英雄
+          next[championId] = Date.now() + Math.floor(Math.random() * BENCH_SWAP_JITTER_MS)
         } else {
           next[championId] = previous[championId]
         }

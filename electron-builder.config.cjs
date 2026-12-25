@@ -71,6 +71,9 @@ module.exports = {
     uninstallDisplayName: 'Haru-LOTF',
     installerIcon: 'resources/LA_ICON.ico',
     uninstallerIcon: 'resources/LA_ICON.ico',
+    // 1.6.56：安装/卸载向导左侧 Haru 侧栏图（164×314 BMP）
+    installerSidebar: 'build/installerSidebar.bmp',
+    uninstallerSidebar: 'build/installerSidebar.bmp',
     installerLanguages: ['zh_CN'],
     language: '2052',
     deleteAppDataOnUninstall: false,

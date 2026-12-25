@@ -3,6 +3,18 @@ import { comparer, computed } from 'mobx'
 
 import type { AutoGameflowMainContext } from './context'
 
+export const TEAM_SIDE_MIN_DELAY_MS = 600
+export const TEAM_SIDE_JITTER_MS = 1800
+
+/** 聊天记录里是否已有人发过同样的阵营提示（只看普通聊天消息） */
+export function alreadySentTeamSide(
+  messages: { body?: string; type?: string }[] | null | undefined,
+  text: string
+): boolean {
+  if (!messages || !text) return false
+  return messages.some((m) => m.type !== 'celebration' && typeof m.body === 'string' && m.body.includes(text))
+}
+
 export class AutoGameflowAramTeamSideController {
   constructor(private readonly _context: AutoGameflowMainContext) {}
 
@@ -73,15 +85,39 @@ export class AutoGameflowAramTeamSideController {
           ? `auto-gameflow-main.aram-team-side-${team}-tw`
           : `auto-gameflow-main.aram-team-side-${team}`
 
-        leagueClient.api.chat
-          .chatSend(
-            conversationId,
-            `${settings.autoSendARAMTeamSideVisibleToTeam ? '' : '[助手] '}${i18next.t(key)}`,
-            settings.autoSendARAMTeamSideVisibleToTeam ? undefined : 'celebration'
-          )
-          .catch((error) => {
-            logger.warn(`Failed to send ARAM team side`, error)
-          })
+        const text = i18next.t(key)
+        const send = () =>
+          leagueClient.api.chat
+            .chatSend(
+              conversationId,
+              `${settings.autoSendARAMTeamSideVisibleToTeam ? '' : '[助手] '}${text}`,
+              settings.autoSendARAMTeamSideVisibleToTeam ? undefined : 'celebration'
+            )
+            .catch((error) => {
+              logger.warn(`Failed to send ARAM team side`, error)
+            })
+
+        // 只自己可见：直接发
+        if (!settings.autoSendARAMTeamSideVisibleToTeam) {
+          send()
+          return
+        }
+
+        // 1.6.56：发给队友时，队友可能也开着 Haru——随机等 0.6–2.4 秒，聊天里已经有人发过同样的提示就不再发
+        const delay = TEAM_SIDE_MIN_DELAY_MS + Math.floor(Math.random() * TEAM_SIDE_JITTER_MS)
+        setTimeout(async () => {
+          if (leagueClient.data.chat.conversations.championSelect?.id !== conversationId) return
+          try {
+            const { data } = await leagueClient.api.chat.getMessages(conversationId)
+            if (alreadySentTeamSide(data, text)) {
+              logger.info('Teammate already sent ARAM team side, skip')
+              return
+            }
+          } catch {
+            // 读不到就照常发
+          }
+          send()
+        }, delay)
       },
       { equals: comparer.shallow, fireImmediately: true }
     )

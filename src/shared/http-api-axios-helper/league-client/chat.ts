@@ -76,6 +76,13 @@ export class ChatHttpApi {
     )
   }
 
+  /** 1.6.56：读会话里已有的消息（队友也开 Haru 时，阵营提示发过就不重复发） */
+  getMessages(targetId: number | string, options: HttpApiRequestOptions = {}) {
+    return this._http.get<ChatMessage[]>(`/lol-chat/v1/conversations/${targetId}/messages`, {
+      signal: options.signal
+    })
+  }
+
   getChatParticipants(chatRoomId: string, options: HttpApiRequestOptions = {}) {
     return this._http.get<ChatPerson[]>(`/lol-chat/v1/conversations/${chatRoomId}/participants`, {
       signal: options.signal
