@@ -55,7 +55,7 @@
           :class="{ 'is-fold': sec.key === 'claimed' }"
           @click="sec.key === 'claimed' && (showClaimed = !showClaimed)"
         >
-          {{ sec.title }} <span class="dim small">{{ sec.items.length }}</span>
+          <i class="section-title__bar" :class="`is-${sec.key}`" />{{ sec.title }} <span class="section-title__n">{{ sec.items.length }}</span>
           <span v-if="sec.key === 'claimed'" class="dim small">{{ showClaimed ? '收起' : '展开' }}</span>
         </div>
         <div v-if="sec.key !== 'claimed' || showClaimed" class="grid">
@@ -72,11 +72,10 @@
           >
             <div class="card__cover">
               <img v-if="a.cover" :src="a.cover" alt="" draggable="false" referrerpolicy="no-referrer" />
+              <span v-else class="card__ph">LOL</span>
               <span v-if="a.endAt" class="deadline" :class="{ urgent: isUrgent(a) }">
                 {{ remainText(a.endAt) }}
               </span>
-            </div>
-            <div class="card__body">
               <div v-if="a.freebie || claimed.has(a.docId)" class="card__tags">
                 <span
                   v-if="a.freebie"
@@ -85,9 +84,12 @@
                 >
                   白嫖
                 </span>
-                <span v-for="r in a.freebie?.rewards ?? []" :key="r" class="reward">{{ r }}</span>
+                <span v-for="r in (a.freebie?.rewards ?? []).slice(0, 3)" :key="r" class="reward">{{ r }}</span>
+                <span v-if="(a.freebie?.rewards.length ?? 0) > 3" class="reward">+{{ a.freebie!.rewards.length - 3 }}</span>
                 <span v-if="claimed.has(a.docId)" class="claimed-badge">已领取</span>
               </div>
+            </div>
+            <div class="card__body">
               <b class="card__title">{{ a.title }}</b>
               <p v-if="a.summary && a.summary !== a.title" class="card__summary">{{ a.summary }}</p>
               <div class="card__meta">
@@ -472,5 +474,142 @@ onMounted(() => loadActivities())
 .act--claim.is-on {
   border-color: rgba(127, 224, 184, 0.5);
   color: #7fe0b8;
+}
+
+/* ---------- 1.6.58 热点活动：海报式竖卡 ---------- */
+.grid {
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 14px;
+}
+.card {
+  flex-direction: column;
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.01)),
+    rgba(16, 16, 19, 0.92);
+  border: 1px solid rgba(212, 175, 55, 0.14);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+.card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(212, 175, 55, 0.45);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+}
+.card.urgent {
+  border-color: rgba(230, 90, 90, 0.5);
+}
+.card__cover {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: radial-gradient(circle at 30% 20%, #2a2416, #111014);
+}
+.card__cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.35) 0, transparent 30%, transparent 62%, rgba(16, 16, 19, 0.95) 100%);
+  pointer-events: none;
+}
+.card__cover img {
+  transition: transform 0.3s;
+}
+.card:hover .card__cover img {
+  transform: scale(1.04);
+}
+.card__ph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 900 22px/1 sans-serif;
+  letter-spacing: 4px;
+  color: rgba(212, 175, 55, 0.35);
+}
+.deadline {
+  left: auto;
+  right: 8px;
+  top: 8px;
+  bottom: auto;
+  z-index: 1;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(10, 10, 12, 0.78);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  backdrop-filter: blur(4px);
+}
+.deadline.urgent {
+  border-color: rgba(255, 120, 120, 0.6);
+  background: rgba(60, 14, 14, 0.82);
+}
+.card__tags {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  right: 8px;
+  z-index: 1;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.reward {
+  background: rgba(10, 10, 12, 0.72);
+  border: 1px solid rgba(127, 224, 184, 0.35);
+}
+.claimed-badge {
+  background: rgba(10, 10, 12, 0.72);
+}
+.card__body {
+  flex: 1;
+  gap: 6px;
+  padding: 10px 14px 12px;
+}
+.card__title {
+  font-size: 14px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.card__meta {
+  color: var(--la-gold-1, #f3d98b);
+  font-weight: 600;
+}
+.card__foot {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 22px 0 10px;
+  font-size: 15px;
+  letter-spacing: 1px;
+}
+.section-title__bar {
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--la-gold-2, #d4af37);
+}
+.section-title__bar.is-soon,
+.section-title__bar.is-urgent {
+  background: #ff7a7a;
+  box-shadow: 0 0 8px rgba(255, 122, 122, 0.6);
+}
+.section-title__bar.is-claimed {
+  background: rgba(255, 255, 255, 0.3);
+}
+.section-title__n {
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+  color: var(--la-gold-1, #f3d98b);
+  background: rgba(212, 175, 55, 0.14);
 }
 </style>

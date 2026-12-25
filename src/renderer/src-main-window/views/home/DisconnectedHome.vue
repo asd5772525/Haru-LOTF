@@ -92,10 +92,11 @@
             <div class="dh__art dh__art--tft" :style="{ backgroundImage: `url(${artTftUrl})` }" />
             <div class="dh__mk"><i>TFT</i></div>
             <div class="dh__client-text">
-              <div class="dh__client-name">云顶之弈客户端</div>
+              <div class="dh__client-name">
+                云顶之弈客户端<span class="dh__chess"><img v-for="c in chessUrls" :key="c" :src="c" alt="" /></span>
+              </div>
               <div class="dh__client-sub">独立客户端 · 也能从 LOL 进入</div>
             </div>
-            <div class="dh__chess"><img v-for="c in chessUrls" :key="c" :src="c" alt="" /></div>
             <div class="dh__st" :class="`is-${tft.tone}`">
               <span class="dh__st-text"><i class="dh__st-dot" />{{ tft.text }}</span>
               <span class="dh__bar" :class="{ 'is-on': tft.scanning }" />
@@ -1425,5 +1426,41 @@ button.dh__foot-item:not(:disabled):hover {
   .dh__chess {
     display: none;
   }
+}
+
+/* 1.6.58：原画按人物裁成横幅，只铺右侧 64%，人物脸和上半身完整露出；棋子挪到标题旁 */
+.dh__art {
+  left: 36%;
+  background-size: cover;
+  background-position: center 22%;
+  opacity: 0.85;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 38%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 38%);
+}
+.dh__art--tft {
+  background-position: center 30%;
+}
+.dh__client::before {
+  background: linear-gradient(90deg, #0e0e12 34%, rgba(14, 14, 18, 0.3) 62%, rgba(14, 14, 18, 0) 88%);
+}
+.dh__client.is-ok .dh__art {
+  opacity: 0.95;
+}
+.dh__client-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dh__chess {
+  margin-left: 0;
+  gap: 3px;
+}
+.dh__chess img {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+.dh__chess img:nth-child(2) {
+  transform: none;
 }
 </style>

@@ -47,8 +47,8 @@
       复活 {{ Math.ceil(rts.info.timeLeft) }} 秒
     </div>
 
-    <!-- 常用开关 -->
-    <div ref="aaEl" class="aa">
+    <!-- 常用开关（1.6.58：自动接受开着且正常时不显示，避免和左侧重复；关掉或出问题时才出现提醒） -->
+    <div v-if="!ags.settings.autoAcceptEnabled || autoAcceptBlocked || lastFailed" ref="aaEl" class="aa">
       <button
         v-tip="autoAcceptTip"
         class="pill aa__pill"
