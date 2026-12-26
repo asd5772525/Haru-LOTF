@@ -200,7 +200,7 @@ const columns: DataTableColumns<BoardRow> = [
       return (
         <div class="flex items-center gap-3 overflow-hidden">
           <div class={['flex w-[180px] shrink-0 items-center', !ownedRow && 'opacity-40 grayscale']} title={ownedRow ? undefined : '没有这个英雄'}>
-            <ChampionIcon round class="size-8! shrink-0" championId={row.id} />
+            <ChampionIcon class="size-8! shrink-0 overflow-hidden rounded-md" championId={row.id} />
             <div class="ml-2.5 flex min-w-0 flex-col">
               <div class="flex min-w-0 items-center gap-1">
                 <span class="truncate text-left text-[13.5px] font-medium text-black/85 dark:text-white/90">

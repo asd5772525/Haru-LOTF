@@ -8,7 +8,7 @@
     <div class="atp-grid">
       <button v-for="(c, i) in top" :key="c.id" class="atp-card" @click="setTab('champion', c.id)">
         <span class="atp-no">{{ i + 1 }}</span>
-        <ChampionIcon round class="atp-icon" :champion-id="c.id" />
+        <ChampionIcon class="atp-icon" :champion-id="c.id" />
         <span class="atp-text">
           <b>{{ lcs.gameData.championName(c.id) }}</b>
           <small>
@@ -98,6 +98,9 @@ const wrClass = (r: number | null | undefined) =>
   width: 42px !important;
   height: 42px !important;
   flex-shrink: 0;
+  /* 1.6.63：头像改方框（圆角 6px） */
+  border-radius: 6px;
+  overflow: hidden;
   box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.35);
 }
 .atp-text {

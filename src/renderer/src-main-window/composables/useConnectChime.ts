@@ -15,7 +15,10 @@ import {
   pickGreeting,
   shouldAnnounceUpdate
 } from '@shared/haru/voice-cues'
+import { VOICE_SUBTITLES } from '@shared/haru/haru-log'
 import { watch } from 'vue'
+
+import { pushLog } from './haru-log'
 
 import {
   acceptSoundEnabled,
@@ -82,7 +85,8 @@ function playOnce(cue: VoiceCue): Promise<void> {
 const queue = createCueQueue(playOnce)
 
 export function playCue(cue: VoiceCue, force = false) {
-  queue.push(cue, { force })
+  // 1.6.63：真正排上播放的语音也记进播报流（字幕）
+  if (queue.push(cue, { force })) pushLog('VOICE', VOICE_SUBTITLES[cue] ?? cue, 'ok')
 }
 
 /**

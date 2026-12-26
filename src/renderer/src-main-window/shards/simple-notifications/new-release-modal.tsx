@@ -73,7 +73,7 @@ export function registerNewReleaseModal(context: SimpleNotificationsRendererCont
               selfUpdate.setIgnoreVersion(ignore ? version : null)
             },
             onStartDownload: () => {
-              simpleNotificationsStore.showNewReleaseModal = false
+              // 1.6.63：开始下载后不再关弹窗，按钮上直接显示进度；关掉后顶栏也有进度
               if (import.meta.env.DEV) {
                 selfUpdate.forceStartUpdate()
               } else {

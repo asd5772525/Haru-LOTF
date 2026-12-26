@@ -104,7 +104,10 @@ const markdownHtmlText = computed(() => {
   return markdownIt.render(props.release?.description || t('notifications.updateModal.noUpdateMd'))
 })
 
-const isUpdating = computed(() => props.updateProgressInfo !== null)
+// 1.6.63：下载失败时按钮可再点，用来重试
+const isUpdating = computed(
+  () => props.updateProgressInfo !== null && props.updateProgressInfo.phase !== 'download-failed'
+)
 
 const updateButtonText = computed(() => {
   if (!props.updateProgressInfo) {

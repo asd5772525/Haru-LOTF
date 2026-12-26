@@ -42,9 +42,14 @@ const reset = () => {
 
 reset()
 
+const searchFor = (text: string) => {
+  searchAreaRef.value?.searchFor(text)
+}
+
 defineExpose({
   reset,
-  cancel
+  cancel,
+  searchFor
 })
 
 onUnmounted(() => {

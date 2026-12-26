@@ -53,18 +53,13 @@
         <i class="now__dot" /><span class="now__text">{{ now.text }}</span
         ><small v-if="now.sub" class="now__sub">{{ now.sub }}</small>
       </component>
-      <button
-        v-if="lcs.isConnected && !as.settings.streamerMode"
-        v-tip="{ title: '搜索召唤师', body: '按名字#编号查战绩，结果在「我的 › 战绩」里打开' }"
-        class="find"
-        @click="searchShow = true"
-      >
-        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
-          <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6" />
-          <path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-        </svg>
-        <span class="find__text">搜索召唤师</span>
-      </button>
+      <!-- 1.6.63：命令栏常驻（替代原来的「搜索召唤师」按钮；查战绩输入「名字#编号」） -->
+      <CommandBar
+        :commands="commands"
+        :hotkey="commandBarHotkey"
+        :allow-summoner="lcs.isConnected && !as.settings.streamerMode"
+        @run="runCommand"
+      />
     </div>
     <NModal v-model:show="searchShow">
       <div class="h-160 max-h-[90vh] w-200 max-w-[90vw]">
@@ -139,6 +134,22 @@
     >
       <b class="switch" />自动选人
     </button>
+
+    <!-- 1.6.63：更新进度常驻顶栏（之前只在「我的」页头，开始下载后弹窗一关就看不到进度） -->
+    <button
+      v-if="updatePill"
+      class="pill update-pill"
+      :class="'is-' + updatePill.kind"
+      v-tip="{ title: updatePill.tipTitle, body: updatePill.tipBody }"
+      @click="onUpdatePillClick"
+    >
+      <span v-if="updatePill.kind === 'downloading'" class="update-pill__bar">
+        <i :style="{ width: updatePill.progress + '%' }" />
+      </span>
+      {{ updatePill.text }}
+    </button>
+
+    <HaruLogButton />
 
     <!-- 我的：主按钮进「我的」页；▾ 是 Haru 菜单（设置 Ctrl+,、检查更新、自检与诊断、重新连接…，1.6.38 从左上角图标移过来） -->
     <div class="me-wrap">
@@ -247,6 +258,14 @@ import CommonButtons from '../titlebar/CommonButtons.vue'
 import TrafficButtons from '../titlebar/TrafficButtons.vue'
 import AutoAcceptDiagCard from './AutoAcceptDiagCard.vue'
 import HaruMenu, { type HaruMenuAction } from './HaruMenu.vue'
+import CommandBar from './CommandBar.vue'
+import HaruLogButton from './HaruLogButton.vue'
+import { commandBarHotkey } from '@main-window/composables/haru-prefs'
+import { useHaruLogFeed } from '@main-window/composables/useHaruLogFeed'
+import { pushLog } from '@main-window/composables/haru-log'
+import { AppCommonRenderer } from '@renderer-shared/shards/app-common'
+import { useExtraAssetsStore } from '@renderer-shared/shards/extra-assets/store'
+import type { CommandItem } from '@shared/haru/command-bar'
 import SelfCheckModal from '../SelfCheckModal.vue'
 import { openWhatsNew } from '../help/help-state'
 import { useUpdateActions } from '@main-window/composables/useUpdateActions'
@@ -486,6 +505,42 @@ const menuOpen = ref(false)
 const exporting = ref(false)
 const showSelfCheck = ref(false)
 const hasNewVersion = computed(() => !!sus.releaseInfo?.isNew)
+// 1.6.63：顶栏更新进度
+const updatePill = computed(() => {
+  const p = sus.updateProgressInfo
+  if (!p) return null
+  switch (p.phase) {
+    case 'downloading': {
+      const progress = Math.min(100, Math.max(0, p.downloadingProgress * 100))
+      return {
+        kind: 'downloading',
+        progress,
+        text: `更新下载 ${progress.toFixed(0)}%`,
+        tipTitle: '正在下载更新',
+        tipBody: '点击查看详情或取消'
+      }
+    }
+    case 'waiting-for-restart':
+      return {
+        kind: 'ready',
+        progress: 100,
+        text: '重启以更新',
+        tipTitle: '更新已下载',
+        tipBody: '点击查看；退出 Haru 时会自动安装'
+      }
+    case 'download-failed':
+      return {
+        kind: 'failed',
+        progress: 0,
+        text: '更新下载失败',
+        tipTitle: '更新下载失败',
+        tipBody: '点击重试'
+      }
+    default:
+      return null
+  }
+})
+const onUpdatePillClick = () => sn.showNewReleaseModal()
 const autoAcceptMenu = computed(() => {
   const on = ags.settings.autoAcceptEnabled
   const d = ags.settings.autoAcceptDelaySeconds
@@ -698,6 +753,115 @@ useVoiceCues({
   autoAcceptEnabled: () => ags.settings.autoAcceptEnabled,
   update: () => sus.releaseInfo
 })
+
+// ===== 1.6.63：命令栏 + 播报流 =====
+useHaruLogFeed()
+const appCommon = useInstance(AppCommonRenderer)
+const eas = useExtraAssetsStore()
+const championCommands = computed<CommandItem[]>(() => {
+  const ids = new Set<number>([
+    ...Object.keys(lcs.gameData.champions).map(Number),
+    ...Object.keys(eas.heroListMap ?? {}).map(Number)
+  ])
+  const out: CommandItem[] = []
+  for (const id of ids) {
+    if (!(id > 0)) continue
+    const g = (eas.heroListMap as Record<number, { title?: string; name?: string; alias?: string; keywords?: string }>)[id]
+    const c = lcs.gameData.champions[id]
+    const name = g?.title || c?.name
+    if (!name) continue
+    out.push({
+      id: `champ:${id}`,
+      group: '英雄',
+      title: `${name} · 大乱斗出装`,
+      hint: g?.name && g.name !== name ? g.name : undefined,
+      keywords: [g?.name, g?.alias, c?.alias, g?.keywords].filter(Boolean).join(',')
+    })
+  }
+  return out
+})
+const commands = computed<CommandItem[]>(() => [
+  {
+    id: 'toggle:auto-accept',
+    group: '开关',
+    title: ags.settings.autoAcceptEnabled ? '关闭自动接受' : '打开自动接受',
+    hint: ags.settings.autoAcceptEnabled ? '当前：开' : '当前：关',
+    keywords: '自动接受,zdjs,accept'
+  },
+  {
+    id: 'toggle:auto-select',
+    group: '开关',
+    title: ass.temporarilyDisabled ? '恢复自动选人' : '暂停自动选人（本局）',
+    hint: ass.temporarilyDisabled ? '当前：暂停' : '当前：开',
+    keywords: '自动选人,zdxr,select'
+  },
+  {
+    id: 'toggle:streamer',
+    group: '开关',
+    title: as.settings.streamerMode ? '关闭主播模式' : '打开主播模式',
+    hint: as.settings.streamerMode ? '当前：开' : '当前：关',
+    keywords: '主播,隐私,zbms,streamer'
+  },
+  { id: 'act:check-update', group: '操作', title: '检查更新', keywords: 'jcgx,update,升级' },
+  { id: 'act:reconnect', group: '操作', title: '重新连接客户端', keywords: 'cxlj,reconnect,连接' },
+  { id: 'act:self-check', group: '操作', title: '自检与诊断', keywords: 'zj,诊断,check' },
+  { id: 'act:settings', group: '操作', title: '打开设置', keywords: 'sz,settings,设置' },
+  { id: 'act:hotkey', group: '操作', title: '命令栏快捷键', hint: commandBarHotkey.value || '未设置', keywords: 'kjj,hotkey,快捷键' },
+  { id: 'go:events', group: '跳转', title: '资讯首页', keywords: 'zx,sy,home,events,首页' },
+  { id: 'go:aram', group: '跳转', title: '大乱斗', keywords: 'dld,aram,出装' },
+  { id: 'go:tft', group: '跳转', title: '云顶之弈', keywords: 'yd,tft,阵容' },
+  { id: 'go:player-tabs', group: '跳转', title: '我的战绩', keywords: 'zj,wdzj,history,战绩' },
+  { id: 'go:tft-history', group: '跳转', title: '云顶战绩', keywords: 'ydzj,tft' },
+  { id: 'go:ongoing-game', group: '跳转', title: '当前对局', keywords: 'dqdj,ongoing,对局' },
+  { id: 'go:toolkit', group: '跳转', title: '客户端工具', keywords: 'gj,toolkit,工具' },
+  ...championCommands.value
+])
+const runCommand = async (id: string, q: string) => {
+  if (id === 'summoner') {
+    searchShow.value = true
+    setTimeout(() => searchPaneRef.value?.searchFor(q), 0)
+    return
+  }
+  if (id.startsWith('champ:')) {
+    const championId = Number(id.slice(6))
+    rememberWorld('aram')
+    void router.replace({ name: 'aram', query: { champion: String(championId) } })
+    return
+  }
+  if (id.startsWith('go:')) {
+    const name = id.slice(3)
+    if (name === 'aram' || name === 'tft' || name === 'events') goWorld(name)
+    else void router.replace({ name })
+    return
+  }
+  switch (id) {
+    case 'toggle:auto-accept':
+      await gameflow.setAutoAcceptEnabled(!ags.settings.autoAcceptEnabled)
+      pushLog('AUTO', ags.settings.autoAcceptEnabled ? '自动接受已打开' : '自动接受已关闭', 'info')
+      break
+    case 'toggle:auto-select':
+      await autoSelect.setTemporarilyDisabled(!ass.temporarilyDisabled)
+      break
+    case 'toggle:streamer':
+      await appCommon.setStreamerMode(!as.settings.streamerMode)
+      break
+    case 'act:check-update':
+      await checkUpdates()
+      break
+    case 'act:reconnect':
+      reconnectClient()
+      break
+    case 'act:self-check':
+      showSelfCheck.value = true
+      break
+    case 'act:settings':
+      openSettingsModal()
+      break
+    case 'act:hotkey':
+      openSettingsModal('win.commandBarHotkey')
+      break
+  }
+}
 
 const goMe = () => {
   if (!isMeRoute.value) void router.replace({ name: 'player-tabs' })
@@ -964,6 +1128,28 @@ const goMe = () => {
   font-size: 12px;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.update-pill {
+  color: var(--la-teal);
+  font-variant-numeric: tabular-nums;
+}
+.update-pill.is-failed {
+  color: #e88080;
+}
+.update-pill__bar {
+  position: relative;
+  width: 44px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.update-pill__bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--la-teal);
+  transition: width 0.3s;
 }
 
 .pill__sub {

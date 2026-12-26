@@ -256,8 +256,17 @@ const reset = () => {
 
 reset()
 
+// 1.6.63：命令栏输入「名字#编号」时直接带入并搜索
+const searchFor = (text: string) => {
+  searchInput.value = text
+  nextTick(() => {
+    if (isValidSearchInput.value) handelSearch()
+  })
+}
+
 defineExpose({
   reset,
-  cancel: handleCancel
+  cancel: handleCancel,
+  searchFor
 })
 </script>

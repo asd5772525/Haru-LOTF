@@ -64,6 +64,7 @@ import { useLeagueClientStore } from '@renderer-shared/shards/league-client/stor
 import { NScrollbar, NSelect, type SelectOption } from 'naive-ui'
 import { useExtraAssetsStore } from '@renderer-shared/shards/extra-assets/store'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { vTip } from '@renderer-shared/components/haru-hints/tip'
 
 import PatchNewsDrawer from '@main-window/views/events/PatchNewsDrawer.vue'
@@ -97,6 +98,8 @@ defineOptions({ name: 'AramPage' })
 
 
 const opgg = provideOpgg()
+const route = useRoute()
+const router = useRouter()
 
 const lcs = useLeagueClientStore()
 
@@ -260,6 +263,18 @@ const openChampion = async (championId: number) => {
   }
   opgg.setTab('champion', championId)
 }
+
+// 1.6.63：顶栏命令栏选英雄 → /aram?champion=ID，打开后清掉参数
+watch(
+  () => route.query.champion,
+  async (v) => {
+    const id = Number(v)
+    if (!(id > 0)) return
+    await openChampion(id)
+    void router.replace({ name: 'aram' })
+  },
+  { immediate: true }
+)
 
 // 版本改动：右侧抽屉，不跳出大乱斗
 const showNews = ref(false)
