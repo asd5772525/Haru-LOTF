@@ -140,3 +140,56 @@ export function onlineFriends<T extends HubFriendLike>(friends: T[] | null | und
     .slice(0, n)
     .map(({ f, s }) => ({ ...f, statusText: s.text }))
 }
+
+// ===== 1.6.66：在线状态 / 快速开房 =====
+
+export const HUB_AVAILABILITY: {
+  value: 'chat' | 'away' | 'dnd' | 'mobile' | 'offline'
+  label: string
+  tone: string
+}[] = [
+  { value: 'chat', label: '在线', tone: 'ok' },
+  { value: 'away', label: '离开', tone: 'warn' },
+  { value: 'dnd', label: '请勿打扰', tone: 'bad' },
+  { value: 'mobile', label: '手机在线', tone: 'dim' },
+  { value: 'offline', label: '隐身', tone: 'off' }
+]
+
+export function availabilityLabel(v: string | null | undefined) {
+  return (
+    HUB_AVAILABILITY.find((a) => a.value === v) ?? (v === 'online' ? HUB_AVAILABILITY[0] : null)
+  )
+}
+
+/** 快速开房的预设：按队列名字在客户端的队列表里找（不同大区 / 版本 ID 会变，名字稳定） */
+export const QUICK_QUEUE_PRESETS: {
+  key: string
+  label: string
+  match: RegExp
+  fallbackIds: number[]
+}[] = [
+  { key: 'kiwi', label: '海克斯大乱斗', match: /海克斯大乱斗/, fallbackIds: [2400] },
+  { key: 'aram', label: '极地大乱斗', match: /^极地大乱斗$/, fallbackIds: [450] },
+  { key: 'quick', label: '快速匹配', match: /快速/, fallbackIds: [490] },
+  { key: 'normal', label: '匹配', match: /^(匹配模式|自选模式|征召模式)/, fallbackIds: [430, 400] },
+  { key: 'solo', label: '单双排', match: /单.?双|单人/, fallbackIds: [420] },
+  { key: 'flex', label: '灵活排位', match: /灵活/, fallbackIds: [440] },
+  { key: 'arena', label: '斗魂竞技场', match: /斗魂/, fallbackIds: [1700] }
+]
+
+export function quickQueues(
+  queues: { id: number; name: string }[] | null | undefined,
+  eligibleIds: Set<number> | null
+): { key: string; label: string; queueId: number }[] {
+  const list = queues ?? []
+  const ok = (id: number) => eligibleIds === null || eligibleIds.has(id)
+  const out: { key: string; label: string; queueId: number }[] = []
+  for (const p of QUICK_QUEUE_PRESETS) {
+    const byName = list
+      .filter((q) => p.match.test(q.name ?? '') && ok(q.id))
+      .sort((a, b) => a.id - b.id)[0]
+    const id = byName?.id ?? p.fallbackIds.find((i) => list.some((q) => q.id === i) && ok(i))
+    if (id !== undefined) out.push({ key: p.key, label: p.label, queueId: id })
+  }
+  return out
+}

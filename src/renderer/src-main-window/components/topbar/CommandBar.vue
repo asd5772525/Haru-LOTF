@@ -1,6 +1,18 @@
 <template>
-  <!-- 1.6.63：顶栏常驻命令栏。输入英雄名直达出装、「名字#编号」查战绩、开关自动接受、跳转页面（1.6.64 去掉快捷键：常驻顶栏，直接点） -->
-  <div ref="rootEl" class="cmdbar" :class="{ 'is-open': open }">
+  <!-- 1.6.63：顶栏常驻命令栏。1.6.66：改成「功能下拉 + 英雄输入」组合：左边下拉放预设功能（开关 / 操作 / 跳转），右边输入框只搜英雄（「名字#编号」仍可查战绩） -->
+  <div ref="rootEl" class="cmdbar" :class="{ 'is-open': open || menuOpen }">
+    <button
+      type="button"
+      class="cmdbar__menu-btn"
+      :class="{ 'is-on': menuOpen }"
+      @click="toggleMenu"
+    >
+      功能
+      <svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true">
+        <path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.4" />
+      </svg>
+    </button>
+    <span class="cmdbar__sep" />
     <svg class="cmdbar__icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
       <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6" />
       <path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
@@ -11,30 +23,41 @@
       class="cmdbar__input"
       :placeholder="placeholder"
       spellcheck="false"
-      @focus="open = true"
+      @focus="onFocus"
       @keydown="onKeydown"
     />
 
-    <div v-if="open && list.length" class="cmdbar__pop" @mousedown.prevent>
-      <template v-for="(c, i) in list" :key="c.id">
-        <div v-if="i === 0 || list[i - 1].group !== c.group" class="cmdbar__group">
+    <!-- 功能下拉 -->
+    <div v-if="menuOpen" class="cmdbar__pop cmdbar__pop--menu" @mousedown.prevent>
+      <template v-for="(c, i) in menuItems" :key="c.id">
+        <div v-if="i === 0 || menuItems[i - 1].group !== c.group" class="cmdbar__group">
           // {{ c.group }}
         </div>
-        <button
-          type="button"
-          class="cmdbar__item"
-          :class="{ 'is-active': i === active }"
-          @mouseenter="active = i"
-          @click="run(c)"
-        >
+        <button type="button" class="cmdbar__item" @click="run(c)">
           <span class="cmdbar__title">{{ c.title }}</span>
           <small v-if="c.hint" class="cmdbar__hint">{{ c.hint }}</small>
         </button>
       </template>
-      <div class="cmdbar__foot">↑↓ 选择 · Enter 执行 · Esc 关闭</div>
+    </div>
+
+    <!-- 英雄搜索结果 -->
+    <div v-else-if="open && list.length" class="cmdbar__pop" @mousedown.prevent>
+      <button
+        v-for="(c, i) in list"
+        :key="c.id"
+        type="button"
+        class="cmdbar__item"
+        :class="{ 'is-active': i === active }"
+        @mouseenter="active = i"
+        @click="run(c)"
+      >
+        <span class="cmdbar__title">{{ c.title }}</span>
+        <small v-if="c.hint" class="cmdbar__hint">{{ c.hint }}</small>
+      </button>
+      <div class="cmdbar__foot">↑↓ 选择 · Enter 打开出装 · Esc 关闭</div>
     </div>
     <div v-else-if="open && query.trim()" class="cmdbar__pop cmdbar__empty" @mousedown.prevent>
-      没有匹配的命令。查战绩请输入「名字#编号」
+      没有这个英雄{{ allowSummoner ? '。查战绩请输入「名字#编号」' : '' }}
     </div>
   </div>
 </template>
@@ -60,12 +83,19 @@ const query = ref('')
 const open = ref(false)
 const active = ref(0)
 
+const menuOpen = ref(false)
+
 const placeholder = computed(() =>
-  props.allowSummoner ? '英雄出装 / 名字#编号 / 自动接受 / 设置…' : '英雄出装 / 自动接受 / 设置…'
+  props.allowSummoner ? '输入英雄名（或 名字#编号）' : '输入英雄名'
 )
 
+/** 下拉里的预设功能：除了英雄以外的全部命令，按分组原顺序 */
+const menuItems = computed(() => props.commands.filter((c) => c.group !== '英雄'))
+const champions = computed(() => props.commands.filter((c) => c.group === '英雄'))
+
 const list = computed<CommandItem[]>(() => {
-  const out = filterCommands(props.commands, query.value)
+  if (!query.value.trim()) return []
+  const out = filterCommands(champions.value, query.value).slice(0, 8)
   const s = props.allowSummoner ? asSummonerQuery(query.value) : null
   return s
     ? [{ id: 'summoner', group: '召唤师', title: `查战绩：${s}`, hint: 'Enter' }, ...out]
@@ -74,8 +104,19 @@ const list = computed<CommandItem[]>(() => {
 
 watch(list, () => (active.value = 0))
 
+const toggleMenu = () => {
+  menuOpen.value = !menuOpen.value
+  if (menuOpen.value) open.value = false
+}
+
+const onFocus = () => {
+  open.value = true
+  menuOpen.value = false
+}
+
 const close = () => {
   open.value = false
+  menuOpen.value = false
   query.value = ''
   inputEl.value?.blur()
 }
@@ -104,6 +145,7 @@ const onKeydown = (e: KeyboardEvent) => {
 }
 
 onClickOutside(rootEl, () => {
+  menuOpen.value = false
   if (open.value) {
     open.value = false
     query.value = ''
@@ -115,6 +157,8 @@ defineExpose({ focus: () => inputEl.value?.focus() })
 
 <style scoped>
 .cmdbar {
+  /* 1.6.66：顶栏整体是拖动区域，输入框必须排除，否则点上去是拖窗口、打不了字 */
+  -webkit-app-region: no-drag;
   position: relative;
   display: flex;
   align-items: center;
@@ -123,7 +167,7 @@ defineExpose({ focus: () => inputEl.value?.focus() })
   min-width: 140px;
   width: 300px;
   height: 28px;
-  padding: 0 10px 0 12px;
+  padding: 0 10px 0 4px;
   border: 1px solid var(--la-line);
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.03);
@@ -144,6 +188,34 @@ defineExpose({ focus: () => inputEl.value?.focus() })
 }
 .cmdbar__icon {
   flex-shrink: 0;
+}
+.cmdbar__menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  height: 22px;
+  padding: 0 8px 0 10px;
+  border: 0;
+  border-radius: 11px;
+  background: rgba(212, 175, 55, 0.1);
+  color: #e9cf7f;
+  font-size: 12px;
+  cursor: pointer;
+}
+.cmdbar__menu-btn:hover,
+.cmdbar__menu-btn.is-on {
+  background: rgba(212, 175, 55, 0.22);
+}
+.cmdbar__sep {
+  flex-shrink: 0;
+  width: 1px;
+  height: 14px;
+  background: var(--la-line);
+}
+.cmdbar__pop--menu {
+  max-height: 60vh;
+  overflow-y: auto;
 }
 .cmdbar__input {
   flex: 1;

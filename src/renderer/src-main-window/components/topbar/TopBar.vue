@@ -40,19 +40,8 @@
       >
     </button>
 
-    <!-- 1.6.60：顶栏中间原来是一大块空白。放「现在在干嘛」（队列 · 阶段 · 排队时间 / 已选英雄）和召唤师搜索入口；窄窗口隐藏 -->
+    <!-- 1.6.66：中间只放命令栏（「现在在干嘛」那行字去掉了，阶段看左边识别条和指挥台） -->
     <div class="mid">
-      <component
-        :is="nowClickable ? 'button' : 'span'"
-        v-if="now"
-        v-tip="nowClickable ? { title: '当前对局', body: '点击查看双方战绩、预组队' } : null"
-        class="now"
-        :class="[`is-${now.tone}`, { 'is-link': nowClickable }]"
-        @click="nowClickable && router.replace({ name: 'ongoing-game' })"
-      >
-        <i class="now__dot" /><span class="now__text">{{ now.text }}</span
-        ><small v-if="now.sub" class="now__sub">{{ now.sub }}</small>
-      </component>
       <!-- 1.6.63：命令栏常驻（替代原来的「搜索召唤师」按钮；查战绩输入「名字#编号」） -->
       <CommandBar
         :commands="commands"
@@ -278,8 +267,8 @@ import { LeagueClientRenderer } from '@renderer-shared/shards/league-client'
 import { useLeagueClientUxStore } from '@renderer-shared/shards/league-client-ux/store'
 import { useSelfUpdateStore } from '@renderer-shared/shards/self-update/store'
 import { HARU_DIAGNOSTICS_NAMESPACE, type SelfCheckReport } from '@shared/shards/haru-diagnostics'
-import { NCheckbox, NModal, NPopover, useMessage } from 'naive-ui'
-import { explainAcceptFailure, hms, lcuLight, nowStatus, tftLight } from './hint-status'
+import { NCheckbox, NModal, NPopover, useMessage, useNotification } from 'naive-ui'
+import { explainAcceptFailure, hms, lcuLight, tftLight } from './hint-status'
 import SearchPane from '../search-pane/SearchPane.vue'
 import { PlayerTabsRenderer } from '@main-window/shards/player-tabs'
 import { useSgpStore } from '@renderer-shared/shards/sgp/store'
@@ -377,28 +366,6 @@ watch(
   { immediate: true }
 )
 onBeforeUnmount(() => returnTimer && clearTimeout(returnTimer))
-// 1.6.60：顶栏中间状态 + 召唤师搜索（搜索面板和「我的 › 战绩」标题栏里的是同一个）
-const now = computed(() =>
-  nowStatus({
-    lcuConnected: lcs.isConnected,
-    phase: lcs.gameflow.phase,
-    queueName:
-      lcs.gameflow.session?.gameData?.queue?.description || lcs.gameflow.session?.gameData?.queue?.name || null,
-    champName: lcs.champSelect.currentChampion
-      ? (lcs.gameData.champions[lcs.champSelect.currentChampion]?.name ?? null)
-      : null,
-    timeInQueue: lcs.matchmaking.search?.timeInQueue ?? null,
-    estimatedQueueTime: lcs.matchmaking.search?.estimatedQueueTime ?? null,
-    tftActive: tftLive.value,
-    tftLobbyState: tftStatus.value?.lobbyState ?? null
-  })
-)
-const nowClickable = computed(
-  () =>
-    lcs.isConnected &&
-    ['ChampSelect', 'GameStart', 'InProgress', 'Reconnect'].includes(lcs.gameflow.phase ?? '') &&
-    route.name !== 'ongoing-game'
-)
 const sgps = useSgpStore()
 const pt = useInstance(PlayerTabsRenderer)
 const { navigateToTabByPuuidAndSgpServerId } = pt.useNavigateToTab()
@@ -498,6 +465,24 @@ const lcuxs = useLeagueClientUxStore()
 const lc = useInstance(LeagueClientRenderer)
 const sn = useInstance(SimpleNotificationsRenderer)
 const message = useMessage()
+
+// 1.6.66：上次在线更新的结果。以前失败了没有任何提示，看起来像「关了就没了」
+const notification = useNotification()
+watch(
+  () => [sus.lastUpdateSucceeded, sus.lastUpdateFailure] as const,
+  ([ok, failure]) => {
+    if (ok === false && failure) {
+      notification.warning({
+        title: `更新到 ${failure.version} 没装上`,
+        content: `原因：${failure.reason}。再点一次更新会改用完整安装包；也可以去 GitHub 下载安装包手动覆盖。`,
+        duration: 0
+      })
+    } else if (ok === true) {
+      notification.success({ title: `已更新到 ${as.version}`, duration: 5000 })
+    }
+  },
+  { immediate: true }
+)
 const { checkUpdates } = useUpdateActions()
 const menuBtnEl = ref<HTMLElement>()
 const menuEl = ref<{ $el: HTMLElement } | null>(null)
@@ -1474,67 +1459,5 @@ const goMe = () => {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  overflow: hidden;
-}
-.now {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  max-width: 360px;
-  height: 28px;
-  padding: 0 12px;
-  border: 1px solid transparent;
-  border-radius: 14px;
-  background: transparent;
-  color: var(--la-dim);
-  font-size: 12px;
-  white-space: nowrap;
-}
-.now.is-live {
-  border-color: rgba(212, 175, 55, 0.28);
-  background: rgba(212, 175, 55, 0.06);
-  color: #e9d39a;
-}
-.now.is-link {
-  cursor: pointer;
-}
-.now.is-link:hover {
-  border-color: rgba(212, 175, 55, 0.55);
-  color: #f4dc8c;
-}
-.now__dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  background: #666;
-}
-.now.is-live .now__dot {
-  background: var(--la-gold-2);
-  box-shadow: 0 0 6px var(--la-gold-2);
-}
-.now.is-idle .now__dot {
-  background: var(--la-ok);
-}
-.now__text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.now__sub {
-  flex-shrink: 0;
-  color: var(--la-dim);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-@media (max-width: 1320px) {
-  .now__sub {
-    display: none;
-  }
-}
-@media (max-width: 1180px) {
-  .now {
-    display: none;
-  }
 }
 </style>

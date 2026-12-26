@@ -9,6 +9,9 @@
  *   4. 失败就恢复旧的 resources，并写失败标记，下次这个版本改走完整 7z 包
  *   5. 无论成败都重新启动程序
  *
+ * 1.6.66：程序刚退出时杀毒软件 / 索引服务常会短暂占着 app.asar，改名直接失败。
+ * 现在改名最多重试 30 次（每次间隔 1 秒），每一步都写日志，失败原因下次启动时显示给用户。
+ *
  * 脚本只用 ASCII，避免 PowerShell 5.1 按系统代码页读取时乱码。
  */
 export const APP_ONLY_UPDATE_SCRIPT = String.raw`param(
@@ -29,6 +32,19 @@ function Write-Log([string]$Message) {
   } catch {}
 }
 
+function Move-WithRetry([string]$From, [string]$To, [string]$What) {
+  for ($n = 1; $n -le 30; $n++) {
+    try {
+      Move-Item -LiteralPath $From -Destination $To -ErrorAction Stop
+      if ($n -gt 1) { Write-Log "$What moved after $n tries" }
+      return
+    } catch {
+      if ($n -eq 30) { throw ("move $What failed (files in use?): " + $_) }
+      Start-Sleep -Seconds 1
+    }
+  }
+}
+
 $resources = Join-Path $Target 'resources'
 $staging = Join-Path $Target '.haru-update-staging'
 $old = Join-Path $Target '.haru-update-old-resources'
@@ -40,13 +56,16 @@ try {
 
   try { Wait-Process -Id $WaitPid -Timeout 60 -ErrorAction SilentlyContinue } catch {}
 
+  $prefix = $Target.TrimEnd('\') + '\'
   for ($i = 0; $i -lt 60; $i++) {
     $busy = Get-Process -ErrorAction SilentlyContinue | Where-Object {
-      $_.Path -and $_.Path.StartsWith($Target, [System.StringComparison]::OrdinalIgnoreCase)
+      $_.Path -and $_.Path.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)
     }
     if (-not $busy) { break }
+    if ($i -eq 59) { Write-Log ('still running: ' + (($busy | ForEach-Object { $_.ProcessName }) -join ',')) }
     Start-Sleep -Milliseconds 500
   }
+  Write-Log 'processes exited'
 
   if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
   if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
@@ -56,15 +75,16 @@ try {
   if (-not (Test-Path -LiteralPath $tar)) { throw 'tar.exe not found' }
   & $tar -xzf $Archive -C $staging
   if ($LASTEXITCODE -ne 0) { throw "tar exited with code $LASTEXITCODE" }
+  Write-Log 'package extracted'
 
   $newResources = Join-Path $staging 'resources'
   if (-not (Test-Path -LiteralPath (Join-Path $newResources 'app.asar'))) {
     throw 'app.asar not found in update package'
   }
 
-  Move-Item -LiteralPath $resources -Destination $old
+  Move-WithRetry $resources $old 'old resources'
   $swapped = $true
-  Move-Item -LiteralPath $newResources -Destination $resources
+  Move-WithRetry $newResources $resources 'new resources'
   $swapped = $false
 
   Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue
@@ -76,7 +96,7 @@ try {
   Write-Log ('app-only update failed: ' + $_)
   if ($swapped -and (Test-Path -LiteralPath $old) -and -not (Test-Path -LiteralPath $resources)) {
     try {
-      Move-Item -LiteralPath $old -Destination $resources
+      Move-WithRetry $old $resources 'restore'
       Write-Log 'old resources restored'
     } catch {
       Write-Log ('failed to restore old resources: ' + $_)
@@ -130,4 +150,30 @@ export function createAppOnlyUpdaterArguments(o: AppOnlyUpdaterArgumentsOptions)
 /** 失败标记里记录的版本号和要更新的版本一致时，不再用小更新包 */
 export function isAppOnlyUpdateBlocked(flagContent: string | null, version: string) {
   return flagContent !== null && flagContent.trim() === version
+}
+
+/**
+ * 1.6.66：从 app-only-update.log 里找这次更新的结果，给用户一个看得懂的原因。
+ * 只看最后一次「to <version> started」之后的行。
+ */
+export function explainAppOnlyUpdateLog(log: string | null, version: string): string | null {
+  if (!log) return '更新程序没有运行（可能被安全软件拦截）'
+  const lines = log.split(/\r?\n/)
+  let start = -1
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (lines[i].includes(`app-only update to ${version} started`)) {
+      start = i
+      break
+    }
+  }
+  if (start < 0) return '更新程序没有运行（可能被安全软件拦截）'
+  const tail = lines.slice(start)
+  if (tail.some((l) => l.includes('app-only update applied'))) return null
+  const failed = tail.find((l) => l.includes('app-only update failed:'))
+  if (!failed) return '更新中途被中断'
+  if (/files in use|being used|denied|拒绝|占用/i.test(failed))
+    return '文件被占用（多半是杀毒软件在扫描），没能替换'
+  if (/tar/i.test(failed)) return '解压更新包失败'
+  if (/app\.asar not found/.test(failed)) return '更新包内容不完整'
+  return failed.replace(/^\[[^\]]*\]\s*app-only update failed:\s*/, '').slice(0, 120)
 }

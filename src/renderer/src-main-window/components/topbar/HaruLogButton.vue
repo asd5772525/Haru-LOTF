@@ -56,7 +56,9 @@ const TAG_LABEL: Record<HaruLogTag, string> = {
   AUTO: '自动',
   UPDATE: '更新',
   VOICE: '语音',
-  INFO: '信息'
+  INFO: '信息',
+  STATUS: '状态',
+  LOBBY: '房间'
 }
 </script>
 

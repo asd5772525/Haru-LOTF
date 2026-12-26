@@ -158,7 +158,9 @@ export class SelfUpdateExecutor {
     const flag = await ofs.promises
       .readFile(path.join(app.getPath('userData'), APP_ONLY_UPDATE_FAILED_FLAG), 'utf8')
       .catch(() => null)
-    if (isAppOnlyUpdateBlocked(flag, release.version)) {
+    // 1.6.66：上次这个版本没装上（脚本没跑起来时不会写失败标记）也改走完整包
+    const lastFailed = this._context.state.lastUpdateFailure?.version === release.version
+    if (isAppOnlyUpdateBlocked(flag, release.version) || lastFailed) {
       this._context.logger.info(
         `App-only update for ${release.version} failed before, using full package`
       )

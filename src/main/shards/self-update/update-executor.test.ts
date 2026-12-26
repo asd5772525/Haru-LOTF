@@ -160,7 +160,10 @@ describe('SelfUpdateExecutor', () => {
     const release = createRelease()
     release.artifact!.sha256 = null
 
-    await expect(executor.start(release)).resolves.toEqual({ result: 'failed', reason: 'missing-sha256' })
+    await expect(executor.start(release)).resolves.toEqual({
+      result: 'failed',
+      reason: 'missing-sha256'
+    })
     expect(httpClient.get).not.toHaveBeenCalled()
   })
 

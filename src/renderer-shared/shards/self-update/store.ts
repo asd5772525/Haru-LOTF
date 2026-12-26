@@ -14,6 +14,7 @@ export const useSelfUpdateStore = defineStore('shard:self-update-renderer', () =
   const releaseInfo = shallowRef<SelfUpdateReleaseInfo | null>(null)
   const updateProgressInfo = shallowRef<UpdateProgressInfo | null>(null)
   const lastUpdateSucceeded = ref<boolean | null>(null)
+  const lastUpdateFailure = shallowRef<{ version: string; reason: string } | null>(null)
 
   return {
     settings,
@@ -22,6 +23,7 @@ export const useSelfUpdateStore = defineStore('shard:self-update-renderer', () =
     isCheckingUpdates,
     releaseInfo,
     updateProgressInfo,
-    lastUpdateSucceeded
+    lastUpdateSucceeded,
+    lastUpdateFailure
   }
 })

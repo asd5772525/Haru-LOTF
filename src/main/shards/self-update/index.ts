@@ -122,7 +122,8 @@ export class SelfUpdateMain implements IAkariShardInitDispose {
       'isCheckingUpdates',
       'releaseInfo',
       'updateProgressInfo',
-      'lastUpdateSucceeded'
+      'lastUpdateSucceeded',
+      'lastUpdateFailure'
     ])
 
     this._mobxUtils.propSync(SelfUpdateMain.id, 'settings', this.settings, [

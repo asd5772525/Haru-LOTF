@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { friendStatusText, modeLabel, onlineFriends, summarizeRecentGames } from './hub'
+import {
+  availabilityLabel,
+  friendStatusText,
+  modeLabel,
+  onlineFriends,
+  quickQueues,
+  summarizeRecentGames
+} from './hub'
 
 const game = (id: number, win: boolean, champ = 1, k = 5, d = 2, a = 3, dur = 1200) => ({
   gameId: id,
@@ -63,5 +70,30 @@ describe('1.6.65 hub', () => {
     expect(list.map((f) => f.statusText)).toEqual(['游戏中', '在线', '离开'])
     expect(modeLabel('KIWI')).toBe('海克斯大乱斗')
     expect(modeLabel('XYZ')).toBe('XYZ')
+  })
+})
+
+describe('1.6.66 hub quick queues / availability', () => {
+  it('finds presets by name, respects eligibility', () => {
+    const queues = [
+      { id: 450, name: '极地大乱斗' },
+      { id: 2400, name: '海克斯大乱斗' },
+      { id: 420, name: '单双排位' },
+      { id: 440, name: '灵活排位' },
+      { id: 490, name: '快速匹配' },
+      { id: 900, name: '无限乱斗' }
+    ]
+    expect(quickQueues(queues, null).map((q) => q.label)).toEqual([
+      '海克斯大乱斗',
+      '极地大乱斗',
+      '快速匹配',
+      '单双排',
+      '灵活排位'
+    ])
+    expect(quickQueues(queues, new Set([450, 2400])).map((q) => q.queueId)).toEqual([2400, 450])
+    expect(quickQueues(null, null)).toEqual([])
+    expect(availabilityLabel('away')?.label).toBe('离开')
+    expect(availabilityLabel('online')?.label).toBe('在线')
+    expect(availabilityLabel('xx')).toBeNull()
   })
 })

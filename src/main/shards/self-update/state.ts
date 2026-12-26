@@ -40,6 +40,9 @@ export class SelfUpdateState {
   updateProgressInfo: UpdateProgressInfo | null = null
   lastUpdateSucceeded: boolean | null = null
 
+  /** 1.6.66：上次更新没装上时，目标版本和原因（给用户看） */
+  lastUpdateFailure: { version: string; reason: string } | null = null
+
   get releaseInfo() {
     return this._resolveReleaseInfo()
   }
@@ -55,6 +58,8 @@ export class SelfUpdateState {
       releaseInfo: computed.struct,
       updateProgressInfo: observable.ref,
       lastUpdateSucceeded: observable,
+      lastUpdateFailure: observable.ref,
+      setLastUpdateFailure: action,
       setCheckingUpdates: action,
       setUpdateProgressInfo: action,
       setLastUpdateSucceeded: action
@@ -71,5 +76,9 @@ export class SelfUpdateState {
 
   setLastUpdateSucceeded(succeeded: boolean) {
     this.lastUpdateSucceeded = succeeded
+  }
+
+  setLastUpdateFailure(v: { version: string; reason: string } | null) {
+    this.lastUpdateFailure = v
   }
 }

@@ -4,7 +4,7 @@
  */
 
 export type HaruLogTag =
-  'CONNECT' | 'QUEUE' | 'MATCH' | 'GAME' | 'AUTO' | 'UPDATE' | 'VOICE' | 'INFO'
+  'CONNECT' | 'QUEUE' | 'MATCH' | 'GAME' | 'AUTO' | 'UPDATE' | 'VOICE' | 'INFO' | 'STATUS' | 'LOBBY'
 
 export type HaruLogTone = 'ok' | 'info' | 'warn' | 'bad'
 
