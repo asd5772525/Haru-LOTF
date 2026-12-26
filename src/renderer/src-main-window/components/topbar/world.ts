@@ -72,7 +72,7 @@ export const emptyLiveWorldNav = (): LiveWorldNavState => ({ returnTo: null, aut
 export function liveWorldNav(
   next: World | null,
   prev: World | null | undefined,
-  current: { world: World | 'events' | null; fullPath: string },
+  current: { world: World | 'events' | 'hub' | null; fullPath: string },
   st: LiveWorldNavState
 ): { go: { world: World } | { path: string } | null; state: LiveWorldNavState } {
   if (next && next !== prev) {

@@ -85,33 +85,6 @@ export type KillsBetweenCombinator = NumberBetweenCombinator<'killsBetween'>
 export type DeathsBetweenCombinator = NumberBetweenCombinator<'deathsBetween'>
 export type AssistsBetweenCombinator = NumberBetweenCombinator<'assistsBetween'>
 export type GoldBetweenCombinator = NumberBetweenCombinator<'goldBetween'>
-export type LevelBetweenCombinator = NumberBetweenCombinator<'levelBetween'>
-export type CsBetweenCombinator = NumberBetweenCombinator<'csBetween'>
-export type KillParticipationBetweenCombinator = NumberBetweenCombinator<'killParticipationBetween'>
-export type DamageDealtToChampionsBetweenCombinator =
-  NumberBetweenCombinator<'damageDealtToChampionsBetween'>
-export type PhysicalDamageDealtToChampionsBetweenCombinator =
-  NumberBetweenCombinator<'physicalDamageDealtToChampionsBetween'>
-export type MagicDamageDealtToChampionsBetweenCombinator =
-  NumberBetweenCombinator<'magicDamageDealtToChampionsBetween'>
-export type TrueDamageDealtToChampionsBetweenCombinator =
-  NumberBetweenCombinator<'trueDamageDealtToChampionsBetween'>
-export type DamageTakenBetweenCombinator = NumberBetweenCombinator<'damageTakenBetween'>
-export type PhysicalDamageTakenBetweenCombinator =
-  NumberBetweenCombinator<'physicalDamageTakenBetween'>
-export type MagicDamageTakenBetweenCombinator = NumberBetweenCombinator<'magicDamageTakenBetween'>
-export type TrueDamageTakenBetweenCombinator = NumberBetweenCombinator<'trueDamageTakenBetween'>
-export type GoldSpentBetweenCombinator = NumberBetweenCombinator<'goldSpentBetween'>
-export type DamageToTowersBetweenCombinator = NumberBetweenCombinator<'damageToTowersBetween'>
-export type HealBetweenCombinator = NumberBetweenCombinator<'healBetween'>
-export type VisionScoreBetweenCombinator = NumberBetweenCombinator<'visionScoreBetween'>
-export type TimeCCingOthersBetweenCombinator = NumberBetweenCombinator<'timeCCingOthersBetween'>
-export type DgrBetweenCombinator = NumberBetweenCombinator<'dgrBetween'>
-export type SoloKillsBetweenCombinator = NumberBetweenCombinator<'soloKillsBetween'>
-export type DoubleKillsBetweenCombinator = NumberBetweenCombinator<'doubleKillsBetween'>
-export type TripleKillsBetweenCombinator = NumberBetweenCombinator<'tripleKillsBetween'>
-export type QuadraKillsBetweenCombinator = NumberBetweenCombinator<'quadraKillsBetween'>
-export type PentaKillsBetweenCombinator = NumberBetweenCombinator<'pentaKillsBetween'>
 export type IsPositionCombinator = CombinatorNode<'isPosition', [CombinatorArgParam<string>]>
 export type HasSpellCombinator = CombinatorNode<
   'hasSpell',

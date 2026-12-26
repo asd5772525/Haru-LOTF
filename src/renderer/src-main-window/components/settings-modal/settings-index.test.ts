@@ -63,7 +63,7 @@ describe('settings-index', () => {
   })
 
   it('tab counts mark advanced groups', () => {
-    expect(tabCountLabel('general')).toBe('12') // 1.6.60：去掉语言设置项
+    expect(tabCountLabel('general')).toBe('13') // 1.6.60：去掉语言设置项；1.6.65：加话多程度
     expect(tabCountLabel('automation')).toBe('5 + 高级')
     expect(tabCountLabel('about')).toMatch(/\+ 高级$/)
   })

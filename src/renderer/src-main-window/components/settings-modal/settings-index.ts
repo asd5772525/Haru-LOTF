@@ -39,6 +39,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: 'general.closeAction', tab: 'general', section: '窗口', label: '主窗口关闭策略', keywords: ['托盘', '退出', '关闭'] },
   { id: 'general.background', tab: 'general', section: '外观', label: '背景', keywords: ['皮肤', '原画', 'mica', '云母', '主界面'] },
   { id: 'general.autoConnect', tab: 'general', section: '客户端连接', label: '自动连接客户端', keywords: ['lcu', '连接'] },
+  { id: 'general.voiceLevel', tab: 'general', section: '客户端连接', label: '语音 · 话多程度', keywords: ['语音', '声音', '安静', '话多', '提示音', '频率', 'voice'] },
   { id: 'general.connectSound', tab: 'general', section: '客户端连接', label: '语音提示 · 连接成功', keywords: ['声音', '提示音', '音效', '音量', '语音', '语音提示', '系统上线', '连接成功', 'sound'] },
   { id: 'general.acceptSound', tab: 'general', section: '客户端连接', label: '语音提示 · 自动接受成功', keywords: ['声音', '提示音', '音效', '语音', '语音提示', '接受成功', '自动接受', '云顶自动接受', '祝好运', 'sound'] },
   { id: 'general.updateSound', tab: 'general', section: '客户端连接', label: '语音提示 · 新版本可用', keywords: ['声音', '提示音', '音效', '语音', '语音提示', '新版本', '更新', 'update', 'sound'] },
@@ -96,6 +97,8 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: 'auto.inviteFriends', tab: 'automation', section: '组队与社交', label: '邀请好友进入房间', advanced: 'auto-social' },
 
   // 小窗与快捷键
+  { id: 'win.gameHint', tab: 'windows', section: '对局内提示', label: '启用对局内提示', keywords: ['阵亡', '死亡', '复活', '浮层', '叠加', '提示', '金币', '重伤', 'overlay'] },
+  { id: 'win.gameHintRows', tab: 'windows', section: '对局内提示', label: '卡片显示内容', keywords: ['阵亡', '对面最肥', '重伤', '大事', '浮层'] },
   { id: 'win.auxEnabled', tab: 'windows', section: '大厅助手', label: '启用大厅助手小窗', keywords: ['小窗口', '辅助窗口'] },
   { id: 'win.auxAutoShow', tab: 'windows', section: '大厅助手', label: '自动弹出和关闭', keywords: ['小窗口'] },
   { id: 'win.auxOpacity', tab: 'windows', section: '大厅助手', label: '大厅助手不透明度', keywords: ['透明'] },

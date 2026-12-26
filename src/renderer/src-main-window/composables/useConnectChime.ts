@@ -13,7 +13,8 @@ import {
   isAutoAcceptSuccess,
   launchCues,
   pickGreeting,
-  shouldAnnounceUpdate
+  shouldAnnounceUpdate,
+  voiceLevelAllows
 } from '@shared/haru/voice-cues'
 import { VOICE_SUBTITLES } from '@shared/haru/haru-log'
 import { watch } from 'vue'
@@ -27,7 +28,8 @@ import {
   connectSoundVolume,
   lastRunVersion,
   praiseSoundEnabled,
-  updateSoundEnabled
+  updateSoundEnabled,
+  voiceLevel
 } from './haru-prefs'
 
 const URLS: Record<Exclude<VoiceCue, 'praise'>, string> = {
@@ -85,6 +87,8 @@ function playOnce(cue: VoiceCue): Promise<void> {
 const queue = createCueQueue(playOnce)
 
 export function playCue(cue: VoiceCue, force = false) {
+  // 1.6.65：话多程度「安静」时只播关键提示（试听 force 不受限）
+  if (!force && !voiceLevelAllows(voiceLevel.value, cue)) return
   // 1.6.63：真正排上播放的语音也记进播报流（字幕）
   if (queue.push(cue, { force })) pushLog('VOICE', VOICE_SUBTITLES[cue] ?? cue, 'ok')
 }
@@ -140,7 +144,8 @@ export function useVoiceCues(sources: {
       const r = launchCues(lastRunVersion.value, v, {
         praise: praiseSoundEnabled.value,
         alreadyPlayedThisLaunch: played,
-        lastGreetingAt
+        // 1.6.65：「话多」时每次打开都问候
+        lastGreetingAt: voiceLevel.value === 'chatty' ? null : lastGreetingAt
       })
       r.cues.forEach((c) => playCue(c))
       if (r.cues.includes('praise')) {

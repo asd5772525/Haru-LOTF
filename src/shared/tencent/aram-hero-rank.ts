@@ -80,3 +80,32 @@ export function aramHeroVerdict(rank: number, total: number): AramHeroVerdict {
   if (rank > Math.floor(total * 0.75)) return 'avoid'
   return 'neutral'
 }
+
+/**
+ * 1.6.65 选人 HUD：替补席里有没有明显比手上强的英雄。
+ * 只在差距够大时给建议（名次领先 ≥ max(5, 总数的 10%)，且对方是「荐」或自己是「慎」），避免天天劝换。
+ */
+export function benchSwapSuggestion(
+  currentId: number | null | undefined,
+  candidateIds: number[],
+  ranks: Map<number, { rank: number; winRate: number }>,
+  total = ranks.size
+): { championId: number; rank: number; winRate: number; currentRank: number | null } | null {
+  if (!total) return null
+  const cur = currentId ? ranks.get(currentId) : undefined
+  const curRank = cur?.rank ?? null
+  let best: { championId: number; rank: number; winRate: number } | null = null
+  for (const id of candidateIds) {
+    if (!id || id === currentId) continue
+    const h = ranks.get(id)
+    if (!h) continue
+    if (!best || h.rank < best.rank) best = { championId: id, rank: h.rank, winRate: h.winRate }
+  }
+  if (!best) return null
+  const bestVerdict = aramHeroVerdict(best.rank, total)
+  if (curRank === null) return bestVerdict === 'recommended' ? { ...best, currentRank: null } : null
+  const gap = Math.max(5, Math.round(total * 0.1))
+  if (curRank - best.rank < gap) return null
+  if (bestVerdict !== 'recommended' && aramHeroVerdict(curRank, total) !== 'avoid') return null
+  return { ...best, currentRank: curRank }
+}

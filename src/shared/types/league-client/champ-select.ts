@@ -85,12 +85,6 @@ export interface ChampSelectSummoner {
   tradeId: number
 }
 
-export interface Trade {
-  cellId: number
-  id: number
-  state: string
-}
-
 export interface ChampSelectTeam {
   assignedPosition: string
   cellId: number
@@ -191,17 +185,6 @@ export interface Action {
   isInProgress: boolean
   pickTurn: number
   type: string
-}
-
-export interface OngoingTrade {
-  id: number
-  initiatedByLocalPlayer: boolean
-  otherSummonerIndex: number
-  requesterChampionName: string
-  requesterChampionSplashPath: string
-  responderChampionName: string
-  responderIndex: number
-  state: (string & {}) | 'RECEIVED' | 'SENT' | 'ACCEPTED' | 'DECLINED'
 }
 
 export interface OngoingChampionSwap {

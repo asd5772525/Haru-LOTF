@@ -1,25 +1,6 @@
 <template>
   <div class="sidebar-fixed">
-    <!-- respawn timer -->
-    <RespawnTimerItem
-      v-if="rts.settings.enabled && rts.info.isDead"
-      :time-left="rts.info.timeLeft"
-      :total-time="rts.info.totalTime"
-      :is-collapsed="isCollapsed"
-    />
-
-    <!-- self update -->
-    <UpdateStatusItem
-      v-if="updateStatus"
-      :status="updateStatus"
-      :release="sus.releaseInfo"
-      :update-progress-info="sus.updateProgressInfo"
-      :is-collapsed="isCollapsed"
-      @start="handleStartUpdate"
-      @cancel="handleCancelUpdate"
-      @restart="handleRestartUpdate"
-    />
-
+    <!-- 1.6.65：复活倒计时、更新进度都在顶栏常驻了，这里只留连接状态 -->
     <!-- connection hub -->
     <NPopover placement="right-end" ref="popover-connection" :duration="250">
       <template #trigger>
@@ -94,9 +75,6 @@ import { useLeagueClientUxStore } from '@renderer-shared/shards/league-client-ux
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { profileIconUri } from '@renderer-shared/shards/league-client/game-data-assets'
 import { useRespawnTimerStore } from '@renderer-shared/shards/respawn-timer/store'
-import { SelfUpdateRenderer } from '@renderer-shared/shards/self-update'
-import { useSelfUpdateStore } from '@renderer-shared/shards/self-update/store'
-import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import { useMainWindowStore } from '@renderer-shared/shards/window-manager/store'
 import { SummonerInfo } from '@shared/types/league-client/summoner'
 import { PlugDisconnected20Filled as PlugDisconnected20FilledIcon } from '@vicons/fluent'
@@ -108,10 +86,8 @@ import { computed, useTemplateRef, watch } from 'vue'
 import { PlayerTabsRenderer } from '@main-window/shards/player-tabs'
 
 import ClientConnection from './ClientConnection.vue'
-import { RespawnTimerItem } from './respawn-timer-item'
-import { UpdateStatusItem, resolveUpdateStatusDisplay } from './update-status-item'
 
-const { isCollapsed = false } = defineProps<{
+defineProps<{
   isCollapsed?: boolean
 }>()
 
@@ -121,31 +97,8 @@ const lcs = useLeagueClientStore()
 const lcuxs = useLeagueClientUxStore()
 const rts = useRespawnTimerStore()
 const mws = useMainWindowStore()
-const sus = useSelfUpdateStore()
 
 const pt = useInstance(PlayerTabsRenderer)
-const su = useInstance(SelfUpdateRenderer)
-const wm = useInstance(WindowManagerRenderer)
-
-const updateStatus = computed(() =>
-  resolveUpdateStatusDisplay(sus.releaseInfo, sus.updateProgressInfo, sus.settings.ignoreVersion)
-)
-
-const handleCancelUpdate = () => {
-  void su.cancelUpdate()
-}
-
-const handleRestartUpdate = () => {
-  wm.mainWindow.closeForce()
-}
-
-const handleStartUpdate = () => {
-  if (import.meta.env.DEV) {
-    void su.forceStartUpdate()
-  } else {
-    void su.startUpdate()
-  }
-}
 
 const notification = useNotification()
 
@@ -168,7 +121,7 @@ const handleSummonerClick = (summoner: SummonerInfo) => {
   navigateToTabByPuuid(summoner.puuid)
 }
 
-// 1.6.35：设置和自检搬进左上角 Haru 菜单，这里只留连接状态、更新状态、复活倒计时
+// 1.6.35：设置和自检搬进左上角 Haru 菜单；1.6.65 起这里只留连接状态
 
 const otherClients = computed(() => {
   return lcuxs.launchedClients.filter((c) => c.pid !== lcs.auth?.pid)

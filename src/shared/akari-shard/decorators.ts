@@ -2,8 +2,6 @@ import 'reflect-metadata'
 
 export type Constructor = new (...args: any[]) => any
 
-export type DepType = string | Constructor
-
 /**
  * 标记一个 shard 模块
  * @param id 模块 ID

@@ -35,13 +35,6 @@ export function or<T>(...predicates: Predicate<T>[]) {
   return (value: T) => predicates.some((predicate) => predicate(value))
 }
 
-/**
- * 适用于通过描述树结构构建的 and
- */
-export function singleArgAnd<T>(predicates: Predicate<T>[]) {
-  return (value: T) => predicates.every((predicate) => predicate(value))
-}
-
 export function not<T>(predicate: Predicate<T>) {
   return (value: T) => !predicate(value)
 }

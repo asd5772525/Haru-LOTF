@@ -25,3 +25,5 @@ export const aramAutoItemSetEnabled = useLocalStorage('haru-aram-auto-itemset-v1
 export const aramAugmentOverlayEnabled = useLocalStorage('haru-aram-augment-overlay-v1', true)
 /** 1.6.40：自动注入 / 导入装备页时每个英雄最多写入几套（1–5，默认 3） */
 export const itemSetsPerChampion = useLocalStorage('haru-itemset-limit-v1', 3)
+/** 1.6.65：语音话多程度（安静 / 适中 / 话多），默认适中 */
+export const voiceLevel = useLocalStorage<'quiet' | 'normal' | 'chatty'>('haru-voice-level-v1', 'normal')

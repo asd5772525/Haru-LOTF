@@ -17,6 +17,12 @@ const router = createRouter({
       redirect: () => startRoute(savedWorld())
     },
     {
+      // 1.6.65：指挥台
+      name: 'hub',
+      path: '/hub',
+      component: () => import('@main-window/views/hub/Hub.vue')
+    },
+    {
       name: 'events',
       path: '/events',
       component: () => import('@main-window/views/events/Events.vue')

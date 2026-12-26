@@ -45,8 +45,6 @@ export type SgpMatchHistory = {
   data: SgpMatchHistoryLol
 }
 
-export type LcuOrSgpMatchHistory = LcuMatchHistory | SgpMatchHistory
-
 export type LcuSummoner = {
   source: 'lcu'
   puuid: string

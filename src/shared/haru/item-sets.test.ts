@@ -7,7 +7,6 @@ import {
   haruAssociatedMaps,
   haruItemSetSortrank,
   isHaruItemSet,
-  mergeHaruItemSet,
   mergeHaruItemSets,
   uniqueTitles
 } from './item-sets'
@@ -44,13 +43,10 @@ describe('haru item sets', () => {
     const oldHaru = { uid: 'x', title: '[Haru] 盖伦', blocks: [] } as any
     const oldHaru2 = { uid: 'haru-86', title: '改了名字', blocks: [] } as any
     const set = buildHaruItemSet({ championId: 103, championName: '阿狸', groups })!
-    const merged = mergeHaruItemSet({ accountId: 7, itemSets: [user, oldHaru, oldHaru2], timestamp: 1 }, set, 99)
-    expect(merged.accountId).toBe(7)
-    expect(merged.timestamp).toBe(99)
-    expect(merged.itemSets.map((s) => s.title)).toEqual(['[Haru] 阿狸', '我的亚索'])
+    const merged = mergeHaruItemSets({ accountId: 7, itemSets: [user, oldHaru, oldHaru2], timestamp: 1 }, [set], 99)
+    expect(merged.itemSets.map((s) => s.title).filter((t) => !t.startsWith('[Haru]'))).toEqual(['我的亚索'])
     expect(isHaruItemSet(user)).toBe(false)
     expect(isHaruItemSet(oldHaru2)).toBe(true)
-    expect(mergeHaruItemSet(null, set).itemSets).toHaveLength(1)
   })
 
   it('1.6.40: writes several variants with map + uid suffix, replaces every old Haru set', () => {

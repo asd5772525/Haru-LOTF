@@ -4,12 +4,10 @@ import {
   type TftChess,
   type TftEquip,
   type TftLineup,
-  countDistinctByCost,
   craftableFromComponents,
   heroAugmentHeroId,
   heroAugments,
   heroItemStats,
-  lineupsWithHero,
   parseBoardLocation,
   parseChess,
   parseEquips,
@@ -73,7 +71,6 @@ describe('tencent tft data', () => {
     expect(chess).toHaveLength(4)
     expect(chess[0]).toMatchObject({ heroId: 'DA_19_Ahri', cost: 4, raceIds: ['A', 'B'] })
     expect(chess[0].image).toContain('game.gtimg.cn')
-    expect(countDistinctByCost(chess)).toEqual({ 1: 0, 2: 1, 3: 0, 4: 1, 5: 0 })
   })
 
   it('parses traits with level text cleaned of html', () => {
@@ -238,10 +235,6 @@ describe('hero lookups', () => {
       { key: 'Y', count: 2 }
     ])
     expect(heroItemStats(lineups, 'Nobody')).toEqual({ carried: 0, items: [] })
-  })
-
-  it('filters lineups by hero', () => {
-    expect(lineupsWithHero(lineups, 'Ahri').map((l) => l.id)).toEqual(['a', 'c'])
   })
 })
 

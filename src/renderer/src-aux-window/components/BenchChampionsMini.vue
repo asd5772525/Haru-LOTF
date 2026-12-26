@@ -1,5 +1,23 @@
 <template>
   <NCard size="small" v-if="combinedChampions && gameMode">
+    <!-- 1.6.65 选人 HUD：替补席有明显更强的英雄时给一条建议，点一下就换 -->
+    <button
+      v-if="swapHint"
+      class="hud-hint"
+      :disabled="!isChampionSwappable(swapHint.championId) || isSwappingOrPicking"
+      @click="handleBenchSwapOrPick(swapHint.championId)"
+    >
+      <ChampionIcon class="hud-hint__icon" :champion-id="swapHint.championId" />
+      <span class="hud-hint__text">
+        <b>建议换：{{ lcs.gameData.champions[swapHint.championId]?.name ?? '' }}</b>
+        <small
+          >国服第 {{ swapHint.rank }} · 胜率 {{ (swapHint.winRate * 100).toFixed(1) }}%{{
+            swapHint.currentRank ? ` · 你手上第 ${swapHint.currentRank}` : ''
+          }}</small
+        >
+      </span>
+      <span class="hud-hint__go">换</span>
+    </button>
     <div class="flex items-center justify-center">
       <div class="flex flex-col items-center gap-1">
         <NTooltip
@@ -184,7 +202,7 @@ import { RefreshOutline as RefreshOutlineIcon, Share as ShareIcon } from '@vicon
 import { useTranslation } from 'i18next-vue'
 import { NButton, NCard, NDivider, NIcon, NTooltip, useMessage } from 'naive-ui'
 import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
-import { type AramHeroRank, aramHeroVerdict } from '@shared/tencent/aram-hero-rank'
+import { type AramHeroRank, aramHeroVerdict, benchSwapSuggestion } from '@shared/tencent/aram-hero-rank'
 import { TENCENT_DATA_NAMESPACE } from '@shared/tencent/hextech-rank'
 import { computed, ref, watch } from 'vue'
 
@@ -314,6 +332,13 @@ const heroInfo = (championId: number) => {
     text: `海斗第 ${h.rank}/${total} · 胜率 ${(h.winRate * 100).toFixed(1)}%`
   }
 }
+
+// 1.6.65 选人 HUD：只在能换的时候（替补席可用）算建议
+const swapHint = computed(() => {
+  if (gameMode.value !== 'KIWI' || !canUseBench.value) return null
+  const ids = (combinedChampions.value ?? []).map((c) => c.championId)
+  return benchSwapSuggestion(lcs.champSelect.currentChampion, ids, aramHeroMap.value)
+})
 
 const hasTooltip = (championId: number) =>
   hasChampionAdjustment(championId) || heroInfo(championId) !== null
@@ -565,5 +590,56 @@ const handleReroll = async (grabBack = false) => {
 }
 .mi__pd.mid {
   background: linear-gradient(135deg, #3fd0c2 50%, #ff6b6b 50%);
+}
+.hud-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  border-radius: 4px;
+  background: linear-gradient(90deg, rgba(212, 175, 55, 0.14), rgba(63, 208, 194, 0.06));
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.hud-hint:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.hud-hint__icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+.hud-hint__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+.hud-hint__text b {
+  font-size: 12px;
+  color: #e9cf7f;
+}
+.hud-hint__text small {
+  font-size: 10px;
+  opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hud-hint__go {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: #3fd0c2;
+  color: #031012;
+  font-size: 11px;
+  font-weight: 700;
 }
 </style>

@@ -33,23 +33,6 @@ export function isWithinMaxAge(
   return now - t <= days * 86400_000
 }
 
-/** 按时间窗口过滤，返回留下的和丢掉的数量 */
-export function filterByMaxAge<T>(
-  items: T[],
-  at: (x: T) => string | number | null | undefined,
-  days: number,
-  now = Date.now()
-): { kept: T[]; dropped: number } {
-  const kept = items.filter((x) => isWithinMaxAge(at(x), days, now))
-  return { kept, dropped: items.length - kept.length }
-}
-
-/** 过滤后几乎没剩（≤2 套）时给的提示；不需要提示返回空串 */
-export function maxAgeEmptyHint(kept: number, total: number, days: number, who = '腾讯') {
-  if (!days || kept > 2 || total <= kept) return ''
-  return `${who}近 ${days} 天只更新了 ${kept} 套，可在设置放宽`
-}
-
 /** 腾讯数据里的时间是北京时间文本「2026-12-16 11:16:16」；也接受毫秒数 */
 export function parseCstTime(v: string | number | null | undefined): number | null {
   if (v == null || v === '') return null

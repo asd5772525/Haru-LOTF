@@ -126,15 +126,6 @@ export function buildHaruItemSet(opts: {
   }
 }
 
-/** 把新的 Haru 装备页合进客户端已有的装备页：去掉旧的 Haru 页，用户的页原样保留，Haru 页放最前 */
-export function mergeHaruItemSet(
-  existing: LcuItemSetsPayload | null | undefined,
-  set: LcuItemSet | null,
-  now = Date.now()
-): LcuItemSetsPayload {
-  return mergeHaruItemSets(existing, set ? [set] : [], now)
-}
-
 /** 1.6.40：多套版本。旧的 Haru 页全部去掉（不管哪个英雄），新的按顺序放最前；uid 重复的只留第一个 */
 export function mergeHaruItemSets(
   existing: LcuItemSetsPayload | null | undefined,

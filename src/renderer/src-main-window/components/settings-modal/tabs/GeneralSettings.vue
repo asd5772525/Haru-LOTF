@@ -64,6 +64,16 @@
         />
       </SettingsRow>
       <SettingsRow
+        data-sid="general.voiceLevel"
+        label="语音 · 话多程度"
+        label-description="安静：只播自动接受成功、新版本可用；适中：按下面各项开关；话多：启动问候每次打开都播。关掉的单项永远不播"
+        :label-width="400"
+      >
+        <NRadioGroup v-model:value="voiceLevel" size="small">
+          <NRadio v-for="l in VOICE_LEVELS" :key="l.value" :value="l.value">{{ l.label }}</NRadio>
+        </NRadioGroup>
+      </SettingsRow>
+      <SettingsRow
         data-sid="general.connectSound"
         label="语音提示 · 连接成功"
         label-description="连上英雄联盟客户端、打开云顶客户端时各播放一次：HUD 提示音 + 英文语音 “Connection established. All systems online.”（约 4 秒）。断线后很快重连不会重复响。所有语音提示排队播放，不会叠在一起；音量对下面几条都生效"
@@ -216,8 +226,10 @@ import {
   acceptSoundEnabled,
   updateSoundEnabled,
   praiseSoundEnabled,
-  wegameCustomPath
+  wegameCustomPath,
+  voiceLevel
 } from '@main-window/composables/haru-prefs'
+import { VOICE_LEVELS } from '@shared/haru/voice-cues'
 import { playCue } from '@main-window/composables/useConnectChime'
 import { useWeGame } from '@main-window/composables/useWeGame'
 

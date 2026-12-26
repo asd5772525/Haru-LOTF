@@ -80,6 +80,40 @@
       </SettingsRow>
     </SettingsSection>
 
+    <h4 class="settings-group-title">对局内提示</h4>
+    <SettingsSection
+      footer="只在你阵亡时出现、复活就收起，打架时不显示也不出声；鼠标点得穿过去。数据来自官方对局接口（不读游戏内存）。游戏要用「无边框」模式，全屏独占模式下任何置顶窗口都看不到。"
+    >
+      <SettingsRow data-sid="win.gameHint" label="启用对局内提示" :label-width="400">
+        <template #labelDescription>
+          <div>阵亡时右下角小地图上方显示一张卡片：复活倒计时、金币、人头比，可选显示对面最肥的人、对面重伤件数、刚才发生的大事</div>
+        </template>
+        <div class="flex items-center gap-2">
+          <NSwitch
+            size="small"
+            :value="ghws.settings.enabled"
+            @update:value="(val) => wm.gameHintWindow.setEnabled(val)"
+          />
+          <NButton size="tiny" secondary :disabled="!ghws.settings.enabled" @click="wm.gameHintWindow.preview()">
+            预览 6 秒
+          </NButton>
+        </div>
+      </SettingsRow>
+      <SettingsRow data-sid="win.gameHintRows" label="卡片显示内容" :label-width="400">
+        <div class="flex flex-wrap items-center gap-3 text-xs">
+          <label class="flex items-center gap-1">
+            <NSwitch size="small" :value="ghws.settings.showThreat" @update:value="(v) => wm.gameHintWindow.setShowThreat(v)" />对面最肥
+          </label>
+          <label class="flex items-center gap-1">
+            <NSwitch size="small" :value="ghws.settings.showAntiHeal" @update:value="(v) => wm.gameHintWindow.setShowAntiHeal(v)" />对面重伤
+          </label>
+          <label class="flex items-center gap-1">
+            <NSwitch size="small" :value="ghws.settings.showEvent" @update:value="(v) => wm.gameHintWindow.setShowEvent(v)" />刚才大事
+          </label>
+        </div>
+      </SettingsRow>
+    </SettingsSection>
+
     <h4 class="settings-group-title">快捷键</h4>
     <SettingsSection footer="所有快捷键都在这里。云顶小窗的快捷键在非管理员时用系统热键注册。">
       <SettingsRow
@@ -239,6 +273,7 @@ import {
 import {
   useAuxWindowStore,
   useCdTimerWindowStore,
+  useGameHintWindowStore,
   useOngoingGameWindowStore,
   useTftOverlayWindowStore
 } from '@renderer-shared/shards/window-manager/store'
@@ -256,6 +291,7 @@ const aws = useAuxWindowStore()
 const ogws = useOngoingGameWindowStore()
 const ctws = useCdTimerWindowStore()
 const tows = useTftOverlayWindowStore()
+const ghws = useGameHintWindowStore()
 const wm = useInstance(WindowManagerRenderer)
 
 const overlayShortcutDesc = computed(() => {

@@ -32,39 +32,3 @@ export function xpNeeded(level: number, currentXp: number, targetLevel: number) 
   return Math.max(0, need - Math.max(0, currentXp))
 }
 
-export interface LevelPlan {
-  targetLevel: number
-  xpNeeded: number
-  /** 直接买经验需要的金币（4 的倍数） */
-  goldNeeded: number
-  /** 等下回合自然经验后再买需要的金币 */
-  goldNeededNextRound: number
-  goldLeft: number
-  interestAfter: number
-  affordable: boolean
-}
-
-export function planLevels(level: number, currentXp: number, gold: number): LevelPlan[] {
-  const plans: LevelPlan[] = []
-  for (let target = level + 1; target <= MAX_LEVEL; target++) {
-    const need = xpNeeded(level, currentXp, target)
-    const goldNeeded = Math.ceil(need / 4) * 4
-    const goldNeededNextRound = Math.ceil(Math.max(0, need - 2) / 4) * 4
-    plans.push({
-      targetLevel: target,
-      xpNeeded: need,
-      goldNeeded,
-      goldNeededNextRound,
-      goldLeft: gold - goldNeeded,
-      interestAfter: interestOf(Math.max(0, gold - goldNeeded)),
-      affordable: gold >= goldNeeded
-    })
-  }
-  return plans
-}
-
-/** 能花多少金币而不掉利息档（例如 54 → 可花 4 仍保 50） */
-export function spendableKeepingInterest(gold: number) {
-  const keep = Math.min(50, Math.floor(gold / 10) * 10)
-  return Math.max(0, gold - keep)
-}

@@ -1,6 +1,3 @@
-// 自动生成：scripts/gen-item-map-variants.py（Data Dragon 16.24.1）。不要手改。
-// 某个装备 id 在这张地图买不到时，换成同一家族里在这张地图能买的 id（只列需要换的）。
-export const ITEM_MAP_VARIANTS_VERSION = "16.24.1"
 export const ITEM_MAP_VARIANTS: Record<11 | 12, Record<number, number>> = {
   11: {
     3039: 663039, 3193: 663193, 4011: 664011, 4644: 664644, 124011: 664011, 126697: 6697,

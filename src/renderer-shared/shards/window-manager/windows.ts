@@ -6,6 +6,7 @@ import { BaseAkariWindowRenderer } from './base-akari-window'
 import {
   MAIN_SHARD_NAMESPACE_AUX_WINDOW,
   MAIN_SHARD_NAMESPACE_CD_TIMER_WINDOW,
+  MAIN_SHARD_NAMESPACE_GAME_HINT_WINDOW,
   MAIN_SHARD_NAMESPACE_MAIN_WINDOW,
   MAIN_SHARD_NAMESPACE_ONGOING_GAME_WINDOW,
   MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW,
@@ -14,6 +15,7 @@ import {
 import {
   useAuxWindowStore,
   useCdTimerWindowStore,
+  useGameHintWindowStore,
   useMainWindowStore,
   useOngoingGameWindowStore,
   useTftOverlayWindowStore
@@ -284,5 +286,41 @@ export class AkariTftOverlayWindow extends BaseAkariWindowRenderer<
   /** 打开 / 关闭小窗（与快捷键相同） */
   toggle() {
     return this._context.ipc.call(MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW, 'toggle')
+  }
+}
+
+/** 1.6.65：对局内提示 */
+export class AkariGameHintWindow extends BaseAkariWindowRenderer<
+  ReturnType<typeof useGameHintWindowStore>,
+  ReturnType<typeof useGameHintWindowStore>['settings']
+> {
+  constructor(_context: WindowManagerRendererContext) {
+    super(
+      _context,
+      MAIN_SHARD_NAMESPACE_GAME_HINT_WINDOW,
+      () => useGameHintWindowStore(),
+      () => useGameHintWindowStore().settings
+    )
+  }
+
+  setEnabled(value: boolean) {
+    return this._context.setting.set(MAIN_SHARD_NAMESPACE_GAME_HINT_WINDOW, 'enabled', value)
+  }
+
+  setShowThreat(value: boolean) {
+    return this._context.setting.set(MAIN_SHARD_NAMESPACE_GAME_HINT_WINDOW, 'showThreat', value)
+  }
+
+  setShowAntiHeal(value: boolean) {
+    return this._context.setting.set(MAIN_SHARD_NAMESPACE_GAME_HINT_WINDOW, 'showAntiHeal', value)
+  }
+
+  setShowEvent(value: boolean) {
+    return this._context.setting.set(MAIN_SHARD_NAMESPACE_GAME_HINT_WINDOW, 'showEvent', value)
+  }
+
+  /** 设置里的「预览」：显示 6 秒示例卡片 */
+  preview() {
+    return this._context.ipc.call(MAIN_SHARD_NAMESPACE_GAME_HINT_WINDOW, 'preview')
   }
 }

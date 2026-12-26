@@ -1,6 +1,6 @@
 import type { AggregatedPositionAnalysis } from '../aggregate/positions'
 import { GankPoint, JungleCamp, MinutePositionPoint } from './helpers'
-import { AkariScore, SingleAnalysis, SingleDetailsAnalysis, SingleSummaryAnalysis } from './single'
+import { AkariScore, SingleAnalysis } from './single'
 
 export interface AggregatedSummaryAnalysis {
   avgChampionDamageRatioToTeamMax: number
@@ -168,11 +168,6 @@ export interface AggregatedChampionAnalysis {
 
   // 该英雄的打野多场聚合；非打野英雄 / 无打野场次为 null
   jungle: AggregatedJungleAnalysis | null
-}
-
-export interface SummaryDetailsPair {
-  summary: SingleSummaryAnalysis
-  details: SingleDetailsAnalysis | null
 }
 
 export interface AggregatedAnalysis {

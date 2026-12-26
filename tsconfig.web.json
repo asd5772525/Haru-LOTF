@@ -12,6 +12,8 @@
     "src/renderer/src-cd-timer-window/**/*.vue",
     "src/renderer/src-tft-overlay-window/**/*",
     "src/renderer/src-tft-overlay-window/**/*.vue",
+    "src/renderer/src-game-hint-window/**/*",
+    "src/renderer/src-game-hint-window/**/*.vue",
     "src/preload/*.d.ts",
     "src/shared/**/*",
     "src/renderer-shared/**/*",

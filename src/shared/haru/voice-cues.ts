@@ -139,3 +139,27 @@ export function pickGreeting(last: number | null, random: () => number = Math.ra
   const candidates = Array.from({ length: n }, (_, i) => i).filter((i) => i !== last)
   return candidates[Math.min(candidates.length - 1, Math.floor(random() * candidates.length))]
 }
+
+/**
+ * 1.6.65 话多程度：一个开关管全部语音，不用逐个找。
+ * - quiet 安静：只在关键时刻开口（自动接受成功、新版本可用）
+ * - normal 适中：按各项开关（默认）
+ * - chatty 话多：启动问候每次打开都播（不受一天一次限制）
+ * 各项单独的开关仍然生效（关掉的永远不播）。
+ */
+export type VoiceLevel = 'quiet' | 'normal' | 'chatty'
+
+export const VOICE_LEVELS: { value: VoiceLevel; label: string; desc: string }[] = [
+  { value: 'quiet', label: '安静', desc: '只播自动接受成功、新版本可用' },
+  { value: 'normal', label: '适中', desc: '按下面各项开关' },
+  { value: 'chatty', label: '话多', desc: '启动问候每次打开都播' }
+]
+
+export function voiceLevelAllows(level: VoiceLevel | string | null | undefined, cue: VoiceCue): boolean {
+  if (level === 'quiet') return cue === 'accept' || cue === 'update'
+  return true
+}
+
+export function normalizeVoiceLevel(v: unknown): VoiceLevel {
+  return v === 'quiet' || v === 'chatty' ? v : 'normal'
+}

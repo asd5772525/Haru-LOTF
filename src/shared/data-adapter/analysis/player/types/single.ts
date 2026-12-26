@@ -17,24 +17,6 @@ export interface AkariScore {
   extraordinary: boolean
 }
 
-export interface AkariScoreInput {
-  kda: number
-  winRate: number
-  championDamageRatioToTeamMax: number
-  championDamageRatioToExpectedContribution: number
-  damageTakenRatioToTeamMax: number
-  damageTakenRatioToExpectedContribution: number
-  healingRatioToTeamAverageDamageTaken: number
-  teamParticipantCount: number
-  csPerMinute: number
-  goldRatioToTeamMax: number
-  goldRatioToExpectedContribution: number
-  killParticipation: number
-  visionScorePercentageOfTeam: number
-  visionScoreRatioToExpectedContribution: number
-  count: number
-}
-
 export interface GameSummaryWithOptionalDetails {
   gameId: number
   summary: LcuOrSgpGameSummary

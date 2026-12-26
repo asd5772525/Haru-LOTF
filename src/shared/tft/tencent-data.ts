@@ -321,12 +321,6 @@ export function shopChampions(chess: TftChess[]) {
   return chess.filter((c) => c.cost >= 1 && c.cost <= 5)
 }
 
-export function countDistinctByCost(chess: TftChess[]) {
-  const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }
-  for (const c of shopChampions(chess)) counts[c.cost]++
-  return counts
-}
-
 /** 某个英雄在推荐阵容中的出装统计（按出现次数排序） */
 export function heroItemStats(lineups: TftLineup[], heroId: string) {
   const counts = new Map<string, number>()
@@ -345,10 +339,6 @@ export function heroItemStats(lineups: TftLineup[], heroId: string) {
       .map(([key, count]) => ({ key, count }))
       .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key))
   }
-}
-
-export function lineupsWithHero(lineups: TftLineup[], heroId: string) {
-  return lineups.filter((l) => l.heroes.some((h) => h.heroId === heroId))
 }
 
 /**

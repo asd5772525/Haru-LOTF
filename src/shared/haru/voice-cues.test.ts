@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { createCueQueue, isAutoAcceptSuccess, launchCues, shouldAnnounceUpdate } from './voice-cues'
+import {
+  createCueQueue,
+  isAutoAcceptSuccess,
+  launchCues,
+  normalizeVoiceLevel,
+  shouldAnnounceUpdate,
+  voiceLevelAllows
+} from './voice-cues'
 
 const tick = () => new Promise((r) => setTimeout(r, 0))
 
@@ -115,5 +122,18 @@ describe('triggers (1.6.45)', () => {
     expect(shouldAnnounceUpdate(true, '1.6.46', null)).toBe(true)
     expect(shouldAnnounceUpdate(true, '1.6.46', '1.6.46')).toBe(false)
     expect(shouldAnnounceUpdate(false, '1.6.46', null)).toBe(false)
+  })
+})
+
+describe('1.6.65 voice level', () => {
+  it('quiet only keeps key moments', () => {
+    expect(voiceLevelAllows('quiet', 'accept')).toBe(true)
+    expect(voiceLevelAllows('quiet', 'update')).toBe(true)
+    expect(voiceLevelAllows('quiet', 'connect')).toBe(false)
+    expect(voiceLevelAllows('quiet', 'praise')).toBe(false)
+    expect(voiceLevelAllows('normal', 'connect')).toBe(true)
+    expect(voiceLevelAllows('chatty', 'praise')).toBe(true)
+    expect(normalizeVoiceLevel('x')).toBe('normal')
+    expect(normalizeVoiceLevel('quiet')).toBe('quiet')
   })
 })

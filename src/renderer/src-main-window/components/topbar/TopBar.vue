@@ -285,7 +285,8 @@ import { PlayerTabsRenderer } from '@main-window/shards/player-tabs'
 import { useSgpStore } from '@renderer-shared/shards/sgp/store'
 import { ME_ROUTE_NAMES, type World, brandHomeNav, emptyLiveWorldNav, liveWorldNav, rememberWorld } from './world'
 
-const WORLDS: { key: World | 'events'; name: string; short: string; tip: string }[] = [
+const WORLDS: { key: World | 'events' | 'hub'; name: string; short: string; tip: string }[] = [
+  { key: 'hub', name: '指挥台', short: '指挥台', tip: '战绩、当前阶段、播报、好友、本版前五，一屏看完' },
   { key: 'aram', name: '海克斯大乱斗', short: '大乱斗', tip: '英雄出装；选人时看替补席胜率，会自动切过来' },
   { key: 'tft', name: '云顶之弈', short: '云顶', tip: '阵容（含英雄强化）、我的阵容、强化；进入云顶会自动切过来' },
   { key: 'events', name: '资讯活动', short: '资讯', tip: '热点活动（白嫖标注）、客户端领取、版本资讯（大乱斗 / 云顶分开看）' }
@@ -333,7 +334,8 @@ const liveWorld = computed(() => {
   return null
 })
 
-const currentWorld = computed<World | 'events' | null>(() => {
+const currentWorld = computed<World | 'events' | 'hub' | null>(() => {
+  if (route.name === 'hub') return 'hub'
   if (route.name === 'aram') return 'aram'
   if (route.name === 'tft') return 'tft'
   if (route.name === 'events') return 'events'
@@ -678,10 +680,10 @@ ipc.onEventVue('auto-gameflow-main', 'error-accept-match', (msg: string) => {
   })
 })
 
-const goWorld = (w: World | 'events') => {
+const goWorld = (w: World | 'events' | 'hub') => {
   // 1.6.39：主动点世界 = 要看离线内容，收起未连接默认页
   browseOffline()
-  if (w !== 'events') rememberWorld(w)
+  if (w === 'aram' || w === 'tft') rememberWorld(w)
   void router.replace({ name: w })
 }
 
@@ -804,7 +806,8 @@ const commands = computed<CommandItem[]>(() => [
   { id: 'act:reconnect', group: '操作', title: '重新连接客户端', keywords: 'cxlj,reconnect,连接' },
   { id: 'act:self-check', group: '操作', title: '自检与诊断', keywords: 'zj,诊断,check' },
   { id: 'act:settings', group: '操作', title: '打开设置', keywords: 'sz,settings,设置' },
-  { id: 'go:events', group: '跳转', title: '资讯首页', keywords: 'zx,sy,home,events,首页' },
+  { id: 'go:hub', group: '跳转', title: '指挥台', keywords: 'zht,hub,首页,home' },
+  { id: 'go:events', group: '跳转', title: '资讯活动', keywords: 'zx,hd,events,资讯' },
   { id: 'go:aram', group: '跳转', title: '大乱斗', keywords: 'dld,aram,出装' },
   { id: 'go:tft', group: '跳转', title: '云顶之弈', keywords: 'yd,tft,阵容' },
   { id: 'go:player-tabs', group: '跳转', title: '我的战绩', keywords: 'zj,wdzj,history,战绩' },
@@ -827,7 +830,7 @@ const runCommand = async (id: string, q: string) => {
   }
   if (id.startsWith('go:')) {
     const name = id.slice(3)
-    if (name === 'aram' || name === 'tft' || name === 'events') goWorld(name)
+    if (name === 'aram' || name === 'tft' || name === 'events' || name === 'hub') goWorld(name)
     else void router.replace({ name })
     return
   }
@@ -1524,49 +1527,13 @@ const goMe = () => {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
-.find {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  flex-shrink: 1;
-  min-width: 0;
-  width: 200px;
-  height: 28px;
-  padding: 0 12px;
-  border: 1px solid var(--la-line);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--la-dim);
-  font-size: 12px;
-  cursor: pointer;
-  transition:
-    border-color 0.15s,
-    color 0.15s;
-}
-.find:hover {
-  border-color: rgba(212, 175, 55, 0.5);
-  color: #e9d39a;
-}
-.find__text {
-  white-space: nowrap;
-  overflow: hidden;
-}
 @media (max-width: 1320px) {
-  .find {
-    width: auto;
-  }
   .now__sub {
     display: none;
   }
 }
 @media (max-width: 1180px) {
-  .now,
-  .find__text {
-    display: none;
-  }
-}
-@media (max-width: 960px) {
-  .find {
+  .now {
     display: none;
   }
 }

@@ -9,6 +9,7 @@ export const MAIN_SHARD_NAMESPACE_AUX_WINDOW = 'window-manager-main/aux-window'
 export const MAIN_SHARD_NAMESPACE_ONGOING_GAME_WINDOW = 'window-manager-main/ongoing-game-window'
 export const MAIN_SHARD_NAMESPACE_CD_TIMER_WINDOW = 'window-manager-main/cd-timer-window'
 export const MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW = 'window-manager-main/tft-overlay-window'
+export const MAIN_SHARD_NAMESPACE_GAME_HINT_WINDOW = 'window-manager-main/game-hint-window'
 
 export interface WindowManagerRendererContext {
   ipc: AkariIpcRenderer
