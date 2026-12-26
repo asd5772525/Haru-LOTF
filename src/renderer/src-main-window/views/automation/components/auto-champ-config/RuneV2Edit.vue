@@ -108,7 +108,7 @@
 <script setup lang="ts">
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { useTranslation } from 'i18next-vue'
-import _ from 'lodash'
+import isEqual from 'lodash/isEqual'
 import { computed, watch } from 'vue'
 
 import PerkIcon from './PerkIcon.vue'
@@ -287,7 +287,7 @@ const handleSelectSubPerk = (slotId: string, perkId: number) => {
 
   toSortedPerkIds.push(...Array(Math.max(0, 2 - toSortedPerkIds.length)).fill(0))
 
-  if (_.isEqual(sRegularPerkIds, toSortedPerkIds)) {
+  if (isEqual(sRegularPerkIds, toSortedPerkIds)) {
     return
   }
 

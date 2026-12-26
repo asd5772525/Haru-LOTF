@@ -6,7 +6,7 @@ import { sleep } from '@shared/utils/sleep'
 import { comparer, computed } from 'mobx'
 import { z } from 'zod'
 
-import { BaseAkariWindow } from '../base-akari-window'
+import { BaseAkariWindow, GAME_WINDOW_RELEASE_DELAY_MS } from '../base-akari-window'
 import type { WindowManagerMainContext } from '../context'
 import { CdTimerWindowSettings, CdTimerWindowState } from './state'
 
@@ -124,15 +124,29 @@ export class AkariCdTimerWindow extends BaseAkariWindow<CdTimerWindowState, CdTi
     )
 
     this._mobxUtils.reaction(
-      () => [this.settings.enabled, this._windowManager.state.isManagerFinishedInit],
-      ([enabled, finishedInit]) => {
+      () => [
+        this.settings.enabled,
+        this._windowManager.state.isManagerFinishedInit,
+        this._isAwayFromGame()
+      ],
+      ([enabled, finishedInit, away]) => {
         if (!finishedInit) {
           return
         }
 
         // 没有原生输入模块时计时器无法工作，不创建窗口（LeagueAkari 2fd2329）
         if (enabled && NATIVE_SUPPORT.nativeInput.available) {
-          this.createWindow()
+          // 1.6.62：只在对局附近保留窗口；离开对局 2 分钟后释放，进入选人再重建
+          if (away) {
+            if (this._window) {
+              this._scheduleRelease(GAME_WINDOW_RELEASE_DELAY_MS, 'away-from-game', true)
+            } else {
+              this.markReleased()
+            }
+          } else {
+            this._clearIdleReleaseTimer()
+            this.createWindow()
+          }
         } else {
           this.close(true)
         }

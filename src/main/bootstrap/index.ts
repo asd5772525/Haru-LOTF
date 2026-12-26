@@ -14,7 +14,6 @@ import { ExtraAssetsMain } from '@main/shards/extra-assets'
 import { GameClientMain } from '@main/shards/game-client'
 import { HaruDiagnosticsMain } from '@main/shards/haru-diagnostics'
 import { HaruNewsMain } from '@main/shards/haru-news'
-import { TftClientMain } from '@main/shards/tft-client'
 import { AkariIpcMain } from '@main/shards/ipc'
 import { KeyboardShortcutsMain } from '@main/shards/keyboard-shortcuts'
 import { LeagueClientMain } from '@main/shards/league-client'
@@ -31,6 +30,7 @@ import { SettingFactoryMain } from '@main/shards/setting-factory'
 import { SgpMain } from '@main/shards/sgp'
 import { StorageMain } from '@main/shards/storage'
 import { TencentDataMain } from '@main/shards/tencent-data'
+import { TftClientMain } from '@main/shards/tft-client'
 import { TrayMain } from '@main/shards/tray'
 import { WindowManagerMain } from '@main/shards/window-manager'
 import { DEEP_LINK_PROTOCOL } from '@main/utils/deep-link'
@@ -396,9 +396,11 @@ export function bootstrap() {
       }
     })
 
-    // 建立在如下假设：主窗口永远不会关闭（而是隐藏）
+    // 1.6.62：窗口可能被释放（销毁）以节省内存，程序靠托盘常驻；只有真正要退出时才退出
     app.on('window-all-closed', () => {
-      app.quit()
+      if (manager.global.isReadyToQuit) {
+        app.quit()
+      }
     })
 
     app.on('before-quit', () => {

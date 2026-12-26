@@ -1,13 +1,7 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 
-import Aram from '@main-window/views/aram/Aram.vue'
-import Events from '@main-window/views/events/Events.vue'
-import Me from '@main-window/views/me/Me.vue'
-import OngoingGame from '@main-window/views/ongoing-game/OngoingGame.vue'
-import PlayerTabs from '@main-window/views/player-tabs/PlayerTabs.vue'
-import Tft from '@main-window/views/tft/Tft.vue'
-import TftMatchHistory from '@main-window/views/tft/MatchHistory.vue'
-import Toolkit from '@main-window/views/toolkit/Toolkit.vue'
+// 1.6.62：页面按需加载，没打开过的页面不占渲染进程内存、不拖慢启动
+
 import { savedWorld, startRoute } from '@main-window/components/topbar/world'
 
 // console.log(import.meta.env.BASE_URL)
@@ -25,12 +19,12 @@ const router = createRouter({
     {
       name: 'events',
       path: '/events',
-      component: Events
+      component: () => import('@main-window/views/events/Events.vue')
     },
     {
       name: 'aram',
       path: '/aram',
-      component: Aram
+      component: () => import('@main-window/views/aram/Aram.vue')
     },
     {
       // 原「英雄数据」页并入大乱斗
@@ -41,32 +35,32 @@ const router = createRouter({
     {
       name: 'tft',
       path: '/tft/:section?',
-      component: Tft
+      component: () => import('@main-window/views/tft/Tft.vue')
     },
     {
       path: '/me',
-      component: Me,
+      component: () => import('@main-window/views/me/Me.vue'),
       children: [
         { path: '', name: 'me', redirect: { name: 'player-tabs' } },
         {
           name: 'player-tabs',
           path: 'history/:sgpServerId?/:puuid?',
-          component: PlayerTabs
+          component: () => import('@main-window/views/player-tabs/PlayerTabs.vue')
         },
         {
           name: 'tft-history',
           path: 'tft-history',
-          component: TftMatchHistory
+          component: () => import('@main-window/views/tft/MatchHistory.vue')
         },
         {
           name: 'ongoing-game',
           path: 'ongoing',
-          component: OngoingGame
+          component: () => import('@main-window/views/ongoing-game/OngoingGame.vue')
         },
         {
           name: 'toolkit',
           path: 'toolkit/:section?',
-          component: Toolkit
+          component: () => import('@main-window/views/toolkit/Toolkit.vue')
         }
       ]
     }
@@ -74,7 +68,10 @@ const router = createRouter({
 })
 
 // 云顶旧页面地址（1.6.25 合并前）自动跳转到新位置
-const TFT_LEGACY: Record<string, { section: string; query?: Record<string, string> } | 'me-history'> = {
+const TFT_LEGACY: Record<
+  string,
+  { section: string; query?: Record<string, string> } | 'me-history'
+> = {
   home: { section: 'lineups' },
   combined: { section: 'lineups', query: { view: 'hand' } },
   owned: { section: 'lineups', query: { view: 'hand', mode: 'owned' } },
@@ -92,7 +89,11 @@ router.beforeEach((to) => {
   const target = TFT_LEGACY[section]
   if (!target) return true
   if (target === 'me-history') return { name: 'tft-history' }
-  return { name: 'tft', params: { section: target.section }, query: { ...to.query, ...target.query } }
+  return {
+    name: 'tft',
+    params: { section: target.section },
+    query: { ...to.query, ...target.query }
+  }
 })
 
 export { router }

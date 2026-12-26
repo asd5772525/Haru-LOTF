@@ -1,8 +1,9 @@
-import { stopAllHelpers } from '@main/utils/helper-proc'
 import { i18next } from '@main/i18n'
 import { verifySha256 } from '@main/utils/file-hash'
+import { stopAllHelpers } from '@main/utils/helper-proc'
 import icon from '@resources/HARU_ICON.ico?asset'
 import updateExecutablePath from '@resources/akari-updater.exe?asset'
+import type { AkariReleaseArtifact } from '@shared/shards/akari-api'
 import type { SelfUpdateReleaseInfo } from '@shared/shards/self-update'
 import { formatError } from '@shared/utils/errors'
 import { AxiosResponse } from 'axios'
@@ -13,6 +14,13 @@ import path from 'node:path'
 import { Readable, pipeline } from 'node:stream'
 
 import {
+  APP_ONLY_UPDATE_SCRIPT,
+  createAppOnlyUpdaterArguments,
+  isAppOnlyUpdateBlocked
+} from './app-only-updater'
+import {
+  APP_ONLY_UPDATE_FAILED_FLAG,
+  APP_ONLY_UPDATE_SCRIPT_NAME,
   DOWNLOAD_DIR_NAME,
   EXECUTABLE_NAME,
   NEW_VERSION_FLAG,
@@ -89,8 +97,16 @@ export class SelfUpdateExecutor {
     }
 
     const job = this._createJob()
+    const appArtifact = release.appArtifact?.sha256
+      ? await this._pickAppOnlyArtifact(release)
+      : null
 
     try {
+      // 1.6.62：Electron 版本没变时先试小更新包（只换 resources），失败再走完整包
+      if (appArtifact && (await this._tryAppOnlyUpdate(appArtifact, release.version, job))) {
+        return { result: 'ok' }
+      }
+
       const downloadPath = await this._downloadUpdate(artifact.downloadUrl, artifact.fileName, job)
       // 校验 GitHub Release 提供的 SHA256，防止下载损坏或被篡改
       const verified = await verifySha256(downloadPath, artifact.sha256)
@@ -130,6 +146,52 @@ export class SelfUpdateExecutor {
       ) {
         this._currentJob = null
       }
+    }
+  }
+
+  private async _pickAppOnlyArtifact(release: SelfUpdateReleaseInfo) {
+    const a = release.appArtifact
+    if (!a || !a.sha256) {
+      return null
+    }
+
+    const flag = await ofs.promises
+      .readFile(path.join(app.getPath('userData'), APP_ONLY_UPDATE_FAILED_FLAG), 'utf8')
+      .catch(() => null)
+    if (isAppOnlyUpdateBlocked(flag, release.version)) {
+      this._context.logger.info(
+        `App-only update for ${release.version} failed before, using full package`
+      )
+      return null
+    }
+
+    return a
+  }
+
+  /** 返回 true 表示小更新包已下载校验完毕、等待退出后应用；false 表示应改走完整包 */
+  private async _tryAppOnlyUpdate(artifact: AkariReleaseArtifact, version: string, job: UpdateJob) {
+    try {
+      const downloadPath = await this._downloadUpdate(
+        artifact.downloadUrl,
+        artifact.fileName,
+        job,
+        false
+      )
+      const verified = await verifySha256(downloadPath, artifact.sha256!)
+      if (!verified.ok) {
+        await ofs.promises.rm(downloadPath, { force: true }).catch(() => {})
+        throw new Error(`App-only package SHA256 mismatch: ${verified.actual}`)
+      }
+      this._context.logger.info(`App-only update package SHA256 verified: ${verified.actual}`)
+      await this._spawnUpdaterOnQuit(downloadPath, version, job, 'app-only')
+      return true
+    } catch (error) {
+      if (this._isJobCanceled(job) || isUpdateCanceledError(error)) {
+        throw error
+      }
+
+      this._context.logger.warn('App-only update failed, falling back to full package', error)
+      return false
     }
   }
 
@@ -214,7 +276,12 @@ export class SelfUpdateExecutor {
     })
   }
 
-  private async _downloadUpdate(downloadUrl: string, filename: string, job: UpdateJob) {
+  private async _downloadUpdate(
+    downloadUrl: string,
+    filename: string,
+    job: UpdateJob,
+    reportErrors = true
+  ) {
     if (!shouldDownloadUpdateArchive()) {
       this._context.logger.info('Skip update archive download on unsupported platform', {
         platform: process.platform
@@ -247,9 +314,11 @@ export class SelfUpdateExecutor {
         throw createUpdateCanceledError()
       }
 
-      this._setDownloadFailed(0)
       logger.warn(`Failed to download update`, error)
-      ipc.sendEvent(namespace, 'error-download-update', formatError(error))
+      if (reportErrors) {
+        this._setDownloadFailed(0)
+        ipc.sendEvent(namespace, 'error-download-update', formatError(error))
+      }
       throw error
     }
 
@@ -334,8 +403,10 @@ export class SelfUpdateExecutor {
             state.setUpdateProgressInfo(null)
             ipc.sendEvent(namespace, 'cancel-download-update')
           } else {
-            this._setDownloadFailed(totalLength)
-            ipc.sendEvent(namespace, 'error-download-update', formatError(finalError))
+            if (reportErrors) {
+              this._setDownloadFailed(totalLength)
+              ipc.sendEvent(namespace, 'error-download-update', formatError(finalError))
+            }
             logger.warn(`Failed to download or write update file ${formatError(finalError)}`)
           }
 
@@ -355,7 +426,12 @@ export class SelfUpdateExecutor {
     return asyncTask
   }
 
-  private async _spawnUpdaterOnQuit(archivePath: string, newVersion: string, job: UpdateJob) {
+  private async _spawnUpdaterOnQuit(
+    archivePath: string,
+    newVersion: string,
+    job: UpdateJob,
+    kind: 'full' | 'app-only' = 'full'
+  ) {
     if (!shouldApplyDownloadedUpdate()) {
       this._context.logger.info('Skip update archive apply on unsupported platform', {
         platform: process.platform
@@ -369,18 +445,26 @@ export class SelfUpdateExecutor {
     }
 
     const { logger, appCommon, state } = this._context
-    const copiedExecutablePath = path.join(app.getPath('temp'), UPDATE_EXECUTABLE_NAME)
-
-    logger.info(
-      'Writing update executable',
-      updateExecutablePath.replace('app.asar', 'app.asar.unpacked'),
-      copiedExecutablePath
+    const copiedExecutablePath = path.join(
+      app.getPath('temp'),
+      kind === 'full' ? UPDATE_EXECUTABLE_NAME : APP_ONLY_UPDATE_SCRIPT_NAME
     )
 
-    await ofs.promises.copyFile(
-      updateExecutablePath.replace('app.asar', 'app.asar.unpacked'),
-      copiedExecutablePath
-    )
+    if (kind === 'full') {
+      logger.info(
+        'Writing update executable',
+        updateExecutablePath.replace('app.asar', 'app.asar.unpacked'),
+        copiedExecutablePath
+      )
+
+      await ofs.promises.copyFile(
+        updateExecutablePath.replace('app.asar', 'app.asar.unpacked'),
+        copiedExecutablePath
+      )
+    } else {
+      logger.info('Writing app-only update script', copiedExecutablePath)
+      await ofs.promises.writeFile(copiedExecutablePath, APP_ONLY_UPDATE_SCRIPT, 'utf8')
+    }
 
     if (this._isJobCanceled(job)) {
       await ofs.promises.rm(copiedExecutablePath, { force: true, recursive: true })
@@ -406,19 +490,40 @@ export class SelfUpdateExecutor {
     const updateOnQuitFn = async () => {
       // 1.6.59：先结束还在跑的 tasklist / powershell，免得它们占着安装目录
       stopAllHelpers()
-      const c = cp.spawn(
-        copiedExecutablePath,
-        createApplyUpdaterArguments({
-          locale: appCommon.settings.locale,
-          archivePath,
-          targetPath: appDir
-        }),
-        {
-          detached: true,
-          stdio: 'ignore',
-          cwd: app.getPath('temp')
-        }
-      )
+      const c =
+        kind === 'full'
+          ? cp.spawn(
+              copiedExecutablePath,
+              createApplyUpdaterArguments({
+                locale: appCommon.settings.locale,
+                archivePath,
+                targetPath: appDir
+              }),
+              {
+                detached: true,
+                stdio: 'ignore',
+                cwd: app.getPath('temp')
+              }
+            )
+          : cp.spawn(
+              'powershell.exe',
+              createAppOnlyUpdaterArguments({
+                scriptPath: copiedExecutablePath,
+                archivePath,
+                targetPath: appDir,
+                waitPid: process.pid,
+                executable: EXECUTABLE_NAME,
+                failFlagPath: path.join(app.getPath('userData'), APP_ONLY_UPDATE_FAILED_FLAG),
+                version: newVersion,
+                logFilePath: path.join(app.getPath('userData'), 'app-only-update.log')
+              }),
+              {
+                detached: true,
+                stdio: 'ignore',
+                windowsHide: true,
+                cwd: app.getPath('temp')
+              }
+            )
 
       logger.info(`Command: ${c.spawnargs.join(' ')}`)
 

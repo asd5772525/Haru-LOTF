@@ -8,6 +8,12 @@ export interface SelfUpdateReleaseInfo {
   isNew: boolean
   isUpdateSupported: boolean
   artifact: AkariReleaseArtifact | null
+
+  /**
+   * 1.6.62：只含 resources（app.asar 等）的小更新包，Electron 版本和当前一致时才有。
+   * 没有时走完整 7z 包
+   */
+  appArtifact?: AkariReleaseArtifact | null
 }
 
 /**

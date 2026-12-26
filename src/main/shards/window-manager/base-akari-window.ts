@@ -10,7 +10,7 @@ import {
   dialog,
   shell
 } from 'electron'
-import { comparer, runInAction } from 'mobx'
+import { comparer, observable, runInAction } from 'mobx'
 import EventEmitter from 'node:events'
 import path from 'node:path'
 import { z } from 'zod'
@@ -28,6 +28,12 @@ import { SettingSchema } from '../setting-factory'
 import { SetterSettingService } from '../setting-factory/setter-setting-service'
 import type { WindowManagerMainContext } from './context'
 import { repositionWindowIfInvisible } from './window-position-service'
+
+/** 1.6.62：这些阶段离对局还远，游戏内小窗可以先释放 */
+const AWAY_FROM_GAME_PHASES = new Set(['None', 'Lobby', 'Matchmaking', 'CheckedIntoTournament'])
+
+/** 1.6.62：离开对局多久后释放游戏内小窗（留出客户端重启、再来一局的余量） */
+export const GAME_WINDOW_RELEASE_DELAY_MS = 2 * 60 * 1000
 
 /**
  * 具备的一些基础属性
@@ -79,6 +85,12 @@ export interface AkariBaseWindowConfig<TSettings extends BaseAkariWindowBasicSet
    * BrowserWindow 选项
    */
   browserWindowOptions?: BrowserWindowConstructorOptions
+
+  /**
+   * 1.6.62：窗口隐藏超过这么久（毫秒）就销毁 BrowserWindow 释放渲染进程内存，
+   * 下次 show / showOrRestore 时自动重建。不设置则只隐藏不销毁（旧行为）
+   */
+  idleReleaseMs?: number
 }
 
 export interface BaseAkariWindowBasicSetting {
@@ -103,6 +115,13 @@ export abstract class BaseAkariWindow<
 
   protected _forceReadyTimerId: NodeJS.Timeout | null = null
   protected _trueClose = false
+
+  /**
+   * 1.6.62：渲染进程已释放（或按需创建尚未创建），下次显示时需要重建窗口
+   */
+  protected readonly _releasedBox = observable.box(false)
+  private _pendingShow: { inactive: boolean } | null = null
+  private _idleReleaseTimer: NodeJS.Timeout | null = null
 
   protected readonly _settingService: SetterSettingService<TSettings>
 
@@ -326,6 +345,8 @@ export abstract class BaseAkariWindow<
   protected _createWindow() {
     const { webPreferences, ...rest } = this._config.browserWindowOptions || {}
 
+    runInAction(() => this._releasedBox.set(false))
+
     this._window = new BrowserWindow({
       width: this._config.baseWidth,
       height: this._config.baseHeight,
@@ -497,11 +518,13 @@ export abstract class BaseAkariWindow<
     this._window.on('show', () => {
       this._logger.info(`BrowserWindow show (${this._namespace})`)
       runInAction(() => (this.state.show = true))
+      this._clearIdleReleaseTimer()
     })
 
     this._window.on('hide', () => {
       this._logger.info(`BrowserWindow hide (${this._namespace})`)
       runInAction(() => (this.state.show = false))
+      this._scheduleIdleRelease()
     })
 
     this._window.on('closed', () => {
@@ -639,10 +662,123 @@ export abstract class BaseAkariWindow<
     }
   }
 
+  /** 渲染进程是否处于已释放状态（下次显示时重建） */
+  get isReleased() {
+    return this._releasedBox.get()
+  }
+
+  /**
+   * 1.6.62：按需创建。窗口还没创建时只做标记，等第一次 show / showOrRestore 才真正创建
+   */
+  markReleased() {
+    if (!this._window || this._window.isDestroyed()) {
+      runInAction(() => this._releasedBox.set(true))
+    }
+  }
+
+  /**
+   * 1.6.62：销毁不可见的窗口以释放渲染进程内存，下次显示时自动重建。
+   * 用 destroy() 而不是 close()，不会触发 close 事件（主窗口的 close 会退出程序）
+   */
+  releaseRenderer(reason = 'idle', force = false) {
+    this._clearIdleReleaseTimer()
+    const w = this._window
+    if (!w || w.isDestroyed()) {
+      return
+    }
+
+    if (!force && w.isVisible() && !w.isMinimized()) {
+      return
+    }
+
+    if (!this.canReleaseRenderer()) {
+      return
+    }
+
+    this._logger.info(`Release renderer (${this._namespace}, ${reason})`)
+    runInAction(() => this._releasedBox.set(true))
+    this._pendingShow = null
+    w.destroy()
+  }
+
+  /** 子类可以覆盖：某些时候（比如有下载任务）不允许释放 */
+  protected canReleaseRenderer() {
+    return !this._context.shared.global.isReadyToQuit
+  }
+
+  protected _scheduleIdleRelease() {
+    const ms = this._config.idleReleaseMs
+    if (!ms) {
+      return
+    }
+
+    this._scheduleRelease(ms, 'idle')
+  }
+
+  /** 延迟释放；force 为 true 时即使窗口可见也释放（用于离开对局后的游戏内小窗） */
+  protected _scheduleRelease(ms: number, reason: string, force = false) {
+    this._clearIdleReleaseTimer()
+    this._idleReleaseTimer = setTimeout(() => {
+      this._idleReleaseTimer = null
+      const w = this._window
+      if (w && !w.isDestroyed() && (force || !w.isVisible())) {
+        this.releaseRenderer(reason, force)
+      }
+    }, ms)
+  }
+
+  /**
+   * 1.6.62：是否离对局还远（未连接客户端，或在大厅/排队），且没开云顶独立客户端。
+   * 游戏内小窗在这种时候可以释放，进入选人后再重建
+   */
+  protected _isAwayFromGame(): boolean {
+    if (this._windowManager.state?.tftClientRunning) {
+      return false
+    }
+
+    if (this._leagueClient.state?.connectionState !== 'connected') {
+      return true
+    }
+
+    const phase = this._leagueClient.data?.gameflow?.phase
+    return !phase || AWAY_FROM_GAME_PHASES.has(phase)
+  }
+
+  protected _clearIdleReleaseTimer() {
+    if (this._idleReleaseTimer) {
+      clearTimeout(this._idleReleaseTimer)
+      this._idleReleaseTimer = null
+    }
+  }
+
+  /**
+   * 显示前的检查：窗口已释放就重建并等 ready 后再显示。
+   * 返回 true 表示调用方不用再继续（没有窗口，或者正在等待重建完成）
+   */
+  private _deferShowIfNeeded(inactive: boolean) {
+    const w = this._window
+    if (!w || w.isDestroyed()) {
+      if (!this._releasedBox.get()) {
+        return true
+      }
+
+      this._pendingShow = { inactive }
+      this._createWindow()
+      return true
+    }
+
+    if (this._pendingShow && !this.state.ready) {
+      this._pendingShow = { inactive }
+      return true
+    }
+
+    return false
+  }
+
   // 以原生窗口的可见性为准（LeagueAkari 1311c20 / 9169a98，MIT）：state.show 只靠 show/hide 事件更新，
   // 最小化、被外部隐藏（如 elevate.exe 以 SW_HIDE 启动）时会和实际不一致，导致 show() 什么都不做
   showOrRestore(inactive = false) {
-    if (!this._window) {
+    if (this._deferShowIfNeeded(inactive) || !this._window) {
       return
     }
 
@@ -678,7 +814,7 @@ export abstract class BaseAkariWindow<
   }
 
   show(inactive = false) {
-    if (!this._window) {
+    if (this._deferShowIfNeeded(inactive) || !this._window) {
       return
     }
 
@@ -736,6 +872,12 @@ export abstract class BaseAkariWindow<
    * @param trueClose 否则为 hide
    */
   close(trueClose = false) {
+    if (trueClose) {
+      this._clearIdleReleaseTimer()
+      this._pendingShow = null
+      runInAction(() => this._releasedBox.set(false))
+    }
+
     if (this._window) {
       this._trueClose = trueClose
       this._window.close()
@@ -764,6 +906,11 @@ export abstract class BaseAkariWindow<
   }
 
   toggleMinimizedAndFocused() {
+    if (!this._window && this.isReleased) {
+      this.showOrRestore()
+      return
+    }
+
     if (this._window) {
       if (!this.state.show) {
         this._window.show()
@@ -829,9 +976,23 @@ export abstract class BaseAkariWindow<
 
     this._baseWindowIpcCall()
     this._baseWindowObservations()
+
+    // 1.6.62：重建完成后补上之前请求的显示
+    this._context.mobxUtils.reaction(
+      () => this.state.ready,
+      (ready) => {
+        if (ready && this._pendingShow) {
+          const { inactive } = this._pendingShow
+          this._pendingShow = null
+          this.showOrRestore(inactive)
+        }
+      }
+    )
   }
 
   async onDispose() {
+    this._clearIdleReleaseTimer()
+
     if (this._forceReadyTimerId) {
       clearTimeout(this._forceReadyTimerId)
       this._forceReadyTimerId = null

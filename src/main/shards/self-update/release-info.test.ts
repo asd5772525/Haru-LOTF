@@ -70,7 +70,8 @@ describe('self-update release info', () => {
       description: 'Release notes',
       isNew: true,
       isUpdateSupported: true,
-      artifact: release.artifacts[0]
+      artifact: release.artifacts[0],
+      appArtifact: null
     })
     expect(releaseInfo?.artifact).toBe(release.artifacts[0])
   })
@@ -85,7 +86,8 @@ describe('self-update release info', () => {
       description: 'Release notes',
       isNew: false,
       isUpdateSupported: false,
-      artifact: null
+      artifact: null,
+      appArtifact: null
     })
   })
 

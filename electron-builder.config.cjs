@@ -82,7 +82,11 @@ module.exports = {
     artifactName: 'haru-lotf-setup-${version}.${ext}'
   },
   asar: true,
-  electronFuses: { enableEmbeddedAsarIntegrityValidation: true },
+  // 1.6.62：关闭 asar 完整性校验。开着时 exe 里记录了 app.asar 的哈希，只替换 app.asar 的小更新包
+  // 会让程序启动即崩溃。本程序没有代码签名，能改 app.asar 的人同样能换掉 exe，这项校验实际防护有限。
+  electronFuses: { enableEmbeddedAsarIntegrityValidation: false },
+  // 1.6.62：安装包和 7z 用最高压缩（打包慢一些，下载小一些）
+  compression: 'maximum',
   npmRebuild: false,
   publish: null
 }

@@ -230,12 +230,24 @@ jobs:
           console.log('installer', setup)
           NODE
 
+      # 1.6.62：小更新包，只含 resources（app.asar 等）。Electron 版本没变时，软件内更新只下载这个；
+      # 文件名带 Electron 版本号，版本不一致的旧客户端会自动改用完整 7z 包
+      - name: App-only update package
+        shell: bash
+        run: |
+          ver=$(node -p "require('./package.json').version")
+          ev=$(node -p "require('electron/package.json').version")
+          test -f dist/win-unpacked/resources/app.asar
+          tar -czf "dist/haru-lotf-win-x64-${ver}-app-electron${ev}.tar.gz" -C dist/win-unpacked resources
+          ls -la dist/*.tar.gz
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: windows-x64
           path: |
             dist/*.7z
+            dist/*.tar.gz
             dist/haru-lotf-setup-*.exe
           if-no-files-found: error
           retention-days: 14
@@ -271,5 +283,6 @@ jobs:
           files: |
             dist/haru-lotf-setup-*.exe
             dist/*.7z
+            dist/*.tar.gz
             dist/release-notes.md
           fail_on_unmatched_files: true

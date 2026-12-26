@@ -485,7 +485,7 @@ import {
   SubtractCircle16Regular as SubtractCircle16RegularIcon
 } from '@vicons/fluent'
 import { useTranslation } from 'i18next-vue'
-import _ from 'lodash'
+import isEqual from 'lodash/isEqual'
 import {
   NButton,
   NIcon,
@@ -843,13 +843,13 @@ const isRunesUnchanged = computed(() => {
 
   if (currentConfig.value === 'runes') {
     if (currentType.value === 'ranked') {
-      return _.isEqual(
+      return isEqual(
         tempEditingRunes.value,
         acs.settings.runesV2[selectedId.value]?.[`${currentType.value}-${currentPosition.value}`] ||
           null
       )
     } else {
-      return _.isEqual(
+      return isEqual(
         tempEditingRunes.value,
         acs.settings.runesV2[selectedId.value]?.[currentType.value] || null
       )
@@ -874,14 +874,14 @@ const isSpellsUnchanged = computed(() => {
 
   if (currentConfig.value === 'spells') {
     if (currentType.value === 'ranked') {
-      return _.isEqual(
+      return isEqual(
         tempEditingSpells.value,
         acs.settings.summonerSpells[selectedId.value]?.[
           `${currentType.value}-${currentPosition.value}`
         ] || null
       )
     } else {
-      return _.isEqual(
+      return isEqual(
         tempEditingSpells.value,
         acs.settings.summonerSpells[selectedId.value]?.[currentType.value] || null
       )

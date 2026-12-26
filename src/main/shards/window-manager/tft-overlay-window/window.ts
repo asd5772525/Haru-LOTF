@@ -84,7 +84,9 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
         autoHideMenuBar: true,
         backgroundColor: '#00000000',
         titleBarStyle: 'hidden'
-      }
+      },
+      // 1.6.62：隐藏 5 分钟后释放渲染进程，下次打开时重建
+      idleReleaseMs: 5 * 60 * 1000
     })
 
     this.shortcutTargetId = `${this._namespace}/show`
@@ -143,7 +145,8 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
     if (!this._preBenchSize) this._preBenchSize = { width: cw, height: ch }
     const width = Math.min(this._preBenchSize.width, 300)
     const h = Math.max(80, Math.min(520, Math.round(height)))
-    if (cw !== width || ch !== h) w.setContentSize(Math.max(AkariTftOverlayWindow.MIN_WIDTH, width), h)
+    if (cw !== width || ch !== h)
+      w.setContentSize(Math.max(AkariTftOverlayWindow.MIN_WIDTH, width), h)
   }
 
   /** 窗口还没准备好时，准备好后要显示 */
@@ -250,7 +253,12 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
       this._logger.info('No lineups to cycle (no favorites / my lineups)')
       const cur = this.settings.lineup
       // 小窗里提示一下「没有可切换的阵容」
-      if (cur) void this._settingService.set('lineup', { ...cur, cycledAt: Date.now(), cycleKind: undefined })
+      if (cur)
+        void this._settingService.set('lineup', {
+          ...cur,
+          cycledAt: Date.now(),
+          cycleKind: undefined
+        })
       this.open()
       return
     }
@@ -331,7 +339,8 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
         const lc = this._leagueClient.data.gameflow
         const queue = lc.session?.gameData?.queue
         const isTft = queue?.gameMode === 'TFT' || /TFT/i.test(String(queue?.type ?? ''))
-        const inGame = lc.phase === 'InProgress' || lc.phase === 'GameStart' || lc.phase === 'Reconnect'
+        const inGame =
+          lc.phase === 'InProgress' || lc.phase === 'GameStart' || lc.phase === 'Reconnect'
         return inGame && isTft
       },
       (inTftGame) => {
@@ -352,7 +361,8 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
         const lc = this._leagueClient.data.gameflow
         const mode = lc.session?.gameData?.queue?.gameMode
         const isAram = mode === 'ARAM' || mode === 'KIWI'
-        const inGame = lc.phase === 'InProgress' || lc.phase === 'GameStart' || lc.phase === 'Reconnect'
+        const inGame =
+          lc.phase === 'InProgress' || lc.phase === 'GameStart' || lc.phase === 'Reconnect'
         return inGame && isAram
       },
       (inAramGame) => {
@@ -362,7 +372,12 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
           // 收起的一行放不下海克斯列表
           if (!this.settings.expanded) void this.setExpanded(true)
           this.open()
-        } else if (this._window && !this._window.isDestroyed() && this._window.isVisible() && this.settings.aramAugments) {
+        } else if (
+          this._window &&
+          !this._window.isDestroyed() &&
+          this._window.isVisible() &&
+          this.settings.aramAugments
+        ) {
           this.hide()
         }
       }
@@ -374,7 +389,11 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
       () => {
         const lc = this._leagueClient.data.gameflow
         const mode = lc.session?.gameData?.queue?.gameMode
-        return lc.phase === 'ChampSelect' && (mode === 'ARAM' || mode === 'KIWI') && !!this.settings.aramBench
+        return (
+          lc.phase === 'ChampSelect' &&
+          (mode === 'ARAM' || mode === 'KIWI') &&
+          !!this.settings.aramBench
+        )
       },
       (show) => {
         if (show) {
@@ -385,7 +404,8 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
         } else if (openedForBench) {
           openedForBench = false
           const lc = this._leagueClient.data.gameflow
-          const inGame = lc.phase === 'InProgress' || lc.phase === 'GameStart' || lc.phase === 'Reconnect'
+          const inGame =
+            lc.phase === 'InProgress' || lc.phase === 'GameStart' || lc.phase === 'Reconnect'
           if (inGame && this.settings.aramAugments) return
           if (this._window && !this._window.isDestroyed() && this._window.isVisible()) this.hide()
         }
@@ -447,7 +467,9 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
       await this._settingService.set('collapsedSize', null)
       await this._settingService.set('expandedSize', null)
       await this._settingService.set('layoutRev', AkariTftOverlayWindow.LAYOUT_REV)
-      const width = this.settings.expanded ? AkariTftOverlayWindow.EXPANDED_WIDTH : AkariTftOverlayWindow.BASE_WIDTH
+      const width = this.settings.expanded
+        ? AkariTftOverlayWindow.EXPANDED_WIDTH
+        : AkariTftOverlayWindow.BASE_WIDTH
       const height = this.settings.expanded
         ? AkariTftOverlayWindow.EXPANDED_HEIGHT
         : AkariTftOverlayWindow.BASE_HEIGHT

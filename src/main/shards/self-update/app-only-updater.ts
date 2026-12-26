@@ -1,0 +1,133 @@
+/**
+ * 1.6.62：小更新包（只含 resources 目录）的应用脚本。
+ *
+ * akari-updater.exe 的 apply 会用压缩包内容整体替换安装目录，没法只换一部分，
+ * 所以小更新包由这段 PowerShell 在程序退出后执行：
+ *   1. 等主进程及安装目录下的所有进程退出
+ *   2. 用系统自带的 tar.exe（Windows 10 1803+）解压到安装目录下的临时目录
+ *   3. 把 resources 改名为备份，再把新的 resources 改名过去（同盘改名，近似原子）
+ *   4. 失败就恢复旧的 resources，并写失败标记，下次这个版本改走完整 7z 包
+ *   5. 无论成败都重新启动程序
+ *
+ * 脚本只用 ASCII，避免 PowerShell 5.1 按系统代码页读取时乱码。
+ */
+export const APP_ONLY_UPDATE_SCRIPT = String.raw`param(
+  [Parameter(Mandatory = $true)][string]$Archive,
+  [Parameter(Mandatory = $true)][string]$Target,
+  [Parameter(Mandatory = $true)][int]$WaitPid,
+  [Parameter(Mandatory = $true)][string]$Exe,
+  [Parameter(Mandatory = $true)][string]$FailFlag,
+  [Parameter(Mandatory = $true)][string]$Version,
+  [Parameter(Mandatory = $true)][string]$LogFile
+)
+
+$ErrorActionPreference = 'Stop'
+
+function Write-Log([string]$Message) {
+  try {
+    Add-Content -LiteralPath $LogFile -Value ('[{0}] {1}' -f (Get-Date -Format o), $Message) -Encoding UTF8
+  } catch {}
+}
+
+$resources = Join-Path $Target 'resources'
+$staging = Join-Path $Target '.haru-update-staging'
+$old = Join-Path $Target '.haru-update-old-resources'
+$exePath = Join-Path $Target $Exe
+$swapped = $false
+
+try {
+  Write-Log "app-only update to $Version started"
+
+  try { Wait-Process -Id $WaitPid -Timeout 60 -ErrorAction SilentlyContinue } catch {}
+
+  for ($i = 0; $i -lt 60; $i++) {
+    $busy = Get-Process -ErrorAction SilentlyContinue | Where-Object {
+      $_.Path -and $_.Path.StartsWith($Target, [System.StringComparison]::OrdinalIgnoreCase)
+    }
+    if (-not $busy) { break }
+    Start-Sleep -Milliseconds 500
+  }
+
+  if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
+  if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
+  New-Item -ItemType Directory -Path $staging | Out-Null
+
+  $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+  if (-not (Test-Path -LiteralPath $tar)) { throw 'tar.exe not found' }
+  & $tar -xzf $Archive -C $staging
+  if ($LASTEXITCODE -ne 0) { throw "tar exited with code $LASTEXITCODE" }
+
+  $newResources = Join-Path $staging 'resources'
+  if (-not (Test-Path -LiteralPath (Join-Path $newResources 'app.asar'))) {
+    throw 'app.asar not found in update package'
+  }
+
+  Move-Item -LiteralPath $resources -Destination $old
+  $swapped = $true
+  Move-Item -LiteralPath $newResources -Destination $resources
+  $swapped = $false
+
+  Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue
+  Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
+  Remove-Item -LiteralPath $Archive -Force -ErrorAction SilentlyContinue
+  Remove-Item -LiteralPath $FailFlag -Force -ErrorAction SilentlyContinue
+  Write-Log 'app-only update applied'
+} catch {
+  Write-Log ('app-only update failed: ' + $_)
+  if ($swapped -and (Test-Path -LiteralPath $old) -and -not (Test-Path -LiteralPath $resources)) {
+    try {
+      Move-Item -LiteralPath $old -Destination $resources
+      Write-Log 'old resources restored'
+    } catch {
+      Write-Log ('failed to restore old resources: ' + $_)
+    }
+  }
+  try { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue } catch {}
+  try { Set-Content -LiteralPath $FailFlag -Value $Version -Encoding ASCII } catch {}
+}
+
+try { Start-Process -FilePath $exePath } catch { Write-Log ('failed to launch: ' + $_) }
+`
+
+export interface AppOnlyUpdaterArgumentsOptions {
+  scriptPath: string
+  archivePath: string
+  targetPath: string
+  waitPid: number
+  executable: string
+  failFlagPath: string
+  version: string
+  logFilePath: string
+}
+
+export function createAppOnlyUpdaterArguments(o: AppOnlyUpdaterArgumentsOptions) {
+  return [
+    '-NoProfile',
+    '-NonInteractive',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-WindowStyle',
+    'Hidden',
+    '-File',
+    o.scriptPath,
+    '-Archive',
+    o.archivePath,
+    '-Target',
+    o.targetPath,
+    '-WaitPid',
+    String(o.waitPid),
+    '-Exe',
+    o.executable,
+    '-FailFlag',
+    o.failFlagPath,
+    '-Version',
+    o.version,
+    '-LogFile',
+    o.logFilePath
+  ]
+}
+
+/** 失败标记里记录的版本号和要更新的版本一致时，不再用小更新包 */
+export function isAppOnlyUpdateBlocked(flagContent: string | null, version: string) {
+  return flagContent !== null && flagContent.trim() === version
+}

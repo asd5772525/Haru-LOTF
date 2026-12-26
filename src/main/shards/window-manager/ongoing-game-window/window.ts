@@ -5,7 +5,7 @@ import icon from '@resources/HARU_ICON.ico?asset&asarUnpack'
 import { comparer } from 'mobx'
 import { z } from 'zod'
 
-import { BaseAkariWindow } from '../base-akari-window'
+import { BaseAkariWindow, GAME_WINDOW_RELEASE_DELAY_MS } from '../base-akari-window'
 import type { WindowManagerMainContext } from '../context'
 import { OngoingGameWindowSettings, OngoingGameWindowState } from './state'
 
@@ -78,14 +78,28 @@ export class AkariOngoingGameWindow extends BaseAkariWindow<
     }
 
     this._mobxUtils.reaction(
-      () => [this.settings.enabled, this._windowManager.state.isManagerFinishedInit],
-      ([enabled, finishedInit]) => {
+      () => [
+        this.settings.enabled,
+        this._windowManager.state.isManagerFinishedInit,
+        this._isAwayFromGame()
+      ],
+      ([enabled, finishedInit, away]) => {
         if (!finishedInit) {
           return
         }
 
         if (enabled && NATIVE_SUPPORT.nativeInput.available) {
-          this.createWindow()
+          // 1.6.62：只在对局附近保留窗口；离开对局 2 分钟后释放，进入选人再重建
+          if (away) {
+            if (this._window) {
+              this._scheduleRelease(GAME_WINDOW_RELEASE_DELAY_MS, 'away-from-game', true)
+            } else {
+              this.markReleased()
+            }
+          } else {
+            this._clearIdleReleaseTimer()
+            this.createWindow()
+          }
         } else {
           this.close(true)
         }

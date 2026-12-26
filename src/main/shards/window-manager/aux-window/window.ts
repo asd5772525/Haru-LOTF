@@ -46,8 +46,14 @@ export class AkariAuxWindow extends BaseAkariWindow<AuxWindowState, AuxWindowSet
         fullscreenable: false,
         maximizable: false,
         titleBarStyle: 'hidden',
-        trafficLightPosition: { x: 8, y: 8 }
-      }
+        trafficLightPosition: { x: 8, y: 8 },
+        webPreferences: {
+          // 1.6.62：Mini 窗口只是界面，隐藏/被遮挡时允许节流
+          backgroundThrottling: true
+        }
+      },
+      // 1.6.62：隐藏 5 分钟后释放渲染进程
+      idleReleaseMs: 5 * 60 * 1000
     })
   }
 
@@ -57,7 +63,8 @@ export class AkariAuxWindow extends BaseAkariWindow<AuxWindowState, AuxWindowSet
         return 'ignore'
       }
 
-      if (!this.state.ready) {
+      // 1.6.62：窗口按需创建 / 闲置释放后 ready 为 false，此时仍按阶段决定是否弹出（弹出时自动重建）
+      if (!this.state.ready && !this.isReleased) {
         return 'ignore'
       }
 
@@ -108,7 +115,8 @@ export class AkariAuxWindow extends BaseAkariWindow<AuxWindowState, AuxWindowSet
         }
 
         if (enabled) {
-          this.createWindow()
+          // 1.6.62：不在启动时创建，第一次需要显示时再创建
+          this.markReleased()
         } else {
           this.close(true)
         }

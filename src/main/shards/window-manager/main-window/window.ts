@@ -19,6 +19,12 @@ export class AkariMainWindow extends BaseAkariWindow<MainWindowState, MainWindow
 
   private _nextCloseAction: string | null = null
 
+  /** 1.6.62：客户端连上时在后台静默重建主窗口（不弹出），让主窗口里的自动功能继续工作 */
+  private _silentRecreate = false
+
+  /** 1.6.62：主窗口隐藏到托盘 10 分钟后，若客户端未连接，释放渲染进程 */
+  static readonly IDLE_RELEASE_MS = 10 * 60 * 1000
+
   constructor(_context: WindowManagerMainContext) {
     const state = new MainWindowState()
     const settings = new MainWindowSettings()
@@ -50,7 +56,8 @@ export class AkariMainWindow extends BaseAkariWindow<MainWindowState, MainWindow
           x: 4,
           y: 12
         }
-      }
+      },
+      idleReleaseMs: AkariMainWindow.IDLE_RELEASE_MS
     })
   }
 
@@ -61,6 +68,11 @@ export class AkariMainWindow extends BaseAkariWindow<MainWindowState, MainWindow
       () => this.state.ready,
       (ready) => {
         if (ready) {
+          if (this._silentRecreate) {
+            this._silentRecreate = false
+            return
+          }
+
           this.showOrRestore()
           if (!handledElevatedRelaunch && wasRelaunchedAsAdministrator()) {
             handledElevatedRelaunch = true
@@ -109,6 +121,54 @@ export class AkariMainWindow extends BaseAkariWindow<MainWindowState, MainWindow
         }
       }
     )
+  }
+
+  /**
+   * 1.6.62：主窗口里有选人自动配装、对局自动跳转等功能跑在渲染进程，
+   * 所以只在客户端未连接时释放；客户端连上后在后台静默重建
+   */
+  private _watchRendererRelease() {
+    this._mobxUtils.reaction(
+      () => this._leagueClient.state.connectionState,
+      (state) => {
+        if (state === 'connected') {
+          this._clearIdleReleaseTimer()
+          if (this.isReleased) {
+            this._logger.info('League client connected, recreating main window in background')
+            this._silentRecreate = true
+            this.createWindow()
+          }
+        } else if (this._window && !this._window.isDestroyed() && !this._window.isVisible()) {
+          this._scheduleIdleRelease()
+        }
+      }
+    )
+  }
+
+  protected override canReleaseRenderer() {
+    if (!super.canReleaseRenderer()) {
+      return false
+    }
+
+    if (this._leagueClient.state.connectionState === 'connected') {
+      return false
+    }
+
+    if (this._context.selfUpdate.state.updateProgressInfo) {
+      return false
+    }
+
+    return !this._windowManager.state.downloadTasks.some((t) => t.state === 'progressing')
+  }
+
+  override showOrRestore(inactive = false) {
+    this._silentRecreate = false
+    super.showOrRestore(inactive)
+  }
+
+  override show(inactive = false) {
+    this._silentRecreate = false
+    super.show(inactive)
   }
 
   private _registerMainWindowIpcHandlers() {
@@ -175,6 +235,7 @@ export class AkariMainWindow extends BaseAkariWindow<MainWindowState, MainWindow
     await super.onInit()
 
     this._watchMainWindow()
+    this._watchRendererRelease()
     this._registerMainWindowIpcHandlers()
   }
 }

@@ -72,7 +72,8 @@ export class SelfUpdateMain implements IAkariShardInitDispose {
       () =>
         resolveSelfUpdateReleaseInfo(this._akariApi.state.latestRelease, app.getVersion(), {
           platform: process.platform,
-          arch: process.arch
+          arch: process.arch,
+          electronVersion: process.versions.electron
         }),
       shouldRunSelfUpdateLifecycle()
     )

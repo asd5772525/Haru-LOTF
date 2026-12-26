@@ -1,4 +1,6 @@
-import _ from 'lodash'
+import isObject from 'lodash/isObject'
+import lodashSet from 'lodash/set'
+import lodashUnset from 'lodash/unset'
 import { markRaw } from 'vue'
 
 import { PINIA_MOBX_UTILS_MAIN_NAMESPACE, type PiniaMobxUtilsRendererContext } from './context'
@@ -16,9 +18,9 @@ export class PiniaStateSync {
       `update-state-prop/${namespace}:${stateId}`,
       (path, value, { action, raw }) => {
         if (action === 'update' || action === 'create') {
-          _.set(store, path, _.isObject(value) ? (raw ? markRaw(value) : value) : value)
+          lodashSet(store, path, isObject(value) ? (raw ? markRaw(value) : value) : value)
         } else if (action === 'delete') {
-          _.unset(store, path)
+          lodashUnset(store, path)
         }
       }
     )
@@ -32,7 +34,7 @@ export class PiniaStateSync {
       )
 
     Object.entries(initial).forEach(([key, { value, config }]) => {
-      _.set(store, key, _.isObject(value) ? (config.raw ? markRaw(value) : value) : value)
+      lodashSet(store, key, isObject(value) ? (config.raw ? markRaw(value) : value) : value)
     })
   }
 }

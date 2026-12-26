@@ -42,7 +42,10 @@ interface GithubRelease {
   assets?: GithubAsset[]
 }
 
-/** GitHub Release → Akari 自更新使用的结构；只认 Windows x64 的 .7z 包 */
+/** 1.6.62：只含 resources 的小更新包，文件名形如 haru-lotf-win-x64-1.6.62-app-electron41.9.2.tar.gz */
+export const APP_ONLY_ARTIFACT_RE = /-app-electron(\d+\.\d+\.\d+)\.tar\.gz$/i
+
+/** GitHub Release → Akari 自更新使用的结构；认 Windows x64 的 .7z 完整包和 .tar.gz 小更新包 */
 export function githubReleaseToAkariRelease(release: GithubRelease): AkariRelease {
   const version = release.tag_name.replace(/^v/i, '')
   const assets = release.assets ?? []
@@ -52,7 +55,7 @@ export function githubReleaseToAkariRelease(release: GithubRelease): AkariReleas
     publishedAt: release.published_at ?? release.created_at ?? new Date(0).toISOString(),
     description: release.body ?? '',
     artifacts: assets
-      .filter((a) => a.name.toLowerCase().endsWith('.7z'))
+      .filter((a) => a.name.toLowerCase().endsWith('.7z') || APP_ONLY_ARTIFACT_RE.test(a.name))
       .map((a) => {
         const sha = a.digest?.startsWith('sha256:') ? a.digest.slice('sha256:'.length) : null
         return {
@@ -60,7 +63,9 @@ export function githubReleaseToAkariRelease(release: GithubRelease): AkariReleas
           arch: 'x64',
           fileName: a.name,
           size: a.size,
-          contentType: 'application/x-7z-compressed',
+          contentType: a.name.toLowerCase().endsWith('.7z')
+            ? 'application/x-7z-compressed'
+            : 'application/gzip',
           sha256: sha,
           downloadUrl: a.browser_download_url
         }

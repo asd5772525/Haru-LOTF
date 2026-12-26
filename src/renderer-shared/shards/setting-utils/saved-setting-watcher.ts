@@ -1,5 +1,6 @@
 import type { Paths } from '@shared/utils/types'
-import _ from 'lodash'
+import lodashGet from 'lodash/get'
+import lodashSet from 'lodash/set'
 import { WatchOptions, toRaw, watch } from 'vue'
 
 import type { SettingUtilsRenderer } from '.'
@@ -43,11 +44,11 @@ export class SavedSettingWatcher {
     const value = await this._settingUtils.get(
       namespace,
       savePropKey ? savePropKey : propKey,
-      _.get(object, propKey)
+      lodashGet(object, propKey)
     )
-    _.set(object, propKey, value)
+    lodashSet(object, propKey, value)
     const stopHandle = watch(
-      () => _.get(object, propKey),
+      () => lodashGet(object, propKey),
       (value) => {
         this._settingUtils.set(namespace, savePropKey ? savePropKey : propKey, toRaw(value))
       },
