@@ -1,30 +1,5 @@
 <template>
   <div class="flex flex-col gap-6">
-    <h4 class="settings-group-title">主窗口</h4>
-    <SettingsSection>
-      <SettingsRow
-        data-sid="win.commandBarHotkey"
-        label="命令栏快捷键"
-        label-description="顶栏命令栏常驻，直接点就能用；在主窗口里按这个键也能把光标放进去。点输入框后按下想要的组合键，清空 = 不用快捷键"
-        :label-width="400"
-      >
-        <div class="flex items-center gap-2">
-          <input
-            class="hotkey-input"
-            readonly
-            :value="recordingHotkey ? '请按组合键…' : commandBarHotkey || '未设置'"
-            @focus="recordingHotkey = true"
-            @blur="recordingHotkey = false"
-            @keydown.prevent="onHotkeyKeydown"
-          />
-          <NButton v-if="commandBarHotkey" size="tiny" quaternary @click="commandBarHotkey = ''">清空</NButton>
-          <NButton v-if="commandBarHotkey !== 'Ctrl+K'" size="tiny" quaternary @click="commandBarHotkey = 'Ctrl+K'">
-            恢复 Ctrl+K
-          </NButton>
-        </div>
-      </SettingsRow>
-    </SettingsSection>
-
     <h4 class="settings-group-title">大厅助手</h4>
     <SettingsSection footer="大厅 / 选人时贴在客户端旁边的小窗（替补席胜率、皮肤设置器）。和云顶的「置顶小窗」不是一个窗口，后者在「云顶」页签。">
       <SettingsRow data-sid="win.auxEnabled" label="启用大厅助手小窗" :label-width="400">
@@ -269,30 +244,13 @@ import {
 } from '@renderer-shared/shards/window-manager/store'
 import { useTranslation } from 'i18next-vue'
 import { NButton, NRadio, NRadioGroup, NSlider, NSwitch } from 'naive-ui'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 
 import ShortcutSelector from '@main-window/components/ShortcutSelector.vue'
-import { commandBarHotkey } from '@main-window/composables/haru-prefs'
-import { hotkeyFromEvent } from '@shared/haru/command-bar'
 
 import SettingsAdvanced from '../SettingsAdvanced.vue'
 
 const { t } = useTranslation()
-
-// 1.6.63：录命令栏快捷键（Esc 取消，Backspace / Delete 清空）
-const recordingHotkey = ref(false)
-const onHotkeyKeydown = (e: KeyboardEvent) => {
-  const el = e.target as HTMLInputElement
-  if (e.key === 'Escape') return el.blur()
-  if (e.key === 'Backspace' || e.key === 'Delete') {
-    commandBarHotkey.value = ''
-    return el.blur()
-  }
-  const k = hotkeyFromEvent(e)
-  if (!k) return
-  commandBarHotkey.value = k
-  el.blur()
-}
 const as = useAppCommonStore()
 const aws = useAuxWindowStore()
 const ogws = useOngoingGameWindowStore()
@@ -310,22 +268,3 @@ const overlayShortcutDesc = computed(() => {
   return `默认 Alt + Shift + T${backend}`
 })
 </script>
-
-<style scoped>
-.hotkey-input {
-  width: 140px;
-  height: 24px;
-  padding: 0 8px;
-  border: 1px solid rgba(212, 175, 55, 0.3);
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.04);
-  color: #ece6d6;
-  font-family: Consolas, 'Cascadia Mono', monospace;
-  font-size: 12px;
-  outline: none;
-  cursor: pointer;
-}
-.hotkey-input:focus {
-  border-color: var(--la-teal, #3fd0c2);
-}
-</style>

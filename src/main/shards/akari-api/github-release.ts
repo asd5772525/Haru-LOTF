@@ -126,22 +126,43 @@ export function parseExpandedAssets(html: string, tag: string, repo = UPDATE_GIT
   return result
 }
 
-/** 网页方式拿到的信息 → 与 API 相同的结构（发布说明来自 release-notes.md 资产；没有 SHA256，大小另行获取） */
+/** 1.6.64：CI 随 Release 上传的校验文件名（sha256sum 格式：「<hex>  <文件名>」每行一个） */
+export const SHA256SUMS_ASSET = 'SHA256SUMS.txt'
+
+/** 解析 sha256sum 输出；文件名前可带 `*`（二进制模式） */
+export function parseSha256Sums(text: string) {
+  const map = new Map<string, string>()
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$/.exec(line.trim())
+    if (m) map.set(m[2], m[1].toLowerCase())
+  }
+  return map
+}
+
+/**
+ * 网页方式拿到的信息 → 与 API 相同的结构（发布说明来自 release-notes.md 资产，大小另行获取）。
+ * 1.6.64：SHA256 来自 SHA256SUMS.txt 资产；原来网页方式没有校验值，
+ * 而 1.6.61 起缺校验值拒绝更新，所以 API 被限流时在线更新必定失败。
+ */
 export function webReleaseToGithubRelease(
   tag: string,
   assets: { name: string; url: string; size: number }[],
-  body = ''
+  body = '',
+  sums: Map<string, string> = new Map()
 ): GithubRelease {
   return {
     tag_name: tag,
     body,
     published_at: null,
-    assets: assets.map((a) => ({
-      name: a.name,
-      size: a.size,
-      content_type: 'application/octet-stream',
-      browser_download_url: a.url,
-      digest: null
-    }))
+    assets: assets.map((a) => {
+      const sha = sums.get(a.name)
+      return {
+        name: a.name,
+        size: a.size,
+        content_type: 'application/octet-stream',
+        browser_download_url: a.url,
+        digest: sha ? `sha256:${sha}` : null
+      }
+    })
   }
 }

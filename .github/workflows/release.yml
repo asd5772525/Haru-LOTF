@@ -241,6 +241,14 @@ jobs:
           tar -czf "dist/haru-lotf-win-x64-${ver}-app-electron${ev}.tar.gz" -C dist/win-unpacked resources
           ls -la dist/*.tar.gz
 
+      # 1.6.64：校验文件。GitHub API 被限流时客户端改读网页，网页上没有 digest，靠这个拿 SHA256
+      - name: SHA256SUMS
+        shell: bash
+        run: |
+          cd dist
+          sha256sum haru-lotf-win-x64-*.7z haru-lotf-win-x64-*.tar.gz haru-lotf-setup-*.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
@@ -249,6 +257,7 @@ jobs:
             dist/*.7z
             dist/*.tar.gz
             dist/haru-lotf-setup-*.exe
+            dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
 
@@ -284,5 +293,6 @@ jobs:
             dist/haru-lotf-setup-*.exe
             dist/*.7z
             dist/*.tar.gz
+            dist/SHA256SUMS.txt
             dist/release-notes.md
           fail_on_unmatched_files: true

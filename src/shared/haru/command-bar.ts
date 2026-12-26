@@ -59,39 +59,3 @@ export function asSummonerQuery(query: string): string | null {
   if (i <= 0 || i === q.length - 1) return null
   return q
 }
-
-/** 快捷键字符串：Ctrl+K / Alt+Space / Ctrl+Shift+F；空串 = 不用快捷键 */
-export function matchHotkey(
-  hotkey: string,
-  e: { key: string; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean }
-): boolean {
-  const parts = hotkey
-    .split('+')
-    .map((p) => p.trim().toLowerCase())
-    .filter(Boolean)
-  if (!parts.length) return false
-  const key = parts[parts.length - 1]
-  const mods = new Set(parts.slice(0, -1))
-  const k = e.key.toLowerCase() === ' ' ? 'space' : e.key.toLowerCase()
-  return (
-    k === key &&
-    e.ctrlKey === mods.has('ctrl') &&
-    e.altKey === mods.has('alt') &&
-    e.shiftKey === mods.has('shift') &&
-    e.metaKey === (mods.has('meta') || mods.has('win'))
-  )
-}
-
-/** 把按键事件转成快捷键字符串（设置里录入用）；只按了修饰键时返回 null */
-export function hotkeyFromEvent(e: {
-  key: string
-  ctrlKey: boolean
-  altKey: boolean
-  shiftKey: boolean
-}): string | null {
-  if (['control', 'alt', 'shift', 'meta'].includes(e.key.toLowerCase())) return null
-  const k = e.key === ' ' ? 'Space' : e.key.length === 1 ? e.key.toUpperCase() : e.key
-  return [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', k]
-    .filter(Boolean)
-    .join('+')
-}

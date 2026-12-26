@@ -3,6 +3,8 @@ import axios from 'axios'
 
 import type { AkariApiMainContext } from './context'
 import {
+  APP_ONLY_ARTIFACT_RE,
+  SHA256SUMS_ASSET,
   UPDATE_GITHUB_REPO,
   expandedAssetsUrl,
   githubReleaseToAkariRelease,
@@ -10,6 +12,7 @@ import {
   latestReleaseApiUrl,
   latestReleasePageUrl,
   parseExpandedAssets,
+  parseSha256Sums,
   parseTagFromReleaseUrl,
   webReleaseToGithubRelease
 } from './github-release'
@@ -94,16 +97,37 @@ export class AkariApiReleaseLoader {
     const notes = parsed.find((a) => a.name.toLowerCase() === 'release-notes.md')
     if (notes) {
       try {
-        const r = await axios.get<string>(notes.url, { timeout: 10000, responseType: 'text', maxRedirects: 5 })
+        const r = await axios.get<string>(notes.url, {
+          timeout: 10000,
+          responseType: 'text',
+          maxRedirects: 5
+        })
         body = typeof r.data === 'string' ? r.data.slice(0, 20000) : ''
       } catch {
         // 拿不到说明不影响更新
       }
     }
 
+    // 1.6.64：校验值（CI 上传的 SHA256SUMS.txt），没有它在线更新会因缺校验值被拒
+    let sums = new Map<string, string>()
+    const sumsAsset = parsed.find((a) => a.name === SHA256SUMS_ASSET)
+    if (sumsAsset) {
+      try {
+        const r = await axios.get<string>(sumsAsset.url, {
+          timeout: 10000,
+          responseType: 'text',
+          maxRedirects: 5
+        })
+        sums = parseSha256Sums(typeof r.data === 'string' ? r.data : '')
+      } catch (error) {
+        this._context.logger.warn('Failed to read SHA256SUMS.txt from release page', error)
+      }
+    }
+
     const assets = await Promise.all(
       parsed
-        .filter((a) => a.name.toLowerCase().endsWith('.7z'))
+        // 1.6.64：小更新包（*-app-electron*.tar.gz）也要，原来网页方式只认 .7z
+        .filter((a) => a.name.toLowerCase().endsWith('.7z') || APP_ONLY_ARTIFACT_RE.test(a.name))
         .map(async (a) => {
           let size = 0
           try {
@@ -117,7 +141,7 @@ export class AkariApiReleaseLoader {
     )
 
     return AkariReleaseSchema.parse(
-      githubReleaseToAkariRelease(webReleaseToGithubRelease(tag, assets, body))
+      githubReleaseToAkariRelease(webReleaseToGithubRelease(tag, assets, body, sums))
     )
   }
 }

@@ -56,7 +56,6 @@
       <!-- 1.6.63：命令栏常驻（替代原来的「搜索召唤师」按钮；查战绩输入「名字#编号」） -->
       <CommandBar
         :commands="commands"
-        :hotkey="commandBarHotkey"
         :allow-summoner="lcs.isConnected && !as.settings.streamerMode"
         @run="runCommand"
       />
@@ -260,7 +259,6 @@ import AutoAcceptDiagCard from './AutoAcceptDiagCard.vue'
 import HaruMenu, { type HaruMenuAction } from './HaruMenu.vue'
 import CommandBar from './CommandBar.vue'
 import HaruLogButton from './HaruLogButton.vue'
-import { commandBarHotkey } from '@main-window/composables/haru-prefs'
 import { useHaruLogFeed } from '@main-window/composables/useHaruLogFeed'
 import { pushLog } from '@main-window/composables/haru-log'
 import { AppCommonRenderer } from '@renderer-shared/shards/app-common'
@@ -806,7 +804,6 @@ const commands = computed<CommandItem[]>(() => [
   { id: 'act:reconnect', group: '操作', title: '重新连接客户端', keywords: 'cxlj,reconnect,连接' },
   { id: 'act:self-check', group: '操作', title: '自检与诊断', keywords: 'zj,诊断,check' },
   { id: 'act:settings', group: '操作', title: '打开设置', keywords: 'sz,settings,设置' },
-  { id: 'act:hotkey', group: '操作', title: '命令栏快捷键', hint: commandBarHotkey.value || '未设置', keywords: 'kjj,hotkey,快捷键' },
   { id: 'go:events', group: '跳转', title: '资讯首页', keywords: 'zx,sy,home,events,首页' },
   { id: 'go:aram', group: '跳转', title: '大乱斗', keywords: 'dld,aram,出装' },
   { id: 'go:tft', group: '跳转', title: '云顶之弈', keywords: 'yd,tft,阵容' },
@@ -856,9 +853,6 @@ const runCommand = async (id: string, q: string) => {
       break
     case 'act:settings':
       openSettingsModal()
-      break
-    case 'act:hotkey':
-      openSettingsModal('win.commandBarHotkey')
       break
   }
 }

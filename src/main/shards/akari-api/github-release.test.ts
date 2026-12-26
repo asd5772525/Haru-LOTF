@@ -11,6 +11,7 @@ import {
   githubReleaseToAkariRelease,
   isUpdateRepoConfigured,
   parseExpandedAssets,
+  parseSha256Sums,
   parseTagFromReleaseUrl,
   resolveUpdateRepo,
   webReleaseToGithubRelease
@@ -107,5 +108,30 @@ describe('github release page fallback', () => {
       'https://github.com/asd5772525/Haru-LOTF/releases/download/v1.6.10/haru-lotf-win-x64-1.6.10.7z'
     )
     expect(release.artifacts[0].sha256).toBeNull()
+  })
+
+  it('fills SHA256 from SHA256SUMS.txt on the web fallback (1.6.64)', () => {
+    const hex = 'a'.repeat(64)
+    const sums = parseSha256Sums(
+      `${hex}  haru-lotf-win-x64-1.6.64.7z\r\n${'B'.repeat(64)} *haru-lotf-win-x64-1.6.64-app-electron41.9.2.tar.gz\njunk line\n`
+    )
+    expect(sums.get('haru-lotf-win-x64-1.6.64.7z')).toBe(hex)
+    expect(sums.get('haru-lotf-win-x64-1.6.64-app-electron41.9.2.tar.gz')).toBe('b'.repeat(64))
+    const release = githubReleaseToAkariRelease(
+      webReleaseToGithubRelease(
+        'v1.6.64',
+        [
+          { name: 'haru-lotf-win-x64-1.6.64.7z', url: 'https://x/a.7z', size: 1 },
+          {
+            name: 'haru-lotf-win-x64-1.6.64-app-electron41.9.2.tar.gz',
+            url: 'https://x/a.tar.gz',
+            size: 1
+          }
+        ],
+        '',
+        sums
+      )
+    )
+    expect(release.artifacts.map((a) => a.sha256)).toEqual([hex, 'b'.repeat(64)])
   })
 })

@@ -1,5 +1,5 @@
 <template>
-  <!-- 1.6.63：顶栏常驻命令栏。输入英雄名直达出装、「名字#编号」查战绩、开关自动接受、跳转页面；快捷键可在设置里改 -->
+  <!-- 1.6.63：顶栏常驻命令栏。输入英雄名直达出装、「名字#编号」查战绩、开关自动接受、跳转页面（1.6.64 去掉快捷键：常驻顶栏，直接点） -->
   <div ref="rootEl" class="cmdbar" :class="{ 'is-open': open }">
     <svg class="cmdbar__icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
       <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6" />
@@ -14,7 +14,6 @@
       @focus="open = true"
       @keydown="onKeydown"
     />
-    <kbd v-if="hotkey && !open" class="cmdbar__kbd">{{ hotkey }}</kbd>
 
     <div v-if="open && list.length" class="cmdbar__pop" @mousedown.prevent>
       <template v-for="(c, i) in list" :key="c.id">
@@ -41,18 +40,12 @@
 </template>
 
 <script setup lang="ts">
-import {
-  type CommandItem,
-  asSummonerQuery,
-  filterCommands,
-  matchHotkey
-} from '@shared/haru/command-bar'
-import { onClickOutside, useEventListener } from '@vueuse/core'
+import { type CommandItem, asSummonerQuery, filterCommands } from '@shared/haru/command-bar'
+import { onClickOutside } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 
 const props = defineProps<{
   commands: CommandItem[]
-  hotkey: string
   /** 主播模式下不提供召唤师搜索 */
   allowSummoner: boolean
 }>()
@@ -117,21 +110,6 @@ onClickOutside(rootEl, () => {
   }
 })
 
-// 主窗口内按快捷键聚焦（输入框、文本框里打字时不抢）
-useEventListener(window, 'keydown', (e: KeyboardEvent) => {
-  if (!props.hotkey || !matchHotkey(props.hotkey, e)) return
-  const t = e.target as HTMLElement | null
-  if (
-    t &&
-    t !== inputEl.value &&
-    (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
-  )
-    return
-  e.preventDefault()
-  inputEl.value?.focus()
-  inputEl.value?.select()
-})
-
 defineExpose({ focus: () => inputEl.value?.focus() })
 </script>
 
@@ -178,16 +156,6 @@ defineExpose({ focus: () => inputEl.value?.focus() })
   font-size: 12px;
 }
 .cmdbar__input::placeholder {
-  color: var(--la-dim);
-}
-.cmdbar__kbd {
-  flex-shrink: 0;
-  padding: 0 5px;
-  border: 1px solid var(--la-line);
-  border-radius: 4px;
-  font-family: Consolas, 'Cascadia Mono', monospace;
-  font-size: 10px;
-  line-height: 16px;
   color: var(--la-dim);
 }
 .cmdbar__pop {
