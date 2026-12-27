@@ -1,0 +1,29 @@
+node_modules
+dist
+out
+storybook-static
+bench-results/
+*.log*
+*.tsbuildinfo
+examples
+images
+addons/build
+.yarn/install-state*.gz
+native/*/build/
+native/*/*.tgz
+
+# Keep native package bootstrap artifacts checked in.
+!native/*/addons/
+!native/*/addons/*.node
+!native/*/dist/
+!native/*/dist/**/*.js
+!native/*/dist/**/*.d.ts
+native/*/dist/*.tsbuildinfo
+rabi-*
+todolist.md
+todolist.txt
+feedback-platform/
+.claude/settings.local.json
+
+# others
+.playwright-mcp

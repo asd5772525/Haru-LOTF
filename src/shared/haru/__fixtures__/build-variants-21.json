@@ -1,0 +1,856 @@
+{
+"tags": {
+"1001": [
+"Boots"
+],
+"1036": [
+"Damage",
+"Lane"
+],
+"1037": [
+"Damage"
+],
+"1038": [
+"Damage"
+],
+"2003": [
+"HealthRegen",
+"Consumable",
+"Lane",
+"Jungle"
+],
+"2020": [
+"Damage",
+"CooldownReduction",
+"ArmorPenetration"
+],
+"2031": [
+"HealthRegen",
+"Consumable",
+"Active",
+"Lane",
+"Jungle"
+],
+"2503": [
+"SpellDamage",
+"Mana",
+"CooldownReduction",
+"AbilityHaste"
+],
+"3003": [
+"SpellDamage",
+"Mana",
+"AbilityHaste"
+],
+"3006": [
+"AttackSpeed",
+"Boots"
+],
+"3008": [
+"LifeSteal",
+"SpellVamp",
+"Boots"
+],
+"3009": [
+"Boots"
+],
+"3020": [
+"Boots",
+"MagicPenetration"
+],
+"3031": [
+"CriticalStrike",
+"Damage"
+],
+"3032": [
+"Damage",
+"CriticalStrike",
+"AttackSpeed"
+],
+"3033": [
+"Damage",
+"CriticalStrike",
+"ArmorPenetration"
+],
+"3036": [
+"Damage",
+"CriticalStrike",
+"ArmorPenetration"
+],
+"3042": [
+"Damage",
+"Mana",
+"CooldownReduction",
+"OnHit",
+"ArmorPenetration"
+],
+"3046": [
+"CriticalStrike",
+"AttackSpeed",
+"NonbootsMovement"
+],
+"3070": [
+"Mana",
+"ManaRegen"
+],
+"3072": [
+"Damage",
+"LifeSteal"
+],
+"3089": [
+"SpellDamage"
+],
+"3094": [
+"CriticalStrike",
+"AttackSpeed",
+"NonbootsMovement"
+],
+"3116": [
+"Health",
+"SpellDamage",
+"Slow"
+],
+"3118": [
+"SpellDamage",
+"Mana",
+"AbilityHaste"
+],
+"3123": [
+"Damage"
+],
+"3134": [
+"Damage",
+"ArmorPenetration"
+],
+"3135": [
+"MagicPenetration",
+"SpellDamage"
+],
+"3153": [
+"Damage",
+"AttackSpeed",
+"LifeSteal",
+"Slow",
+"OnHit"
+],
+"3158": [
+"Boots",
+"CooldownReduction"
+],
+"3165": [
+"Health",
+"SpellDamage",
+"CooldownReduction",
+"AbilityHaste"
+],
+"3508": [
+"Damage",
+"CriticalStrike",
+"ManaRegen",
+"CooldownReduction",
+"OnHit",
+"AbilityHaste"
+],
+"3802": [
+"SpellDamage",
+"Mana",
+"ManaRegen",
+"CooldownReduction",
+"AbilityHaste"
+],
+"3814": [
+"Health",
+"Damage",
+"ArmorPenetration"
+],
+"3916": [
+"SpellDamage"
+],
+"4628": [
+"SpellDamage",
+"AbilityHaste"
+],
+"4645": [
+"SpellDamage",
+"MagicPenetration"
+],
+"4646": [
+"SpellDamage",
+"GoldPer",
+"NonbootsMovement",
+"MagicPenetration"
+],
+"6653": [
+"Health",
+"SpellDamage"
+],
+"6655": [
+"SpellDamage",
+"Mana",
+"CooldownReduction",
+"AbilityHaste"
+],
+"6673": [
+"Damage",
+"CriticalStrike"
+],
+"6676": [
+"Damage",
+"CriticalStrike",
+"ArmorPenetration"
+],
+"6694": [
+"Damage",
+"CooldownReduction",
+"ArmorPenetration",
+"AbilityHaste"
+],
+"6695": [
+"Damage",
+"ArmorPenetration"
+],
+"6696": [
+"Damage",
+"ArmorPenetration",
+"AbilityHaste"
+],
+"126697": [
+"Damage",
+"Active",
+"CooldownReduction",
+"ArmorPenetration",
+"AbilityHaste"
+]
+},
+"tencentPayload": {
+"itemshoes": "3008$0.1453$0.5029#3158$0.1541$0.4874#3009$0.0261$0.5063#3020$0.1376$0.4969",
+"itemcore_json": "{\"1\":{\"itemcore\":\"2503&6653&4645\",\"winrate\":5038,\"showrate\":1966},\"2\":{\"itemcore\":\"2503&6653&3116\",\"winrate\":5002,\"showrate\":545},\"3\":{\"itemcore\":\"2503&6653&3089\",\"winrate\":5441,\"showrate\":452},\"4\":{\"itemcore\":\"6676&6696&3031\",\"winrate\":4858,\"showrate\":385},\"5\":{\"itemcore\":\"6676&3031&3036\",\"winrate\":4934,\"showrate\":336},\"6\":{\"itemcore\":\"6676&6696&6694\",\"winrate\":4656,\"showrate\":256},\"7\":{\"itemcore\":\"2503&6653&3165\",\"winrate\":4920,\"showrate\":189},\"8\":{\"itemcore\":\"6653&2503&4645\",\"winrate\":5070,\"showrate\":131},\"9\":{\"itemcore\":\"2503&6653&3003\",\"winrate\":5232,\"showrate\":128},\"10\":{\"itemcore\":\"2503&6653&6676\",\"winrate\":4612,\"showrate\":128}}",
+"itemover_rec": "1_2503,3020,3089,3135,4645,6653_0.023_0.4983;2_2503,3020,3089,3165,4645,6653_0.0143_0.4521;3_2503,3089,3135,3165,4645,6653_0.0139_0.4503;4_2503,3008,3089,3135,4645,6653_0.0115_0.5118;5_2503,3020,3089,3116,4645,6653_0.0105_0.4848;6_2503,3089,3135,3158,4645,6653_0.01_0.4646;7_2503,3089,3158,3165,4645,6653_0.01_0.4434;8_3006,3031,3036,3072,6676,6696_0.0083_0.4997;9_2503,3089,3116,3158,4645,6653_0.0076_0.4866;10_2503,3008,3089,3165,4645,6653_0.0075_0.4648",
+"itemone_json": "{\"1\":{\"itemone\":\"2503\",\"winrate\":5195,\"showrate\":6044},\"2\":{\"itemone\":\"6653\",\"winrate\":5157,\"showrate\":5936},\"3\":{\"itemone\":\"6676\",\"winrate\":4700,\"showrate\":3735},\"4\":{\"itemone\":\"4645\",\"winrate\":4980,\"showrate\":3352},\"5\":{\"itemone\":\"3031\",\"winrate\":4733,\"showrate\":2720},\"6\":{\"itemone\":\"3089\",\"winrate\":5022,\"showrate\":2656},\"7\":{\"itemone\":\"6696\",\"winrate\":4752,\"showrate\":2330},\"8\":{\"itemone\":\"3036\",\"winrate\":4840,\"showrate\":1374},\"9\":{\"itemone\":\"3116\",\"winrate\":4909,\"showrate\":1250},\"10\":{\"itemone\":\"3165\",\"winrate\":4550,\"showrate\":1098},\"11\":{\"itemone\":\"3072\",\"winrate\":4795,\"showrate\":885},\"12\":{\"itemone\":\"3135\",\"winrate\":4815,\"showrate\":798},\"13\":{\"itemone\":\"3033\",\"winrate\":4483,\"showrate\":647},\"14\":{\"itemone\":\"6694\",\"winrate\":4698,\"showrate\":626},\"15\":{\"itemone\":\"126697\",\"winrate\":4883,\"showrate\":620},\"16\":{\"itemone\":\"3153\",\"winrate\":4473,\"showrate\":460},\"17\":{\"itemone\":\"3814\",\"winrate\":4873,\"showrate\":394},\"18\":{\"itemone\":\"3094\",\"winrate\":4475,\"showrate\":381},\"19\":{\"itemone\":\"3118\",\"winrate\":4929,\"showrate\":376},\"20\":{\"itemone\":\"4628\",\"winrate\":5066,\"showrate\":370}}",
+"dtstatdate": "20261216"
+},
+"opgg": {
+"starter_items": [
+{
+"ids": [
+3070,
+3134
+],
+"play": 2330,
+"win": 1163,
+"pick_rate": 0.2385
+},
+{
+"ids": [
+1001,
+2003,
+2003,
+3134
+],
+"play": 1776,
+"win": 907,
+"pick_rate": 0.1818
+},
+{
+"ids": [
+2031,
+3802
+],
+"play": 1144,
+"win": 641,
+"pick_rate": 0.1171
+},
+{
+"ids": [
+1001,
+3134
+],
+"play": 677,
+"win": 346,
+"pick_rate": 0.0693
+},
+{
+"ids": [
+3802
+],
+"play": 461,
+"win": 246,
+"pick_rate": 0.0472
+},
+{
+"ids": [
+1038
+],
+"play": 282,
+"win": 136,
+"pick_rate": 0.0289
+},
+{
+"ids": [
+1038,
+2003,
+2003
+],
+"play": 257,
+"win": 132,
+"pick_rate": 0.0263
+},
+{
+"ids": [
+1036,
+1037,
+2031
+],
+"play": 189,
+"win": 96,
+"pick_rate": 0.0193
+},
+{
+"ids": [
+3134
+],
+"play": 169,
+"win": 82,
+"pick_rate": 0.0173
+},
+{
+"ids": [
+2020
+],
+"play": 131,
+"win": 79,
+"pick_rate": 0.0134
+},
+{
+"ids": [
+1036,
+1037
+],
+"play": 123,
+"win": 76,
+"pick_rate": 0.0126
+},
+{
+"ids": [
+2031,
+3134
+],
+"play": 109,
+"win": 50,
+"pick_rate": 0.0112
+},
+{
+"ids": [
+2003,
+2020
+],
+"play": 73,
+"win": 49,
+"pick_rate": 0.0075
+},
+{
+"ids": [
+1001,
+3070,
+3134
+],
+"play": 70,
+"win": 38,
+"pick_rate": 0.0072
+},
+{
+"ids": [
+1036,
+3134
+],
+"play": 65,
+"win": 29,
+"pick_rate": 0.0067
+}
+],
+"boots": [
+{
+"ids": [
+3006
+],
+"play": 4807,
+"win": 2410,
+"pick_rate": 0.5675
+},
+{
+"ids": [
+3020
+],
+"play": 1216,
+"win": 636,
+"pick_rate": 0.1436
+},
+{
+"ids": [
+3158
+],
+"play": 1092,
+"win": 561,
+"pick_rate": 0.1289
+},
+{
+"ids": [
+3008
+],
+"play": 490,
+"win": 262,
+"pick_rate": 0.0579
+},
+{
+"ids": [
+3009
+],
+"play": 425,
+"win": 221,
+"pick_rate": 0.0502
+}
+],
+"core_items": [
+{
+"ids": [
+6676,
+6696,
+6694
+],
+"play": 969,
+"win": 513,
+"pick_rate": 0.129
+},
+{
+"ids": [
+6676,
+3031,
+3036
+],
+"play": 485,
+"win": 234,
+"pick_rate": 0.0646
+},
+{
+"ids": [
+6676,
+6696,
+3031
+],
+"play": 475,
+"win": 253,
+"pick_rate": 0.0632
+},
+{
+"ids": [
+6676,
+3031,
+3033
+],
+"play": 274,
+"win": 123,
+"pick_rate": 0.0365
+},
+{
+"ids": [
+6676,
+6696,
+3042
+],
+"play": 238,
+"win": 106,
+"pick_rate": 0.0317
+},
+{
+"ids": [
+2503,
+6653,
+4645
+],
+"play": 238,
+"win": 132,
+"pick_rate": 0.0317
+},
+{
+"ids": [
+6676,
+3031,
+3072
+],
+"play": 235,
+"win": 118,
+"pick_rate": 0.0313
+},
+{
+"ids": [
+2503,
+6653,
+3116
+],
+"play": 162,
+"win": 83,
+"pick_rate": 0.0216
+},
+{
+"ids": [
+6676,
+3042,
+6696
+],
+"play": 136,
+"win": 70,
+"pick_rate": 0.0181
+},
+{
+"ids": [
+2503,
+6653,
+3165
+],
+"play": 110,
+"win": 59,
+"pick_rate": 0.0146
+},
+{
+"ids": [
+3072,
+6676,
+3031
+],
+"play": 99,
+"win": 57,
+"pick_rate": 0.0132
+},
+{
+"ids": [
+6676,
+3042,
+3031
+],
+"play": 97,
+"win": 50,
+"pick_rate": 0.0129
+},
+{
+"ids": [
+6676,
+3072,
+3031
+],
+"play": 81,
+"win": 44,
+"pick_rate": 0.0108
+},
+{
+"ids": [
+6676,
+6696,
+3036
+],
+"play": 81,
+"win": 48,
+"pick_rate": 0.0108
+},
+{
+"ids": [
+6676,
+3036,
+3031
+],
+"play": 78,
+"win": 36,
+"pick_rate": 0.0104
+}
+],
+"last_items": [
+{
+"ids": [
+6676
+],
+"play": 7304,
+"win": 3675,
+"pick_rate": 0.7045
+},
+{
+"ids": [
+3031
+],
+"play": 4316,
+"win": 2176,
+"pick_rate": 0.4163
+},
+{
+"ids": [
+6696
+],
+"play": 3958,
+"win": 2073,
+"pick_rate": 0.3818
+},
+{
+"ids": [
+3072
+],
+"play": 2355,
+"win": 1227,
+"pick_rate": 0.2272
+},
+{
+"ids": [
+3036
+],
+"play": 1969,
+"win": 982,
+"pick_rate": 0.1899
+},
+{
+"ids": [
+6694
+],
+"play": 1779,
+"win": 937,
+"pick_rate": 0.1716
+},
+{
+"ids": [
+2503
+],
+"play": 1769,
+"win": 949,
+"pick_rate": 0.1706
+},
+{
+"ids": [
+6653
+],
+"play": 1769,
+"win": 959,
+"pick_rate": 0.1706
+},
+{
+"ids": [
+3042
+],
+"play": 1233,
+"win": 606,
+"pick_rate": 0.1189
+},
+{
+"ids": [
+3070
+],
+"play": 1137,
+"win": 603,
+"pick_rate": 0.1097
+},
+{
+"ids": [
+3094
+],
+"play": 1101,
+"win": 538,
+"pick_rate": 0.1062
+},
+{
+"ids": [
+1038
+],
+"play": 1094,
+"win": 587,
+"pick_rate": 0.1055
+},
+{
+"ids": [
+3033
+],
+"play": 899,
+"win": 425,
+"pick_rate": 0.0867
+},
+{
+"ids": [
+3814
+],
+"play": 626,
+"win": 337,
+"pick_rate": 0.0604
+},
+{
+"ids": [
+4645
+],
+"play": 583,
+"win": 308,
+"pick_rate": 0.0562
+},
+{
+"ids": [
+3134
+],
+"play": 465,
+"win": 266,
+"pick_rate": 0.0449
+},
+{
+"ids": [
+3116
+],
+"play": 370,
+"win": 188,
+"pick_rate": 0.0357
+},
+{
+"ids": [
+3165
+],
+"play": 356,
+"win": 165,
+"pick_rate": 0.0343
+},
+{
+"ids": [
+3089
+],
+"play": 340,
+"win": 180,
+"pick_rate": 0.0328
+},
+{
+"ids": [
+3153
+],
+"play": 334,
+"win": 147,
+"pick_rate": 0.0322
+},
+{
+"ids": [
+3118
+],
+"play": 306,
+"win": 156,
+"pick_rate": 0.0295
+},
+{
+"ids": [
+3916
+],
+"play": 305,
+"win": 166,
+"pick_rate": 0.0294
+},
+{
+"ids": [
+6655
+],
+"play": 278,
+"win": 141,
+"pick_rate": 0.0268
+},
+{
+"ids": [
+3123
+],
+"play": 241,
+"win": 121,
+"pick_rate": 0.0232
+},
+{
+"ids": [
+3508
+],
+"play": 218,
+"win": 112,
+"pick_rate": 0.021
+},
+{
+"ids": [
+126697
+],
+"play": 210,
+"win": 122,
+"pick_rate": 0.0203
+},
+{
+"ids": [
+6695
+],
+"play": 196,
+"win": 105,
+"pick_rate": 0.0189
+},
+{
+"ids": [
+6673
+],
+"play": 195,
+"win": 101,
+"pick_rate": 0.0188
+},
+{
+"ids": [
+3032
+],
+"play": 172,
+"win": 83,
+"pick_rate": 0.0166
+},
+{
+"ids": [
+3046
+],
+"play": 167,
+"win": 76,
+"pick_rate": 0.0161
+}
+]
+},
+"price": {
+"1001": 300,
+"1036": 350,
+"1037": 875,
+"1038": 1300,
+"2003": 50,
+"2020": 1337,
+"2031": 150,
+"2503": 2800,
+"3003": 2900,
+"3006": 1100,
+"3008": 1100,
+"3009": 1000,
+"3020": 1100,
+"3031": 3500,
+"3032": 3000,
+"3033": 3000,
+"3036": 3300,
+"3042": 2900,
+"3046": 2650,
+"3070": 400,
+"3072": 3400,
+"3089": 3500,
+"3094": 2650,
+"3116": 2600,
+"3118": 2700,
+"3123": 800,
+"3134": 1000,
+"3135": 3000,
+"3153": 3200,
+"3158": 900,
+"3165": 2850,
+"3508": 3050,
+"3802": 1200,
+"3814": 3000,
+"3916": 800,
+"4628": 2700,
+"4645": 3200,
+"4646": 2800,
+"6653": 3000,
+"6655": 2750,
+"6673": 3000,
+"6676": 3000,
+"6694": 3000,
+"6695": 2500,
+"6696": 2750,
+"126697": 2950
+}
+}
