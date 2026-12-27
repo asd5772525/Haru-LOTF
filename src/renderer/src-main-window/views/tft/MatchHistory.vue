@@ -280,9 +280,13 @@ onMounted(() => loadTftData())
 
 <style scoped>
 /* 1.6.72：铺满宽度，宽屏两列 */
+.tft-list > * {
+  min-width: 0;
+  overflow: hidden;
+}
 .tft-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(640px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 760px), 1fr));
   gap: 8px;
 }
 </style>

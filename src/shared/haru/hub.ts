@@ -352,8 +352,8 @@ const PRESET_TEST: Record<string, (q: HubGameQueueLike) => boolean> = {
     !/TUTORIAL|BOT|RANKED/i.test(q.type ?? ''),
   solo: (q) => q.type === 'RANKED_SOLO_5x5',
   flex: (q) => q.type === 'RANKED_FLEX_SR',
-  tft: (q) =>
-    q.gameMode === 'TFT' && !q.isRanked && !/TUTORIAL|TURBO|DOUBLE|PAIRS/i.test(q.type ?? '')
+  // 1.6.73：云顶新模式（双人、狂暴、限时模式）也算，普通云顶优先
+  tft: (q) => q.gameMode === 'TFT' && !/TUTORIAL/i.test(q.type ?? '')
 }
 
 export function quickQueuesFromGameQueues(
@@ -370,7 +370,14 @@ export function quickQueuesFromGameQueues(
       q.category !== 'Custom' &&
       ok(q.id)
   )
-  const out: { key: string; label: string; short: string; region: string; queueId: number }[] = []
+  const out: {
+    key: string
+    label: string
+    short: string
+    region: string
+    queueId: number
+    candidates: number[]
+  }[] = []
   for (const p of QUICK_QUEUE_PRESETS) {
     const test = PRESET_TEST[p.key]
     if (!test) continue
@@ -386,7 +393,15 @@ export function quickQueuesFromGameQueues(
       const rb = rank(b)
       return ra[0] - rb[0] || ra[1] - rb[1] || ra[2] - rb[2]
     })
-    out.push({ key: p.key, label: p.label, short: p.short, region: p.region, queueId: cands[0].id })
+    out.push({
+      key: p.key,
+      label: p.label,
+      short: p.short,
+      region: p.region,
+      queueId: cands[0].id,
+      // 1.6.73：第一个建不了时依次试后面的（云顶新模式常有多个同类队列）
+      candidates: cands.map((q) => q.id)
+    })
   }
   return out
 }

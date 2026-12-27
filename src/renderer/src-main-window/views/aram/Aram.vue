@@ -1,21 +1,34 @@
 <template>
   <!-- 大乱斗：选人时是一屏决策面板；其余时候只有英雄出装（1.6.46 去掉胜率榜）；版本改动从页签行右侧的抽屉打开 -->
-  <div class="h-full w-full">
+  <!-- 1.6.73：大乱斗页放进当前城邦的场景里，和指挥台同一风格 -->
+  <RegionStage>
     <Transition name="tab-fade" mode="out-in">
       <div v-if="inAramChampSelect" key="cs" class="aram">
         <nav v-if="!inSpecialChampSelect" class="haru-subnav">
-          <button class="haru-subnav__tab" :class="{ 'is-on': csTab === 'pick' }" @click="pickCsTab('pick')">
+          <button
+            class="haru-subnav__tab"
+            :class="{ 'is-on': csTab === 'pick' }"
+            @click="pickCsTab('pick')"
+          >
             选人 · 替补席胜率
           </button>
-          <button class="haru-subnav__tab" :class="{ 'is-on': csTab === 'build' }" @click="pickCsTab('build')">
+          <button
+            class="haru-subnav__tab"
+            :class="{ 'is-on': csTab === 'build' }"
+            @click="pickCsTab('build')"
+          >
             英雄出装 · 海克斯搭配
           </button>
-          <span class="haru-subnav__hint">英雄定下来后自动切到出装（换英雄 / 重随也会跟着切）；可随时点回「选人」</span>
+          <span class="haru-subnav__hint"
+            >英雄定下来后自动切到出装（换英雄 / 重随也会跟着切）；可随时点回「选人」</span
+          >
         </nav>
         <!-- 1.6.40：无限火力 / 克隆 / 极限闪击等娱乐模式：只有出装 -->
         <nav v-else class="haru-subnav">
           <span class="haru-subnav__tab is-on">{{ specialMode?.label }} · 英雄出装</span>
-          <span class="haru-subnav__hint">娱乐模式：有 OP.GG 模式数据就用，没有用大乱斗出装；装备页只在这个模式的地图显示</span>
+          <span class="haru-subnav__hint"
+            >娱乐模式：有 OP.GG 模式数据就用，没有用大乱斗出装；装备页只在这个模式的地图显示</span
+          >
         </nav>
         <div class="aram__body">
           <NScrollbar v-if="csTab === 'pick' && !inSpecialChampSelect" class="h-full">
@@ -56,7 +69,7 @@
       </div>
     </Transition>
     <PatchNewsDrawer v-model:show="showNews" game="aram" />
-  </div>
+  </RegionStage>
 </template>
 
 <script setup lang="ts">
@@ -67,6 +80,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { vTip } from '@renderer-shared/components/haru-hints/tip'
 
+import RegionStage from '@main-window/components/region/RegionStage.vue'
 import PatchNewsDrawer from '@main-window/views/events/PatchNewsDrawer.vue'
 
 import OpggView from '../opgg/OpggView.vue'
@@ -96,7 +110,6 @@ import {
 
 defineOptions({ name: 'AramPage' })
 
-
 const opgg = provideOpgg()
 const route = useRoute()
 const router = useRouter()
@@ -113,10 +126,13 @@ const csBuildMode = computed(() =>
     : null
 )
 const inAramChampSelect = computed(() => !!csBuildMode.value)
-const specialMode = computed(() => (csBuildMode.value?.kind === 'special' ? csBuildMode.value : null))
+const specialMode = computed(() =>
+  csBuildMode.value?.kind === 'special' ? csBuildMode.value : null
+)
 const inSpecialChampSelect = computed(() => !!specialMode.value)
 const inAramLikeChampSelect = computed(
-  () => inAramChampSelect.value && ARAM_MODES.has(lcs.gameflow.session?.gameData.queue.gameMode ?? '')
+  () =>
+    inAramChampSelect.value && ARAM_MODES.has(lcs.gameflow.session?.gameData.queue.gameMode ?? '')
 )
 
 // 选人：英雄定下来后自动切到「英雄出装」（用户手动点回「选人」后，这个英雄不再自动切）
@@ -124,7 +140,8 @@ const inAramLikeChampSelect = computed(
 const csState = ref<CsViewState>(initialCsView())
 const csTab = computed(() => csState.value.tab)
 const myChampionId = computed(
-  () => myChampSelectChampionId(lcs.champSelect.session as any, lcs.champSelect.currentChampion) || 0
+  () =>
+    myChampSelectChampionId(lcs.champSelect.session as any, lcs.champSelect.currentChampion) || 0
 )
 let jumpTimer: ReturnType<typeof setTimeout> | null = null
 const pickCsTab = (t: 'pick' | 'build') => {
@@ -157,7 +174,12 @@ let lastCsChampion: LastCsChampion | null = null
 watch(
   [inAramChampSelect, myChampionId],
   ([inCs, id]) => {
-    if (inCs) lastCsChampion = rememberCsChampion(lastCsChampion, id, lcs.gameflow.session?.gameData?.gameId)
+    if (inCs)
+      lastCsChampion = rememberCsChampion(
+        lastCsChampion,
+        id,
+        lcs.gameflow.session?.gameData?.gameId
+      )
   },
   { immediate: true }
 )
@@ -173,7 +195,10 @@ const inGameChampionId = computed(() =>
     phase: lcs.gameflow.phase,
     buildMode: inGameBuildMode.value,
     gameId: lcs.gameflow.session?.gameData?.gameId,
-    gameflowChampionId: gameflowMyChampionId(lcs.gameflow.session?.gameData as any, lcs.summoner.me),
+    gameflowChampionId: gameflowMyChampionId(
+      lcs.gameflow.session?.gameData as any,
+      lcs.summoner.me
+    ),
     last: lastCsChampion
   })
 )
@@ -195,8 +220,13 @@ watch(
 // 1.6.38：推荐海克斯 → 对局置顶小窗（只显示）。选人里英雄定下来、海克斯数据到了就写快照；回到大厅清空
 const wm = useInstance(WindowManagerRenderer)
 const tows = useTftOverlayWindowStore()
-const csChampionRef = computed(() => (inAramLikeChampSelect.value ? myChampionId.value || null : null))
-const { snapshot: augmentSnapshot, groups: augmentGroups } = useAramAugmentPicks(csChampionRef, opgg)
+const csChampionRef = computed(() =>
+  inAramLikeChampSelect.value ? myChampionId.value || null : null
+)
+const { snapshot: augmentSnapshot, groups: augmentGroups } = useAramAugmentPicks(
+  csChampionRef,
+  opgg
+)
 watch(
   [csChampionRef, augmentGroups, aramAugmentOverlayEnabled],
   () => {
@@ -245,7 +275,9 @@ const championOptions = computed<SelectOption[]>(() => {
     const c = lcs.gameData.champions[id]
     const label = g?.title || c?.name
     if (!label) continue
-    const kw = [g?.title, g?.name, g?.alias, c?.name, c?.alias, g?.keywords].filter(Boolean).join(',')
+    const kw = [g?.title, g?.name, g?.alias, c?.name, c?.alias, g?.keywords]
+      .filter(Boolean)
+      .join(',')
     out.push({ label: g?.name && g.name !== label ? `${label} · ${g.name}` : label, value: id, kw })
   }
   return out.sort((a, b) => String(a.label).localeCompare(String(b.label), 'zh-CN'))
@@ -292,11 +324,6 @@ const showNews = ref(false)
   height: 100%;
   width: 100%;
 }
-
-
-
-
-
 
 .aram__body {
   flex: 1;

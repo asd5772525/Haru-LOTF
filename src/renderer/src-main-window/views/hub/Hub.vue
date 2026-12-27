@@ -330,9 +330,9 @@
           class="token"
           :class="{ 'is-on': currentMode?.key === m.key }"
           :style="modeOffset(i, modes.length)"
-          :disabled="phase !== 'None'"
-          :title="m.label"
-          @click="pickedMode = m.key"
+          :disabled="(phase !== 'None' && phase !== 'Lobby') || busy"
+          :title="phase === 'Lobby' ? `切换到${m.label}` : m.label"
+          @click="selectMode(m)"
         >
           <span class="token__face"><img :src="regionIcon(m.region)" alt="" /></span>
           <small>{{ m.short }}</small>
@@ -753,18 +753,81 @@ const guard = async (fn: () => Promise<unknown>, fail: string) => {
     busy.value = false
   }
 }
-const createLobby = (queueId: number, label: string) =>
+// 1.6.73：开房失败时依次试同类的其他队列，并把客户端的原因写进播报
+const createLobby = (queueId: number, label: string, candidates: number[] = [queueId]) =>
   guard(async () => {
-    await lc.api.lobby.createQueueLobby(queueId)
-    pushLog('LOBBY', `已创建房间 · ${label}`, 'ok')
+    const ids = [queueId, ...candidates.filter((i) => i !== queueId)]
+    let last: unknown = null
+    for (const id of ids) {
+      try {
+        await lc.api.lobby.createQueueLobby(id)
+        pushLog('LOBBY', `已创建房间 · ${label}`, 'ok')
+        return
+      } catch (e) {
+        last = e
+        pushLog('LOBBY', `队列 ${id} 建房失败：${errText(e)}`, 'warn')
+      }
+    }
+    throw last
   }, '创建房间失败')
+
+// 自定义房间：国服不同版本对字段要求不一样，按顺序试几种写法
 const createCustom = () =>
   guard(async () => {
-    const name = lcs.summoner.me?.gameName ?? '召唤师'
-    // 1.6.71：密码传空字符串（传 null 时部分客户端版本直接拒绝）
-    await lc.api.lobby.createCustomLobby('CLASSIC', 11, 'AllAllowed', `${name}的房间`, '', true)
-    pushLog('LOBBY', '已创建自定义房间', 'ok')
+    const name = `${lcs.summoner.me?.gameName ?? '召唤师'}的房间`
+    const tries: [string, number, string, string | null][] = [
+      ['CLASSIC', 11, 'AllAllowed', ''],
+      ['CLASSIC', 11, 'NotAllowed', ''],
+      ['CLASSIC', 11, 'AllAllowed', null],
+      ['PRACTICETOOL', 11, 'AllAllowed', '']
+    ]
+    let last: unknown = null
+    for (const [mode, map, spec, pwd] of tries) {
+      try {
+        await lc.api.lobby.createCustomLobby(mode, map, spec, name, pwd, true)
+        pushLog('LOBBY', mode === 'PRACTICETOOL' ? '已创建训练模式房间' : '已创建自定义房间', 'ok')
+        return
+      } catch (e) {
+        last = e
+        pushLog('LOBBY', `自定义房间（${mode}/${spec}）失败：${errText(e)}`, 'warn')
+      }
+    }
+    throw last
   }, '创建自定义房间失败')
+
+// 1.6.73：在房间里点别的模式直接切换（自定义 ↔ 排队房间要先退出当前房间）
+const isCustomLobby = () => !!lcs.lobby.lobby?.gameConfig?.isCustom
+const switchTo = async (m: (typeof modes.value)[number]) => {
+  if (m.unavailable)
+    return void message.info('英雄联盟客户端里没有开放云顶之弈队列，请在云顶之弈客户端里开房')
+  if (m.custom || isCustomLobby()) {
+    try {
+      await lc.api.lobby.deleteLobby()
+    } catch {
+      // 已经不在房间里
+    }
+  }
+  if (m.custom) await createCustom()
+  else await createLobby(m.queueId, m.label, m.candidates)
+}
+// 进房间后把高亮的模式对上当前房间
+watch(
+  () => [lcs.lobby.lobby?.gameConfig?.queueId, lcs.lobby.lobby?.gameConfig?.isCustom] as const,
+  ([q, custom]) => {
+    if (custom) pickedMode.value = 'custom'
+    else if (q) {
+      const m = modes.value.find((x) => x.queueId === q || x.candidates?.includes(q))
+      if (m) pickedMode.value = m.key
+    }
+  },
+  { immediate: true }
+)
+const selectMode = (m: (typeof modes.value)[number]) => {
+  if (busy.value) return
+  const changed = pickedMode.value !== m.key
+  pickedMode.value = m.key
+  if (phase.value === 'Lobby' && changed) void switchTo(m)
+}
 
 // 1.6.68：快速开始 = 选模式（城邦徽记）+ 一个「开始」按钮
 const REGION_ICONS: Record<string, string> = {
@@ -786,6 +849,7 @@ const modes = computed(() => {
     queueId: number
     custom: boolean
     unavailable?: boolean
+    candidates?: number[]
   }[] = quick.value.map((q) => ({ ...q, custom: false }))
   // 1.6.71：英雄联盟客户端里没开放云顶队列时（国服云顶在独立客户端）也保留令牌，点了给提示
   if (lcs.isConnected && !list.some((m) => m.key === 'tft'))
@@ -823,10 +887,7 @@ const onPlay = () => {
   if (p === 'Matchmaking') return void cancelSearch()
   const m = currentMode.value
   if (p !== 'None' || !m) return
-  if (m.unavailable)
-    return void message.info('英雄联盟客户端里没有开放云顶之弈队列，请在云顶之弈客户端里开房')
-  if (m.custom) void createCustom()
-  else void createLobby(m.queueId, m.label)
+  void switchTo(m)
 }
 const startSearch = () => guard(() => lc.api.lobby.searchMatch(), '开始匹配失败')
 const cancelSearch = () => guard(() => lc.api.lobby.deleteSearchMatch(), '取消匹配失败')
