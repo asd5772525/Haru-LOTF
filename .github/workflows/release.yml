@@ -296,3 +296,13 @@ jobs:
             dist/SHA256SUMS.txt
             dist/release-notes.md
           fail_on_unmatched_files: true
+
+      # 1.6.74：发布后访问一次下载站，让它立刻同步新版本（失败不影响发布）
+      - name: Refresh download page
+        if: success()
+        continue-on-error: true
+        run: |
+          for i in 1 2 3; do
+            curl -fsSL -m 60 -A "Haru-LOTF-Release" "https://github.page.gd/?c=haru" -o /dev/null && break
+            sleep 20
+          done

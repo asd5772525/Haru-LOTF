@@ -59,6 +59,8 @@ function isUpdateCanceledError(error: unknown) {
   return error instanceof Error && error.name === UPDATE_CANCELED_ERROR_NAME
 }
 
+const USE_APP_ONLY_UPDATE = false
+
 export class SelfUpdateExecutor {
   private _updateOnQuitFn: (() => Promise<void>) | null = null
   private _updateCancelFn: (() => void) | null = null
@@ -99,9 +101,13 @@ export class SelfUpdateExecutor {
     }
 
     const job = this._createJob()
-    const appArtifact = release.appArtifact?.sha256
-      ? await this._pickAppOnlyArtifact(release)
-      : null
+    // 1.6.74：小更新包（1.6.62 起用 PowerShell 脚本替换 resources）在不少电脑上被安全软件拦截，
+    // 表现为「关闭后没反应」。改回 1.6.61 及以前一直正常的完整包 + 自带更新程序。
+    // 小更新包代码保留，USE_APP_ONLY_UPDATE 打开即可恢复。
+    const appArtifact =
+      USE_APP_ONLY_UPDATE && release.appArtifact?.sha256
+        ? await this._pickAppOnlyArtifact(release)
+        : null
 
     try {
       // 1.6.62：Electron 版本没变时先试小更新包（只换 resources），失败再走完整包

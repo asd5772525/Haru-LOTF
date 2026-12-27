@@ -2,7 +2,10 @@
   <header ref="barEl" class="topbar" :class="{ 'is-mac': as.isMacOS }">
     <!-- 1.6.38：左上角 Haru 图标 = 启动 WeGame；原来的 Haru 菜单（设置、更新、自检…）移到右边「我的」旁的 ▾ -->
     <button
-      v-tip="{ title: '回到「打开游戏」页', body: 'WeGame / 英雄联盟 / 云顶没开时顺便启动 WeGame；已经开着就只切回首页。找不到 WeGame 时可在「设置 › 通用 › WeGame 路径」手动选择' }"
+      v-tip="{
+        title: '回到「打开游戏」页',
+        body: 'WeGame / 英雄联盟 / 云顶没开时顺便启动 WeGame；已经开着就只切回首页。找不到 WeGame 时可在「设置 › 通用 › WeGame 路径」手动选择'
+      }"
       class="brand"
       :class="{ 'is-busy': wegameLaunching }"
       aria-label="回到首页 / 启动 WeGame"
@@ -23,7 +26,8 @@
         v-tip="{ title: w.name, body: w.tip }"
         @click="goWorld(w.key)"
       >
-        <span class="worlds__long">{{ w.name }}</span><span class="worlds__short">{{ w.short }}</span>
+        <span class="worlds__long">{{ w.name }}</span
+        ><span class="worlds__short">{{ w.short }}</span>
         <i v-if="liveWorld === w.key && currentWorld !== w.key" class="worlds__live" />
       </button>
     </nav>
@@ -32,11 +36,14 @@
     <button ref="stripEl" class="strip" @click.stop="toggleDiag('strip')">
       <span v-tip="lcuTip" class="strip__item"
         ><i class="dot" :class="lcuState.light" /><span class="strip__long">英雄联盟</span
-        ><span class="strip__short">LOL</span><span class="strip__state">&nbsp;{{ lcuState.text }}</span></span
+        ><span class="strip__short">LOL</span
+        ><span class="strip__state">&nbsp;{{ lcuState.text }}</span></span
       >
       <span class="strip__sep" />
       <span v-tip="tftTip" class="strip__item"
-        ><i class="dot" :class="tftState.light" />云顶<span class="strip__state">&nbsp;{{ tftState.text }}</span></span
+        ><i class="dot" :class="tftState.light" />云顶<span class="strip__state"
+          >&nbsp;{{ tftState.text }}</span
+        ></span
       >
     </button>
 
@@ -61,7 +68,11 @@
     </div>
 
     <!-- 常用开关（1.6.58：自动接受开着且正常时不显示，避免和左侧重复；关掉或出问题时才出现提醒） -->
-    <div v-if="!ags.settings.autoAcceptEnabled || autoAcceptBlocked || lastFailed" ref="aaEl" class="aa">
+    <div
+      v-if="!ags.settings.autoAcceptEnabled || autoAcceptBlocked || lastFailed"
+      ref="aaEl"
+      class="aa"
+    >
       <button
         v-tip="autoAcceptTip"
         class="pill aa__pill"
@@ -76,7 +87,9 @@
         :class="{ 'is-open': diagFrom === 'aa', 'is-warn': autoAcceptBlocked || lastFailed }"
         @click.stop="toggleDiag('aa')"
       >
-        <svg viewBox="0 0 10 6" width="10" height="6"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+        <svg viewBox="0 0 10 6" width="10" height="6">
+          <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" />
+        </svg>
       </button>
     </div>
     <!-- 小窗（1.6.36 合成一个拆分按钮）：主按钮开 / 收小窗，▾ 里勾选「进入云顶对局时自动打开」 -->
@@ -93,12 +106,16 @@
         }"
         @click="wm.tftOverlayWindow.toggle()"
       >
-        <b class="switch" />小窗<small v-if="tows.settings.autoShowInTft" class="pill__sub">自动</small>
+        <b class="switch" />小窗<small v-if="tows.settings.autoShowInTft" class="pill__sub"
+          >自动</small
+        >
       </button>
       <NPopover trigger="click" placement="bottom-end" :show-arrow="false">
         <template #trigger>
           <button v-tip="'小窗选项'" class="aa__caret">
-            <svg viewBox="0 0 10 6" width="10" height="6"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+            <svg viewBox="0 0 10 6" width="10" height="6">
+              <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" />
+            </svg>
           </button>
         </template>
         <div class="ov-menu">
@@ -109,7 +126,9 @@
             进入云顶对局时自动打开
           </NCheckbox>
           <div class="ov-menu__hint">游戏需用无边框模式。不透明度、鼠标穿透在「设置 › 云顶」。</div>
-          <button type="button" class="haru-subnav__action" @click="openSettingsModal('tft')">小窗设置 ›</button>
+          <button type="button" class="haru-subnav__action" @click="openSettingsModal('tft')">
+            小窗设置 ›
+          </button>
         </div>
       </NPopover>
     </div>
@@ -117,7 +136,10 @@
       v-else-if="currentWorld === 'aram'"
       class="pill"
       :class="{ 'is-on': !ass.temporarilyDisabled }"
-      v-tip="{ title: '自动选人', body: '按「设置 → 大乱斗 → 自动选人」里的配置自动选英雄 / 换替补席；关掉只暂停这一局' }"
+      v-tip="{
+        title: '自动选人',
+        body: '按「设置 → 大乱斗 → 自动选人」里的配置自动选英雄 / 换替补席；关掉只暂停这一局'
+      }"
       @click="autoSelect.setTemporarilyDisabled(!ass.temporarilyDisabled)"
     >
       <b class="switch" />自动选人
@@ -141,60 +163,73 @@
 
     <!-- 我的：主按钮进「我的」页；▾ 是 Haru 菜单（设置 Ctrl+,、检查更新、自检与诊断、重新连接…，1.6.38 从左上角图标移过来） -->
     <div class="me-wrap">
-    <button
-      v-tip="{ title: '我的', body: '战绩、对局、客户端工具；▾ 里是设置、更新和自检' }"
-      class="me"
-      :class="{ 'is-on': isMeRoute }"
-      @click="goMe"
-    >
-      <LcuImage
-        v-if="lcs.summoner.me"
-        class="me__avatar"
-        :src="profileIconUri(lcs.summoner.me.profileIconId)"
-      />
-      <!-- 没连客户端时显示通用头像，不再和左上角的 Haru 图标（设置）重复 -->
-      <span v-else class="me__avatar me__avatar--empty">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
-          <path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.2 0-8 2.1-8 5v1.5h16V19c0-2.9-3.8-5-8-5Z" />
+      <button
+        v-tip="{ title: '我的', body: '战绩、对局、客户端工具；▾ 里是设置、更新和自检' }"
+        class="me"
+        :class="{ 'is-on': isMeRoute }"
+        @click="goMe"
+      >
+        <LcuImage
+          v-if="lcs.summoner.me"
+          class="me__avatar"
+          :src="profileIconUri(lcs.summoner.me.profileIconId)"
+        />
+        <!-- 没连客户端时显示通用头像，不再和左上角的 Haru 图标（设置）重复 -->
+        <span v-else class="me__avatar me__avatar--empty">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+            <path
+              d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.2 0-8 2.1-8 5v1.5h16V19c0-2.9-3.8-5-8-5Z"
+            />
+          </svg>
+        </span>
+        <span class="me__text">
+          <StreamerModeMaskedText>
+            <template #masked>我的</template>
+            <span>{{ lcs.summoner.me?.gameName ?? '我的' }}</span>
+          </StreamerModeMaskedText>
+          <small>{{ lcs.isConnected ? '已连接 · 战绩 · 工具' : '战绩 · 工具' }}</small>
+        </span>
+        <i class="me__dot" :class="{ 'is-off': !lcs.isConnected }" />
+      </button>
+      <button
+        ref="menuBtnEl"
+        v-tip="
+          menuOpen
+            ? null
+            : { title: 'Haru 菜单', body: '设置（Ctrl+,）、检查更新、自检与诊断、重新连接客户端' }
+        "
+        class="me__caret"
+        :class="{ 'is-open': menuOpen }"
+        aria-haspopup="menu"
+        :aria-expanded="menuOpen"
+        aria-label="Haru 菜单"
+        @click.stop="menuOpen = !menuOpen"
+      >
+        <i
+          v-if="hasNewVersion || selfCheckFailed"
+          class="me__badge"
+          :class="{ 'is-red': !hasNewVersion }"
+          aria-hidden="true"
+        />
+        <svg viewBox="0 0 10 6" width="10" height="6" aria-hidden="true">
+          <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" />
         </svg>
-      </span>
-      <span class="me__text">
-        <StreamerModeMaskedText>
-          <template #masked>我的</template>
-          <span>{{ lcs.summoner.me?.gameName ?? '我的' }}</span>
-        </StreamerModeMaskedText>
-        <small>{{ lcs.isConnected ? '已连接 · 战绩 · 工具' : '战绩 · 工具' }}</small>
-      </span>
-      <i class="me__dot" :class="{ 'is-off': !lcs.isConnected }" />
-    </button>
-    <button
-      ref="menuBtnEl"
-      v-tip="menuOpen ? null : { title: 'Haru 菜单', body: '设置（Ctrl+,）、检查更新、自检与诊断、重新连接客户端' }"
-      class="me__caret"
-      :class="{ 'is-open': menuOpen }"
-      aria-haspopup="menu"
-      :aria-expanded="menuOpen"
-      aria-label="Haru 菜单"
-      @click.stop="menuOpen = !menuOpen"
-    >
-      <i v-if="hasNewVersion || selfCheckFailed" class="me__badge" :class="{ 'is-red': !hasNewVersion }" aria-hidden="true" />
-      <svg viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
-    </button>
-    <HaruMenu
-      v-if="menuOpen"
-      ref="menuEl"
-      anchor="right"
-      :version="as.version"
-      :new-version="hasNewVersion ? (sus.releaseInfo?.version ?? null) : null"
-      :lcu="lcuState"
-      :tft="tftState"
-      :auto-accept="autoAcceptMenu"
-      :checking="sus.isCheckingUpdates"
-      :exporting="exporting"
-      :self-check-failed="selfCheckFailed"
-      @close="menuOpen = false"
-      @action="onMenuAction"
-    />
+      </button>
+      <HaruMenu
+        v-if="menuOpen"
+        ref="menuEl"
+        anchor="right"
+        :version="as.version"
+        :new-version="hasNewVersion ? (sus.releaseInfo?.version ?? null) : null"
+        :lcu="lcuState"
+        :tft="tftState"
+        :auto-accept="autoAcceptMenu"
+        :checking="sus.isCheckingUpdates"
+        :exporting="exporting"
+        :self-check-failed="selfCheckFailed"
+        @close="menuOpen = false"
+        @action="onMenuAction"
+      />
     </div>
 
     <AutoAcceptDiagCard
@@ -236,7 +271,8 @@ import { TFT_CLIENT_NAMESPACE } from '@shared/haru/tft-client'
 import { toast } from '@renderer-shared/components/haru-hints/toast'
 import { vTip } from '@renderer-shared/components/haru-hints/tip'
 import { onClickOutside, useEventListener } from '@vueuse/core'
-import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { computed, h, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { useDownloadPage } from '@main-window/composables/useDownloadPage'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useMainWindowAppContext } from '@main-window/context'
@@ -256,10 +292,17 @@ import type { CommandItem } from '@shared/haru/command-bar'
 import SelfCheckModal from '../SelfCheckModal.vue'
 import { openWhatsNew } from '../help/help-state'
 import { useUpdateActions } from '@main-window/composables/useUpdateActions'
-import { onTftAcceptedSound, useConnectChime, useVoiceCues } from '@main-window/composables/useConnectChime'
+import {
+  onTftAcceptedSound,
+  useConnectChime,
+  useVoiceCues
+} from '@main-window/composables/useConnectChime'
 import { useWeGame } from '@main-window/composables/useWeGame'
 import { useTftClientStatus } from '@main-window/composables/useTftClientStatus'
-import { browseOffline, showDisconnectedHomeAgain } from '@main-window/views/home/use-disconnected-home'
+import {
+  browseOffline,
+  showDisconnectedHomeAgain
+} from '@main-window/views/home/use-disconnected-home'
 import { CLIENT_INSTALLATION_MAIN_NAMESPACE } from '@renderer-shared/shards/client-installation/context'
 import { anyLauncherRunning, type LauncherProcs } from '@shared/haru/launcher-procs'
 import { SimpleNotificationsRenderer } from '@main-window/shards/simple-notifications'
@@ -272,13 +315,40 @@ import { explainAcceptFailure, hms, lcuLight, tftLight } from './hint-status'
 import SearchPane from '../search-pane/SearchPane.vue'
 import { PlayerTabsRenderer } from '@main-window/shards/player-tabs'
 import { useSgpStore } from '@renderer-shared/shards/sgp/store'
-import { ME_ROUTE_NAMES, type World, brandHomeNav, emptyLiveWorldNav, liveWorldNav, rememberWorld } from './world'
+import {
+  ME_ROUTE_NAMES,
+  type World,
+  brandHomeNav,
+  emptyLiveWorldNav,
+  liveWorldNav,
+  rememberWorld
+} from './world'
 
 const WORLDS: { key: World | 'events' | 'hub'; name: string; short: string; tip: string }[] = [
-  { key: 'hub', name: '指挥台', short: '指挥台', tip: '战绩、当前阶段、播报、好友、本版前五，一屏看完' },
-  { key: 'aram', name: '海克斯大乱斗', short: '大乱斗', tip: '英雄出装；选人时看替补席胜率，会自动切过来' },
-  { key: 'tft', name: '云顶之弈', short: '云顶', tip: '阵容（含英雄强化）、我的阵容、强化；进入云顶会自动切过来' },
-  { key: 'events', name: '资讯活动', short: '资讯', tip: '热点活动（白嫖标注）、客户端领取、版本资讯（大乱斗 / 云顶分开看）' }
+  {
+    key: 'hub',
+    name: '指挥台',
+    short: '指挥台',
+    tip: '战绩、当前阶段、播报、好友、本版前五，一屏看完'
+  },
+  {
+    key: 'aram',
+    name: '海克斯大乱斗',
+    short: '大乱斗',
+    tip: '英雄出装；选人时看替补席胜率，会自动切过来'
+  },
+  {
+    key: 'tft',
+    name: '云顶之弈',
+    short: '云顶',
+    tip: '阵容（含英雄强化）、我的阵容、强化；进入云顶会自动切过来'
+  },
+  {
+    key: 'events',
+    name: '资讯活动',
+    short: '资讯',
+    tip: '热点活动（白嫖标注）、客户端领取、版本资讯（大乱斗 / 云顶分开看）'
+  }
 ]
 
 const lcs = useLeagueClientStore()
@@ -468,13 +538,24 @@ const message = useMessage()
 
 // 1.6.66：上次在线更新的结果。以前失败了没有任何提示，看起来像「关了就没了」
 const notification = useNotification()
+const { url: downloadPageUrl } = useDownloadPage()
 watch(
   () => [sus.lastUpdateSucceeded, sus.lastUpdateFailure] as const,
   ([ok, failure]) => {
     if (ok === false && failure) {
+      // 1.6.74：附上下载页链接，点一下就能手动下载最新安装包
       notification.warning({
         title: `更新到 ${failure.version} 没装上`,
-        content: `原因：${failure.reason}。再点一次更新会改用完整安装包；也可以去 GitHub 下载安装包手动覆盖。`,
+        content: () =>
+          h('div', [
+            `原因：${failure.reason}。再点一次更新会改用完整安装包；也可以`,
+            h(
+              'a',
+              { href: downloadPageUrl.value, target: '_blank', style: 'color: var(--la-gold-1)' },
+              '点这里下载最新安装包'
+            ),
+            '手动覆盖。'
+          ]),
         duration: 0
       })
     } else if (ok === true) {
@@ -531,7 +612,11 @@ const autoAcceptMenu = computed(() => {
   const d = ags.settings.autoAcceptDelaySeconds
   return { on, text: on ? `开 · ${d > 0 ? `延时 ${d} 秒` : '立即接受'}` : '关' }
 })
-onClickOutside(() => menuEl.value?.$el, () => (menuOpen.value = false), { ignore: [menuBtnEl] })
+onClickOutside(
+  () => menuEl.value?.$el,
+  () => (menuOpen.value = false),
+  { ignore: [menuBtnEl] }
+)
 watch(diagFrom, (v) => v && (menuOpen.value = false))
 watch(menuOpen, (v) => v && (diagFrom.value = null))
 
@@ -552,7 +637,9 @@ const reconnectClient = () => {
   const target = list.find((c) => c.pid === lcs.auth?.pid) ?? (list.length === 1 ? list[0] : null)
   if (!target) {
     message.warning(
-      list.length ? '开着多个客户端：在「我的」底部的连接状态里选一个连接' : '没有找到正在运行的英雄联盟客户端'
+      list.length
+        ? '开着多个客户端：在「我的」底部的连接状态里选一个连接'
+        : '没有找到正在运行的英雄联盟客户端'
     )
     return
   }
@@ -751,7 +838,12 @@ const championCommands = computed<CommandItem[]>(() => {
   const out: CommandItem[] = []
   for (const id of ids) {
     if (!(id > 0)) continue
-    const g = (eas.heroListMap as Record<number, { title?: string; name?: string; alias?: string; keywords?: string }>)[id]
+    const g = (
+      eas.heroListMap as Record<
+        number,
+        { title?: string; name?: string; alias?: string; keywords?: string }
+      >
+    )[id]
     const c = lcs.gameData.champions[id]
     const name = g?.title || c?.name
     if (!name) continue
