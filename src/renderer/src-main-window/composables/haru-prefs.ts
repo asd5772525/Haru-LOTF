@@ -16,7 +16,10 @@ export const praiseSoundEnabled = useLocalStorage('haru-praise-sound-v1', true)
 /** 上次运行的版本（判断是否刚升级） */
 export const lastRunVersion = useLocalStorage<string | null>('haru-last-run-version-v1', null)
 /** 已经语音提示过的新版本号 */
-export const announcedUpdateVersion = useLocalStorage<string | null>('haru-announced-update-v1', null)
+export const announcedUpdateVersion = useLocalStorage<string | null>(
+  'haru-announced-update-v1',
+  null
+)
 /** 手动选择的 WeGame 路径（wegame.exe）；空 = 自动查找 */
 export const wegameCustomPath = useLocalStorage('haru-wegame-path-v1', '')
 /** 大乱斗选人后自动把推荐出装写进客户端装备页，默认开 */
@@ -26,4 +29,10 @@ export const aramAugmentOverlayEnabled = useLocalStorage('haru-aram-augment-over
 /** 1.6.40：自动注入 / 导入装备页时每个英雄最多写入几套（1–5，默认 3） */
 export const itemSetsPerChampion = useLocalStorage('haru-itemset-limit-v1', 3)
 /** 1.6.65：语音话多程度（安静 / 适中 / 话多），默认适中 */
-export const voiceLevel = useLocalStorage<'quiet' | 'normal' | 'chatty'>('haru-voice-level-v1', 'normal')
+export const voiceLevel = useLocalStorage<'quiet' | 'normal' | 'chatty'>(
+  'haru-voice-level-v1',
+  'normal'
+)
+/** 1.6.69：指挥台城邦主题（'auto' = 跟随英雄出身）与上次显示的城邦 */
+export const hubRegionPref = useLocalStorage<string>('haru-hub-region-v1', 'auto')
+export const hubRegionLast = useLocalStorage<string | null>('haru-hub-region-last-v1', null)

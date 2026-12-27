@@ -1,342 +1,443 @@
 <template>
-  <!-- 1.6.68：指挥台 v4「海克斯沉浸式 · 对称版」：
-       背景 = 选中英雄的已拥有皮肤原画（没连接时女英雄臻彩轮换）；左右对称：
-       左 = 英雄名牌 / 战绩 / 我的皮肤 / 快速开始；右 = TOP 5 名牌 / 播报 / 好友；中间水晶玫瑰 -->
-  <div class="deck" :style="{ '--plate': `url(${nameplateUrl})`, '--spine': `url(${spineUrl})` }">
-    <div class="deck__bg" aria-hidden="true">
-      <div
-        v-for="(u, i) in bgLayers"
-        :key="i"
-        class="deck__art"
-        :class="{ 'is-front': bgFront === i && u }"
-        :style="u ? { backgroundImage: `url(${u})` } : undefined"
+  <!-- 1.6.69：指挥台「城邦」主题。整页是一个城邦场景（跟随当前英雄出身，可手动固定），
+       设计稿舞台 1280×760 等比缩放；每个城邦有自己的布局、物件、叫法、专属模块和战记。 -->
+  <div ref="wrap" class="rg-wrap" :class="[`m-${theme.material}`, `r-${theme.key}`]" :style="vars">
+    <div class="stage" :style="stageStyle">
+      <!-- ===== 场景 ===== -->
+      <div class="sky" aria-hidden="true" />
+      <img
+        v-for="(d, i) in theme.decor"
+        :key="`${theme.key}-${i}`"
+        class="decor"
+        :src="asset(d.a)"
+        alt=""
+        draggable="false"
+        :style="{
+          left: `${d.x}px`,
+          top: `${d.y}px`,
+          width: `${d.w}px`,
+          zIndex: d.z ?? 0,
+          opacity: d.o ?? 1,
+          transform: d.flip ? 'scaleX(-1)' : undefined
+        }"
       />
-      <div class="deck__shade" />
-      <i class="deck__spine is-l" />
-      <i class="deck__spine is-r" />
-    </div>
+      <div class="particles" :class="`p-${theme.particle}`" aria-hidden="true">
+        <i
+          v-for="(p, i) in particles"
+          :key="i"
+          :style="{
+            left: p.left,
+            top: p.top,
+            animationDelay: p.animationDelay,
+            animationDuration: p.animationDuration,
+            opacity: p.opacity,
+            '--s': p.scale
+          }"
+        />
+      </div>
+      <div class="shade" aria-hidden="true" />
 
-    <!-- ===== 顶部：身份 / 状态 / 开关 ===== -->
-    <header class="top">
-      <div class="who">
-        <div class="who__avatar">
-          <LcuImage v-if="me" :src="profileIconUri(me.profileIconId)" class="who__icon" />
-          <span v-else class="who__icon who__icon--empty" />
-          <span v-if="me" class="who__lv">{{ me.summonerLevel }}</span>
-        </div>
-        <div class="who__body">
-          <div class="who__name">
-            <template v-if="me">
-              <StreamerModeMaskedText>{{ me.gameName }}</StreamerModeMaskedText>
-              <small>#{{ me.tagLine }}</small>
-            </template>
-            <template v-else>等候召唤师</template>
+      <!-- ===== 顶部：身份 / 城邦 / 开关 ===== -->
+      <header class="top">
+        <div class="who panel">
+          <div class="who__avatar">
+            <LcuImage v-if="me" :src="profileIconUri(me.profileIconId)" class="who__icon" />
+            <span v-else class="who__icon who__icon--empty" />
+            <span v-if="me" class="who__lv">{{ me.summonerLevel }}</span>
           </div>
-          <div v-if="lcs.isConnected" ref="statusEl" class="who__status">
-            <button
-              class="avail"
-              :class="`is-${availability?.tone ?? 'off'}`"
-              @click="statusOpen = !statusOpen"
-            >
-              <i class="dot" />{{ availability?.label ?? '状态' }} ▾
-            </button>
-            <button class="sig" @click="statusOpen = !statusOpen">
-              {{ lcs.chat.me?.statusMessage ? `「${lcs.chat.me.statusMessage}」` : '写个签名' }} ✎
-            </button>
-            <div v-if="statusOpen" class="pop">
-              <div class="pop__title">在线状态</div>
+          <div class="who__body">
+            <div class="who__name">
+              <template v-if="me">
+                <StreamerModeMaskedText>{{ me.gameName }}</StreamerModeMaskedText>
+                <small>#{{ me.tagLine }}</small>
+              </template>
+              <template v-else>等候召唤师</template>
+            </div>
+            <div v-if="lcs.isConnected" ref="statusEl" class="who__status">
               <button
-                v-for="a in HUB_AVAILABILITY"
-                :key="a.value"
-                class="pop__item"
-                :class="{ 'is-on': lcs.chat.me?.availability === a.value }"
-                @click="setAvailability(a.value)"
+                class="avail"
+                :class="`is-${availability?.tone ?? 'off'}`"
+                @click="statusOpen = !statusOpen"
               >
-                <i class="dot" :class="`is-${a.tone}`" />{{ a.label }}
+                <i class="dot" />{{ availability?.label ?? '状态' }} ▾
               </button>
-              <div class="pop__title">签名</div>
-              <div class="pop__msg">
-                <input
-                  v-model="statusMsg"
-                  maxlength="60"
-                  placeholder="好友能看到"
-                  @keydown.enter="saveStatusMsg"
-                />
-                <button @click="saveStatusMsg">保存</button>
+              <button class="sig" @click="statusOpen = !statusOpen">
+                {{ lcs.chat.me?.statusMessage ? `「${lcs.chat.me.statusMessage}」` : '写个签名' }}
+              </button>
+              <div v-if="statusOpen" class="pop">
+                <div class="pop__title">在线状态</div>
+                <button
+                  v-for="a in HUB_AVAILABILITY"
+                  :key="a.value"
+                  class="pop__item"
+                  :class="{ 'is-on': lcs.chat.me?.availability === a.value }"
+                  @click="setAvailability(a.value)"
+                >
+                  <i class="dot" :class="`is-${a.tone}`" />{{ a.label }}
+                </button>
+                <div class="pop__title">签名</div>
+                <div class="pop__msg">
+                  <input
+                    v-model="statusMsg"
+                    maxlength="60"
+                    placeholder="好友能看到"
+                    @keydown.enter="saveStatusMsg"
+                  />
+                  <button @click="saveStatusMsg">保存</button>
+                </div>
               </div>
             </div>
+            <div v-else class="who__hint">点左上角 HARU 启动 WeGame</div>
           </div>
-          <div v-else class="who__hint">点左上角 HARU 启动 WeGame</div>
         </div>
-      </div>
-      <div class="top__right">
-        <div class="toggles">
-          <button
-            class="tg"
-            :class="{ 'is-on': ags.settings.autoAcceptEnabled }"
-            @click="toggleAccept"
-          >
-            <span class="tg__t" />自动接受
-          </button>
-          <button class="tg" :class="{ 'is-on': !ass.temporarilyDisabled }" @click="toggleSelect">
-            <span class="tg__t" />自动选人
-          </button>
-          <button class="tg" :class="{ 'is-on': as.settings.streamerMode }" @click="toggleStreamer">
-            <span class="tg__t" />主播模式
-          </button>
-        </div>
-        <div class="sysline">
-          <span>{{ clockDate }} {{ clock }}</span>
-          <span>v{{ as.version }}</span>
-          <span :class="update.cls">{{ update.text }}</span>
-          <button class="sysline__voice" @click="cycleVoice">语音 · {{ voiceLabel }}</button>
-        </div>
-      </div>
-    </header>
 
-    <div class="body">
-      <!-- ===== 左 ===== -->
-      <div class="col">
-        <div class="plate">
-          <template v-if="artTitle">
-            <b class="plate__name">{{ artTitle.champ }}</b>
-            <small class="plate__sub"
-              >{{ artTitle.series
-              }}<template v-if="artTitle.chroma"> · {{ artTitle.chroma }}</template></small
+        <div ref="regionEl" class="region">
+          <button class="region__btn" @click="regionMenu = !regionMenu">
+            <img :src="asset(roleAsset(theme, 'crest'))" alt="" class="region__crest" />
+            <span class="region__txt">
+              <b>{{ theme.name }}</b>
+              <small
+                >{{ theme.place }} · {{ hubRegionPref === 'auto' ? '跟随英雄' : '已固定' }}</small
+              >
+            </span>
+            ▾
+          </button>
+          <div v-if="regionMenu" class="pop pop--region">
+            <button
+              class="pop__item"
+              :class="{ 'is-on': hubRegionPref === 'auto' }"
+              @click="setRegion('auto')"
             >
-          </template>
-          <b v-else class="plate__name">指挥台</b>
-        </div>
-
-        <section class="frame">
-          <div class="frame__in">
-            <header class="hd">
-              战绩 · 近 {{ record.total || 20 }} 场<button class="hd__link" @click="goMyHistory">
-                完整战绩 ›
+              跟随英雄出身
+            </button>
+            <div class="pop__grid">
+              <button
+                v-for="k in REGION_KEYS"
+                :key="k"
+                class="pop__item"
+                :class="{ 'is-on': hubRegionPref === k }"
+                @click="setRegion(k)"
+              >
+                {{ REGION_THEMES[k].name }}
               </button>
-            </header>
-            <template v-if="record.total">
-              <div class="rec">
-                <div
-                  class="wr"
-                  :class="winRate >= 0.5 ? 'good' : 'bad'"
-                  :style="{ '--p': `${(winRate * 360).toFixed(0)}deg` }"
-                >
-                  <div class="wr__in">
-                    <b>{{ Math.round(winRate * 100) }}<i>%</i></b
-                    ><small>WIN RATE</small>
-                  </div>
-                </div>
-                <dl class="rec__stats">
-                  <div>
-                    <dt>战绩</dt>
-                    <dd>{{ record.wins }}<i>胜</i>{{ record.total - record.wins }}<i>负</i></dd>
-                  </div>
-                  <div>
-                    <dt>KDA</dt>
-                    <dd>{{ record.kda.toFixed(1) }}</dd>
-                  </div>
-                  <div>
-                    <dt>状态</dt>
-                    <dd :class="record.streak > 0 ? 'gold' : record.streak < 0 ? 'bad' : ''">
-                      {{ streakText }}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>场均伤害</dt>
-                    <dd>{{ shortNumber(record.avgDamage) }}</dd>
-                  </div>
-                </dl>
-              </div>
-              <div class="tiles">
-                <div
-                  v-for="g in record.games.slice(0, 10)"
-                  :key="g.gameId"
-                  class="tile"
-                  :class="g.win ? 'w' : 'l'"
-                  :title="`${champName(g.championId)} · ${modeLabel(g.mode)} · ${g.kills}/${g.deaths}/${g.assists}`"
-                >
-                  <ChampionIcon class="tile__img" :champion-id="g.championId" />
-                </div>
-              </div>
-            </template>
-            <p v-else class="empty">
-              {{
-                lcs.isConnected
-                  ? recordLoading
-                    ? '读取中…'
-                    : '最近没有对局记录'
-                  : '连上客户端后显示'
-              }}
-            </p>
+            </div>
           </div>
-        </section>
+        </div>
 
-        <section class="glass">
-          <header class="hd">
-            <template v-if="mySkins.list.length"
-              >我的皮肤 · {{ champName(skinChamp)
-              }}<small>已拥有 {{ mySkins.total }}</small></template
+        <div class="top__right">
+          <div class="toggles">
+            <button
+              class="tg"
+              :class="{ 'is-on': ags.settings.autoAcceptEnabled }"
+              @click="toggleAccept"
             >
-            <template v-else
-              >臻彩原画<small>{{
-                lcs.isConnected ? '暂无皮肤数据' : '未连接 · 随机轮换'
-              }}</small></template
+              <span class="tg__t" />自动接受
+            </button>
+            <button class="tg" :class="{ 'is-on': !ass.temporarilyDisabled }" @click="toggleSelect">
+              <span class="tg__t" />自动选人
+            </button>
+          </div>
+          <div class="sysline">
+            <span>{{ clockDate }} {{ clock }}</span>
+            <span :class="update.cls">{{ update.text }}</span>
+            <button class="sysline__voice" @click="cycleVoice">语音 · {{ voiceLabel }}</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- ===== 英雄旗 ===== -->
+      <section
+        v-if="lay.banner"
+        class="slot banner"
+        :class="lay.banner.w > lay.banner.h ? 'is-h' : 'is-v'"
+        :style="box(lay.banner)"
+      >
+        <div
+          class="banner__cloth"
+          :style="{ '--flag': `url(${asset(roleAsset(theme, 'banner'))})` }"
+        >
+          <ChampionIcon
+            v-if="skinChamp || prestigeCards[0]"
+            class="banner__icon"
+            :champion-id="skinChamp || prestigeCards[0]?.heroId || 0"
+          />
+          <div class="banner__txt">
+            <b>{{ skinChamp ? champName(skinChamp) : theme.name }}</b>
+            <small>{{
+              shownSkin && !shownSkin.isBase ? skinLabel(shownSkin.name) : theme.words.banner
+            }}</small>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 战绩 ===== -->
+      <section
+        v-if="lay.record"
+        class="slot record panel"
+        :class="lay.record.w > lay.record.h ? 'is-h' : 'is-v'"
+        :style="box(lay.record)"
+      >
+        <header class="hd">
+          战绩 · 近 {{ record.total || 20 }} 场
+          <button class="hd__link" @click="goMyHistory">完整 ›</button>
+        </header>
+        <template v-if="record.total">
+          <div class="rec">
+            <div class="rec__big" :class="winRate >= 0.5 ? 'good' : 'bad'">
+              {{ Math.round(winRate * 100) }}<i>%</i>
+            </div>
+            <dl class="rec__stats">
+              <div>
+                <dt>胜负</dt>
+                <dd>{{ record.wins }}胜 {{ record.total - record.wins }}负</dd>
+              </div>
+              <div>
+                <dt>KDA</dt>
+                <dd>{{ record.kda.toFixed(1) }}</dd>
+              </div>
+              <div>
+                <dt>状态</dt>
+                <dd :class="record.streak >= 2 ? 'good' : record.streak <= -2 ? 'bad' : ''">
+                  {{ streakText }}
+                </dd>
+              </div>
+              <div>
+                <dt>场均伤害</dt>
+                <dd>{{ shortNumber(record.avgDamage) }}</dd>
+              </div>
+            </dl>
+          </div>
+          <div class="tiles">
+            <span
+              v-for="g in record.games.slice(0, 10)"
+              :key="g.gameId"
+              class="tile"
+              :class="g.win ? 'w' : 'l'"
+              :title="`${champName(g.championId)} · ${modeLabel(g.mode)} · ${g.kills}/${g.deaths}/${g.assists}`"
             >
-          </header>
-          <div class="skins">
+              <ChampionIcon class="tile__img" :champion-id="g.championId" />
+            </span>
+          </div>
+        </template>
+        <div v-else class="empty">{{ recordLoading ? '读取中…' : '连上客户端后显示' }}</div>
+      </section>
+
+      <!-- ===== 皮肤展示位（每个城邦只有这一处） ===== -->
+      <section
+        v-if="lay.skins"
+        class="slot skins"
+        :class="lay.skins.w >= lay.skins.h ? 'is-h' : 'is-v'"
+        :style="box(lay.skins)"
+      >
+        <div class="show">
+          <div class="show__main">
+            <LcuImage
+              v-if="shownSkin"
+              :src="
+                lay.skins.w >= lay.skins.h
+                  ? shownSkin.uncenteredSplashPath || shownSkin.splashPath
+                  : shownSkin.loadScreenPath || shownSkin.tilePath
+              "
+              class="show__img"
+            />
+            <img
+              v-else-if="prestigeCards[0]"
+              :src="prestigeCards[0].url"
+              class="show__img"
+              alt=""
+            />
+            <div class="show__cap">
+              <small>我的皮肤</small>
+              <b>{{
+                shownSkin
+                  ? shownSkin.isBase
+                    ? '经典'
+                    : skinLabel(shownSkin.name)
+                  : (prestigeCards[0]?.name ?? '臻彩藏品')
+              }}</b>
+              <em v-if="shownSkin && shownSkin.id === equippedSkin">使用中</em>
+              <em v-else-if="mySkins.total">已拥有 {{ mySkins.total }}</em>
+            </div>
+          </div>
+          <div class="show__thumbs">
             <template v-if="mySkins.list.length">
               <button
-                v-for="s in mySkins.list"
+                v-for="s in mySkins.list.filter((x) => x.id !== shownSkin?.id).slice(0, 2)"
                 :key="s.id"
-                class="sk"
-                :class="{ 'is-on': shownSkin?.id === s.id }"
+                class="show__thumb"
                 :title="s.name"
                 @click="pickedSkin = s.id"
               >
-                <LcuImage :src="s.loadScreenPath || s.tilePath" class="sk__img" />
-                <em v-if="s.id === equippedSkin" class="sk__tag">使用中</em>
-                <span class="sk__name">{{
-                  s.isBase ? '经典' : s.name.replace(champName(skinChamp), '').trim() || s.name
-                }}</span>
+                <LcuImage :src="s.tilePath || s.loadScreenPath" class="show__img" />
               </button>
             </template>
             <template v-else>
-              <div v-for="a in prestigeCards" :key="a.url" class="sk" :title="a.name">
-                <img :src="a.url" class="sk__img sk__img--wide" alt="" />
-                <span class="sk__name">{{ a.name.split(/\s+/).slice(-1)[0] }}</span>
-              </div>
+              <span
+                v-for="a in prestigeCards.slice(1, 3)"
+                :key="a.url"
+                class="show__thumb"
+                :title="a.name"
+              >
+                <img :src="a.url" class="show__img" alt="" />
+              </span>
             </template>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section class="qs">
-          <div class="qs__modes">
-            <button
-              v-for="m in modes"
-              :key="m.key"
-              class="md"
-              :class="{ 'is-on': currentMode?.key === m.key }"
-              :disabled="phase !== 'None'"
-              :title="m.label"
-              @click="pickedMode = m.key"
-            >
-              <img :src="regionIcon(m.region)" class="md__icon" alt="" />
-              <span class="md__txt">{{ m.short }}</span>
-            </button>
-          </div>
-          <button
-            class="play"
-            :class="{ 'is-cancel': phase === 'Matchmaking' }"
-            :disabled="playAction.disabled"
-            @click="onPlay"
-          >
-            <span class="play__in">
-              <b>{{ playAction.text }}</b>
-              <small>{{ playAction.sub }}</small>
-            </span>
-          </button>
-        </section>
-      </div>
+      <!-- ===== 城邦专属模块 ===== -->
+      <section
+        v-if="lay.module"
+        class="slot module panel"
+        :class="lay.module.w > lay.module.h * 1.6 ? 'is-h' : 'is-v'"
+        :style="box(lay.module)"
+      >
+        <div class="mod__title">{{ mod.title }}</div>
+        <div class="mod__value">{{ mod.value }}</div>
+        <div v-if="mod.items" class="mod__items">
+          <span v-for="it in mod.items" :key="it.label">
+            <i>{{ it.label }}</i
+            ><b>{{ it.value }}</b>
+            <em v-if="it.p !== undefined"
+              ><u :style="{ width: `${Math.round(it.p * 100)}%` }"
+            /></em>
+          </span>
+        </div>
+        <div v-else-if="mod.segments" class="mod__seg">
+          <i
+            v-for="n in mod.segments.total"
+            :key="n"
+            :class="{ 'is-on': n <= mod.segments.filled }"
+          />
+        </div>
+        <div v-else class="mod__bar">
+          <u :style="{ width: `${Math.round(mod.progress * 100)}%` }" />
+        </div>
+        <div class="mod__sub">{{ mod.sub }}</div>
+      </section>
 
-      <!-- ===== 中：水晶玫瑰 ===== -->
-      <div class="mid">
-        <div
-          class="rose"
-          :class="`is-${status.tone}`"
-          :style="{ backgroundImage: `url(${roseUrl})` }"
+      <!-- ===== 模式令牌 ===== -->
+      <section
+        v-if="lay.modes"
+        class="slot modes"
+        :class="`is-${theme.modes}`"
+        :style="box(lay.modes)"
+      >
+        <button
+          v-for="(m, i) in modes"
+          :key="m.key"
+          class="token"
+          :class="{ 'is-on': currentMode?.key === m.key }"
+          :style="modeOffset(i, modes.length)"
+          :disabled="phase !== 'None'"
+          :title="m.label"
+          @click="pickedMode = m.key"
         >
-          <svg viewBox="0 0 200 200" aria-hidden="true">
-            <circle cx="100" cy="100" r="94" class="rose__trk" />
+          <span class="token__face"><img :src="regionIcon(m.region)" alt="" /></span>
+          <small>{{ m.short }}</small>
+        </button>
+      </section>
+
+      <!-- ===== 匹配之门 ===== -->
+      <section
+        v-if="lay.gate"
+        class="slot gate"
+        :class="`is-${status.tone}`"
+        :style="box(lay.gate)"
+      >
+        <img :src="asset(roleAsset(theme, 'gate'))" class="gate__arch" alt="" draggable="false" />
+        <div class="gate__portal">
+          <svg viewBox="0 0 100 100" class="gate__ring">
+            <circle cx="50" cy="50" r="45" class="gate__track" />
             <circle
-              cx="100"
-              cy="100"
-              r="94"
-              class="rose__prg"
-              :stroke-dasharray="`${(status.progress * 590.6).toFixed(1)} 590.6`"
+              cx="50"
+              cy="50"
+              r="45"
+              class="gate__fill"
+              :style="{ strokeDashoffset: `${(1 - gateProgress) * 282.7}` }"
             />
           </svg>
+          <div class="gate__swirl" />
         </div>
-        <div class="mm">
-          <small>{{ status.label }}</small>
-          <b :class="{ 'is-timer': !!status.timer }">{{ status.timer || status.title }}</b>
-          <span v-if="status.sub">{{ status.sub }}</span>
+        <div class="gate__plate">
+          <b v-if="status.timer" class="gate__timer">{{ status.timer }}</b>
+          <b v-else class="gate__title">{{ status.title }}</b>
+          <span class="gate__label">{{
+            status.timer ? status.label : status.label === 'STANDBY' ? '' : status.label
+          }}</span>
+          <small v-if="status.sub" class="gate__sub">{{ status.sub }}</small>
         </div>
-        <div class="mm__act">
-          <button
-            v-if="phase === 'Matchmaking'"
-            class="ghost is-red"
-            :disabled="busy"
-            @click="cancelSearch"
-          >
-            取消匹配
-          </button>
-          <button
-            v-else-if="phase === 'ChampSelect' && myChamp"
-            class="ghost"
-            @click="openChampion(myChamp)"
-          >
-            {{ champName(myChamp) }} 出装
-          </button>
-          <button
-            v-else-if="['GameStart', 'InProgress', 'Reconnect', 'ChampSelect'].includes(phase)"
-            class="ghost"
-            @click="router.replace({ name: 'ongoing-game' })"
-          >
-            查看当前对局
-          </button>
-          <button v-else-if="tftActive" class="ghost" @click="router.replace({ name: 'tft' })">
-            打开云顶阵容
-          </button>
-        </div>
-      </div>
+      </section>
 
-      <!-- ===== 右 ===== -->
-      <div class="col">
-        <div
-          class="plate plate--top5"
-          :title="heroRank?.patch ? `国服大乱斗 · ${heroRank.patch}` : '国服大乱斗'"
-        >
-          <div v-if="top.length" class="t5">
-            <button
-              v-for="(c, i) in top"
-              :key="c.id"
-              class="t5__c"
-              :title="`${champName(c.id)} · 胜率 ${pct(c.winRate)}`"
-              @click="openChampion(c.id)"
-            >
-              <ChampionIcon class="t5__img" :champion-id="c.id" />
-              <b class="t5__n"
-                ><span>{{ i + 1 }}</span></b
+      <!-- ===== 开始 / 取消 ===== -->
+      <section v-if="lay.actions" class="slot actions" :style="box(lay.actions)">
+        <button class="go" :disabled="playAction.disabled" @click="onPlay">
+          <b>{{
+            phase === 'None'
+              ? theme.words.start
+              : phase === 'Matchmaking'
+                ? theme.words.cancel
+                : playAction.text
+          }}</b>
+          <small>{{ phase === 'None' ? currentMode?.label : playAction.sub }}</small>
+        </button>
+      </section>
+
+      <!-- ===== TOP 5 ===== -->
+      <section
+        v-if="lay.top5"
+        class="slot top5"
+        :class="lay.top5.w > lay.top5.h ? 'is-h' : 'is-v'"
+        :style="box(lay.top5)"
+      >
+        <header class="top5__hd">大乱斗 TOP 5</header>
+        <div class="top5__row">
+          <button
+            v-for="(r, i) in top"
+            :key="r.id"
+            class="flag"
+            :style="{ '--flag': `url(${asset(roleAsset(theme, 'flag'))})` }"
+            :title="`${champName(r.id)} · 胜率 ${pct(r.winRate)}`"
+            @click="openChampion(r.id)"
+          >
+            <ChampionIcon class="flag__icon" :champion-id="r.id" />
+            <b>{{ i + 1 }}</b>
+          </button>
+          <span v-if="!top.length" class="empty">榜单读取中…</span>
+        </div>
+      </section>
+
+      <!-- ===== 播报 ===== -->
+      <section v-if="lay.log" class="slot log panel" :style="box(lay.log)">
+        <header class="hd">HARU {{ theme.words.log }}</header>
+        <ul class="log__list">
+          <li v-for="(e, i) in logTail.slice(-8)" :key="e.t + ':' + i" :class="`is-${e.tone}`">
+            <time>{{ formatLogTime(e.t) }}</time>
+            <span class="log__tag">{{ TAG_LABEL[e.tag] ?? e.tag }}</span>
+            <span class="log__txt">{{ e.text }}</span>
+          </li>
+          <li v-if="!logTail.length" class="empty">暂无动态</li>
+        </ul>
+      </section>
+
+      <!-- ===== 好友 ===== -->
+      <section
+        v-if="lay.friends"
+        class="slot friends"
+        :class="`is-${theme.friends}`"
+        :style="box(lay.friends)"
+      >
+        <header class="hd">{{ theme.words.friends }} · {{ friends.length }} 在线</header>
+        <div class="fr__list">
+          <div v-for="f in friends" :key="f.puuid" class="fr" :title="f.gameName">
+            <span class="fr__face">
+              <LcuImage v-if="f.icon" :src="profileIconUri(f.icon)" class="fr__icon" />
+            </span>
+            <span class="fr__txt">
+              <b
+                ><StreamerModeMaskedText>{{ f.gameName }}</StreamerModeMaskedText></b
               >
-            </button>
-          </div>
-          <small v-else class="plate__sub">读取国服榜单中…</small>
-        </div>
-
-        <section class="glass glass--fill">
-          <header class="hd">
-            HARU 播报<span class="hd__live"><i />LIVE</span>
-          </header>
-          <div class="log">
-            <p v-for="(e, i) in logTail" :key="e.t + ':' + i">
-              <time>{{ formatLogTime(e.t) }}</time>
-              <span class="log__tag" :class="`is-${e.tone}`">{{ TAG_LABEL[e.tag] ?? e.tag }}</span>
-              <span class="log__txt">{{ e.text }}</span>
-            </p>
-            <p>
-              <time>{{ clock }}</time
-              ><span class="log__tag is-ok">待命</span><i class="cursor" />
-            </p>
-          </div>
-        </section>
-
-        <section class="glass">
-          <header class="hd">好友 · {{ friends.length }} 在线</header>
-          <ul v-if="friends.length" class="fr">
-            <li v-for="f in friends" :key="f.puuid">
-              <i
-                class="dot"
+              <small
                 :class="
                   f.statusText === '游戏中'
                     ? 'is-warn'
@@ -344,19 +445,24 @@
                       ? 'is-off'
                       : 'is-ok'
                 "
-              />
-              <LcuImage v-if="f.icon" :src="profileIconUri(f.icon)" class="fr__icon" />
-              <span class="fr__name"
-                ><StreamerModeMaskedText>{{ f.gameName }}</StreamerModeMaskedText></span
+                >{{ f.statusText }}</small
               >
-              <b :class="{ gold: f.statusText === '游戏中', dim: f.statusText === '离开' }">{{
-                f.statusText
-              }}</b>
-            </li>
-          </ul>
-          <p v-else class="empty">{{ lcs.isConnected ? '没有在线好友' : '—' }}</p>
-        </section>
-      </div>
+            </span>
+          </div>
+          <div v-if="!friends.length" class="empty">
+            {{ lcs.isConnected ? '暂无好友在线' : '连上客户端后显示' }}
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 战记 ===== -->
+      <section v-if="lay.strip" class="slot strip" :style="box(lay.strip)">
+        <img :src="asset(roleAsset(theme, 'seal'))" class="strip__seal" alt="" />
+        <b class="strip__head">{{ story.head }}</b>
+        <span class="strip__title">{{ story.title }}</span>
+        <span class="strip__text">— {{ story.text }}</span>
+        <small class="strip__ver">v{{ as.version }}</small>
+      </section>
     </div>
   </div>
 </template>
@@ -366,7 +472,6 @@ import LcuImage from '@renderer-shared/components/LcuImage.vue'
 import StreamerModeMaskedText from '@renderer-shared/components/StreamerModeMaskedText.vue'
 import ChampionIcon from '@renderer-shared/components/widgets/ChampionIcon.vue'
 import { useInstance } from '@renderer-shared/shards'
-import { AppCommonRenderer } from '@renderer-shared/shards/app-common'
 import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
 import { AutoGameflowRenderer } from '@renderer-shared/shards/auto-gameflow'
 import { useAutoGameflowStore } from '@renderer-shared/shards/auto-gameflow/store'
@@ -393,11 +498,20 @@ import {
 } from '@shared/haru/hub'
 import { VOICE_LEVELS } from '@shared/haru/voice-cues'
 import { type PrestigeArt, shuffleArts } from '@shared/haru/prestige-arts'
+import {
+  REGION_KEYS,
+  REGION_THEMES,
+  type Box,
+  pickRegion,
+  regionModule,
+  roleAsset,
+  storyLine
+} from '@shared/haru/hub-regions'
 import type { AramHeroRank } from '@shared/tencent/aram-hero-rank'
 import { TENCENT_DATA_NAMESPACE } from '@shared/tencent/hextech-rank'
 import type { AvailabilityType } from '@shared/http-api-axios-helper/league-client/chat'
 import type { ChampionSkinItem } from '@shared/http-api-axios-helper/league-client/champions'
-import { onClickOutside, useIntervalFn } from '@vueuse/core'
+import { onClickOutside, useElementSize, useIntervalFn } from '@vueuse/core'
 import { useMessage } from 'naive-ui'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -409,20 +523,16 @@ import rgIonia from '@main-window/assets/hub/region-ionia.webp'
 import rgNoxus from '@main-window/assets/hub/region-noxus.webp'
 import rgPiltover from '@main-window/assets/hub/region-piltoverzaun.webp'
 import rgRuneterra from '@main-window/assets/hub/region-runeterra.webp'
-import nameplateUrl from '@main-window/assets/hub/hx-nameplate.webp'
-import roseUrl from '@main-window/assets/hub/hx-rose.webp'
-import spineUrl from '@main-window/assets/hub/hx-spine.webp'
 
 import { LCU_PHASE_TEXT, mmss } from '@main-window/components/topbar/hint-status'
 import { pushLog, useHaruLog } from '@main-window/composables/haru-log'
-import { voiceLevel } from '@main-window/composables/haru-prefs'
+import { hubRegionLast, hubRegionPref, voiceLevel } from '@main-window/composables/haru-prefs'
 import { useTftClientStatus } from '@main-window/composables/useTftClientStatus'
 
 const lcs = useLeagueClientStore()
 const lc = useInstance(LeagueClientRenderer)
 const ipc = useInstance(AkariIpcRenderer)
 const as = useAppCommonStore()
-const appCommon = useInstance(AppCommonRenderer)
 const ags = useAutoGameflowStore()
 const gameflow = useInstance(AutoGameflowRenderer)
 const ass = useAutoSelectStore()
@@ -486,7 +596,6 @@ const toggleAccept = async () => {
   pushLog('AUTO', ags.settings.autoAcceptEnabled ? '自动接受已打开' : '自动接受已关闭', 'info')
 }
 const toggleSelect = () => autoSelect.setTemporarilyDisabled(!ass.temporarilyDisabled)
-const toggleStreamer = () => appCommon.setStreamerMode(!as.settings.streamerMode)
 
 // ===== 战绩（本地最近一页，只在连上 / 换号 / 对局结束时读） =====
 const record = shallowRef<HubRecord>(summarizeRecentGames([], null))
@@ -781,1240 +890,1448 @@ const shownSkin = computed(
     mySkins.value.list[0] ??
     null
 )
-// 连上且拿到皮肤 → 背景用选中的皮肤原画；否则臻彩轮换
-const skinBg = computed(() => {
-  const s = shownSkin.value
-  const p = s?.uncenteredSplashPath || s?.splashPath
-  return p ? LeagueClientRenderer.url(p) : ''
-})
-const useSkinBg = computed(() => !!skinBg.value)
-watch(skinBg, (u) => {
-  if (!u) return void nextArt()
-  const back = bgFront.value === 0 ? 1 : 0
-  const layers = [...bgLayers.value] as [string, string]
-  layers[back] = u
-  bgLayers.value = layers
-  bgFront.value = back
-})
 
-// ===== 1.6.67：背景臻彩轮换（只用女英雄臻彩，官方臻彩藏品原画） =====
+// 没连接 / 没皮肤数据时，皮肤展示位用女英雄臻彩原画（1.6.67 规则）
 const arts = shallowRef<PrestigeArt[]>([])
-const bgLayers = ref<[string, string]>(['', ''])
-const bgFront = ref(0)
-const artIdx = ref(-1)
-const currentArt = shallowRef<PrestigeArt | null>(null)
+const artIdx = ref(0)
 void ipc
   .call<PrestigeArt[]>(TENCENT_DATA_NAMESPACE, 'getPrestigeArts')
   .then((list) => {
-    if (list?.length) {
-      arts.value = shuffleArts(list)
-      void nextArt()
-    }
+    if (list?.length) arts.value = shuffleArts(list)
   })
   .catch(() => {})
-const preload = (url: string) =>
-  new Promise<boolean>((resolve) => {
-    const img = new Image()
-    img.onload = () => resolve(img.naturalWidth > 600)
-    img.onerror = () => resolve(false)
-    img.src = url
-  })
-const nextArt = async () => {
-  const list = arts.value
-  if (!list.length || useSkinBg.value) return
-  // 最多试 5 张（个别老臻彩没有横版原画）
-  for (let k = 0; k < 5; k++) {
-    artIdx.value = (artIdx.value + 1) % list.length
-    const art = list[artIdx.value]
-    if (await preload(art.url)) {
-      if (useSkinBg.value) return
-      const back = bgFront.value === 0 ? 1 : 0
-      const layers = [...bgLayers.value] as [string, string]
-      layers[back] = art.url
-      bgLayers.value = layers
-      bgFront.value = back
-      currentArt.value = art
-      return
-    }
-  }
-}
-useIntervalFn(() => void nextArt(), 30_000)
-const artTitle = computed(() => {
-  const sk = shownSkin.value
-  if (useSkinBg.value && sk) {
-    const champ = champName(skinChamp.value)
-    const series = sk.isBase ? '经典' : sk.name.replace(champ, '').trim() || sk.name
-    return { champ, series, chroma: '', heroId: skinChamp.value }
-  }
-  const a = currentArt.value
-  if (!a) return null
-  const parts = a.name.split(/\s+/).filter(Boolean)
-  const champ = lcs.gameData.champions[a.heroId]?.name ?? parts[1] ?? ''
-  const series = parts[0] ?? ''
-  const chroma = parts.slice(2).join(' ')
-  return { champ, series, chroma, heroId: a.heroId }
-})
-// 没连接时「我的皮肤」位置展示接下来的 3 张臻彩
+useIntervalFn(() => (artIdx.value = artIdx.value + 1), 30_000)
 const prestigeCards = computed(() => {
   const list = arts.value
   if (!list.length) return []
-  return [1, 2, 3].map((k) => list[(Math.max(artIdx.value, 0) + k) % list.length])
+  return [0, 1, 2].map((k) => list[(artIdx.value + k) % list.length])
 })
+const skinLabel = (name: string) => {
+  const c = champName(skinChamp.value)
+  return name.replace(c, '').trim() || name
+}
+
+// ===== 1.6.69：城邦主题 =====
+const regionKey = computed(() =>
+  pickRegion({
+    manual: hubRegionPref.value,
+    championId: myChamp.value || (lcs.isConnected ? record.value.topChampion?.id : 0) || 0,
+    last: hubRegionLast.value,
+    now: nowTs.value
+  })
+)
+watch(regionKey, (k) => (hubRegionLast.value = k), { immediate: true })
+const theme = computed(() => REGION_THEMES[regionKey.value])
+const lay = computed(() => theme.value.layout)
+const regionMenu = ref(false)
+const regionEl = ref<HTMLElement>()
+onClickOutside(regionEl, () => (regionMenu.value = false))
+const setRegion = (k: string) => {
+  hubRegionPref.value = k
+  regionMenu.value = false
+}
+
+// 素材：每个城邦一套（打包时已压缩成 webp），只有当前城邦的图会被请求
+const ASSETS = import.meta.glob('../../assets/hub/regions/*/*.webp', {
+  eager: true,
+  import: 'default'
+}) as Record<string, string>
+const asset = (a: string) => ASSETS[`../../assets/hub/regions/${regionKey.value}/${a}.webp`] ?? ''
+
+// 舞台 1280×760 等比缩放进窗口，内容永远不会溢出
+const wrap = ref<HTMLElement>()
+const { width: ww, height: wh } = useElementSize(wrap)
+const scale = computed(() => {
+  const s = Math.min((ww.value || 1280) / 1280, (wh.value || 760) / 760)
+  return Number.isFinite(s) && s > 0 ? s : 1
+})
+const stageStyle = computed(() => ({
+  transform: `translate(-50%, -50%) scale(${scale.value})`
+}))
+const box = (b: Box | null) =>
+  b ? { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` } : undefined
+const vars = computed(() => {
+  const p = theme.value.palette
+  return {
+    '--rg-accent': p.accent,
+    '--rg-accent2': p.accent2,
+    '--rg-panel': p.panel,
+    '--rg-ink': p.ink,
+    '--rg-sky1': p.sky[0],
+    '--rg-sky2': p.sky[1],
+    '--rg-corner': `url(${asset(roleAsset(theme.value, 'corner'))})`
+  }
+})
+
+const mod = computed(() => regionModule(theme.value.module, record.value, nowTs.value))
+const story = computed(() => storyLine(theme.value, record.value))
+
+// 模式令牌：弧形 / 阶梯 时每个令牌的位移
+const modeOffset = (i: number, n: number) => {
+  const s = theme.value.modes
+  if (s === 'arc') {
+    const t = n > 1 ? i / (n - 1) : 0.5
+    return { transform: `translateY(${Math.round(-Math.sin(t * Math.PI) * 14)}px)` }
+  }
+  if (s === 'stairs') return { transform: `translateY(${Math.round((n - 1 - i) * 8 - 24)}px)` }
+  return undefined
+}
+
+// 粒子：固定伪随机位置
+const particles = Array.from({ length: 26 }, (_, i) => {
+  const r = (n: number) => ((Math.sin(i * 97.13 + n * 13.7) + 1) / 2) % 1
+  return {
+    left: `${Math.round(r(1) * 100)}%`,
+    top: `${Math.round(r(2) * 100)}%`,
+    animationDelay: `${(r(3) * 12).toFixed(1)}s`,
+    animationDuration: `${(9 + r(4) * 10).toFixed(1)}s`,
+    opacity: (0.35 + r(5) * 0.6).toFixed(2),
+    scale: (0.6 + r(6) * 0.9).toFixed(2)
+  }
+})
+
+const gateProgress = computed(() => Math.max(0.02, Math.min(1, status.value.progress)))
 </script>
-
 <style scoped>
-.deck {
-  --gold-1: #f0e6d2;
-  --gold-2: #c8aa6e;
-  --gold-3: #785a28;
-  --gold-4: #463714;
-  --hex: #0ac8b9;
-  --hex-l: #cdfafa;
-  --hex-d: #005a82;
-  --red: #e84057;
-  --grey: #a09b8c;
-  --grey-d: #5b5a56;
-  --ink: #010a13;
-  --serif: 'Source Han Serif SC', 'Noto Serif CJK SC', 'SimSun', serif;
-  --mono: Consolas, 'Cascadia Mono', 'Microsoft YaHei', monospace;
+/* 1.6.69：城邦场景。所有尺寸以 1280×760 舞台为准，整体缩放。
+   字体跟随应用（不另配书法 / 衬线字），标题靠字重、字距和金属渐变区分。 */
+.rg-wrap {
   position: relative;
+  width: 100%;
   height: 100%;
-  overflow: hidden auto;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 18px 26px 20px;
-  box-sizing: border-box;
-  color: var(--gold-1);
-  background: var(--ink);
-  font-family: 'Microsoft YaHei', system-ui, sans-serif;
-}
-.deck > *:not(.deck__bg) {
-  position: relative;
-  z-index: 1;
-}
-
-/* ---- 背景：臻彩原画交叉淡入 + 暗角 ---- */
-.deck__bg {
-  position: absolute;
-  inset: 0;
   overflow: hidden;
-  pointer-events: none;
+  background: var(--rg-sky2);
+  color: var(--rg-ink);
+  user-select: none;
 }
-.deck__art {
+.stage {
   position: absolute;
-  inset: -2%;
-  background: center 22% / cover no-repeat;
-  opacity: 0;
-  transform: scale(1.04);
-  transition:
-    opacity 1.6s ease,
-    transform 30s linear;
+  left: 50%;
+  top: 50%;
+  width: 1280px;
+  height: 760px;
+  transform-origin: center center;
 }
-.deck__art.is-front {
-  opacity: 1;
-  transform: scale(1.1);
-}
-.deck__shade {
+.sky {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(
-      90deg,
-      rgba(1, 10, 19, 0.95) 0%,
-      rgba(1, 10, 19, 0.72) 30%,
-      rgba(1, 10, 19, 0.12) 58%,
-      rgba(1, 10, 19, 0.6) 100%
+    radial-gradient(
+      120% 70% at 50% 18%,
+      color-mix(in srgb, var(--rg-accent) 18%, transparent),
+      transparent 60%
     ),
-    linear-gradient(0deg, rgba(1, 10, 19, 0.97) 0%, rgba(1, 10, 19, 0.35) 34%, transparent 60%),
-    radial-gradient(ellipse at 50% 120%, rgba(10, 200, 185, 0.12), transparent 60%);
+    linear-gradient(180deg, var(--rg-sky1), var(--rg-sky2) 78%);
 }
-
-/* ---- 通用 ---- */
-.gold {
-  color: var(--gold-2);
+.decor {
+  position: absolute;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.45));
 }
-.bad {
-  color: var(--red);
-}
-.good,
-.teal {
-  color: var(--hex);
-}
-.dim {
-  color: var(--grey-d) !important;
-}
-.empty {
-  margin: 10px 0;
-  font-size: 12px;
-  color: var(--grey);
-}
-.dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--grey-d);
-}
-.dot.is-ok,
-.is-ok > .dot {
-  background: var(--hex);
-  box-shadow: 0 0 6px var(--hex);
-}
-.dot.is-warn,
-.is-warn > .dot {
-  background: var(--gold-2);
-  box-shadow: 0 0 6px var(--gold-2);
-}
-.dot.is-bad,
-.is-bad > .dot {
-  background: var(--red);
-}
-.dot.is-dim {
-  background: #4aa3df;
-}
-
-/* 金属边框面板 */
-.frame {
-  position: relative;
-  padding: 2px;
-  background: linear-gradient(
-    180deg,
-    var(--gold-2),
-    var(--gold-3) 40%,
-    var(--gold-4) 62%,
-    var(--gold-2)
-  );
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.65);
-  min-width: 0;
-}
-.frame__in {
-  position: relative;
-  height: 100%;
-  padding: 0 16px 14px;
-  background: linear-gradient(180deg, rgba(9, 20, 28, 0.9), rgba(1, 10, 19, 0.93));
-  box-shadow:
-    inset 0 0 0 1px rgba(0, 0, 0, 0.85),
-    inset 0 0 30px rgba(0, 0, 0, 0.55);
-  box-sizing: border-box;
-}
-.frame__in::before {
-  content: '';
+.shade {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.06), transparent 32%);
+  background:
+    radial-gradient(90% 80% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.55)),
+    linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.35),
+      transparent 14%,
+      transparent 80%,
+      rgba(0, 0, 0, 0.55)
+    );
+  z-index: 2;
 }
-.frame--grow {
-  flex: 1;
-  min-height: 0;
+
+/* ===== 粒子 ===== */
+.particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  overflow: hidden;
 }
+.particles i {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rg-accent);
+  transform: scale(var(--s));
+  animation: drift linear infinite;
+}
+@keyframes drift {
+  from {
+    translate: 0 -40px;
+  }
+  to {
+    translate: 60px 820px;
+  }
+}
+@keyframes rise {
+  from {
+    translate: 0 40px;
+  }
+  to {
+    translate: -30px -820px;
+  }
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.p-petals i {
+  width: 9px;
+  height: 6px;
+  border-radius: 60% 0;
+  background: var(--rg-accent2);
+}
+.p-snow i {
+  background: #fff;
+  width: 5px;
+  height: 5px;
+}
+.p-sand i {
+  background: #f5d38a;
+  width: 3px;
+  height: 3px;
+  animation-name: drift;
+}
+.p-embers i,
+.p-sparks i {
+  width: 3px;
+  height: 3px;
+  box-shadow: 0 0 6px var(--rg-accent);
+  animation-name: rise;
+}
+.p-sparks i {
+  background: var(--rg-accent2);
+}
+.p-smog i,
+.p-mist i {
+  width: 90px;
+  height: 40px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--rg-accent) 25%, transparent);
+  filter: blur(14px);
+  animation-name: rise;
+}
+.p-rain i {
+  width: 1px;
+  height: 18px;
+  border-radius: 0;
+  background: rgba(200, 230, 255, 0.5);
+}
+.p-stars i,
+.p-motes i,
+.p-fireflies i {
+  width: 3px;
+  height: 3px;
+  background: #fff;
+  box-shadow: 0 0 8px var(--rg-accent2);
+  animation-name: twinkle;
+}
+.p-motes i {
+  background: var(--rg-accent);
+}
+.p-fireflies i {
+  background: #fff3a0;
+}
+.p-void i {
+  width: 5px;
+  height: 5px;
+  background: var(--rg-accent2);
+  box-shadow: 0 0 10px var(--rg-accent);
+  animation-name: rise;
+}
+.p-leaves i {
+  width: 10px;
+  height: 5px;
+  border-radius: 0 60%;
+  background: var(--rg-accent);
+}
+
+/* ===== 面板材质 ===== */
+.slot {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+}
+.panel {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: var(--rg-panel);
+  border: 1px solid color-mix(in srgb, var(--rg-accent2) 45%, transparent);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 color-mix(in srgb, var(--rg-accent2) 30%, transparent),
+    0 12px 30px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
+}
+.panel::before,
+.panel::after {
+  content: '';
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  background: var(--rg-corner) center / contain no-repeat;
+  pointer-events: none;
+}
+.panel::before {
+  left: -8px;
+  top: -8px;
+}
+.panel::after {
+  right: -8px;
+  bottom: -8px;
+  transform: rotate(180deg);
+}
+.m-iron .panel {
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 6px),
+    var(--rg-panel);
+  border-radius: 2px;
+}
+.m-jade .panel,
+.m-temple .panel {
+  border-radius: 12px;
+}
+.m-ice .panel {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.08), transparent 40%), var(--rg-panel);
+}
+.m-sandstone .panel {
+  background: linear-gradient(180deg, rgba(255, 220, 160, 0.08), transparent), var(--rg-panel);
+  border-radius: 3px;
+}
+.m-brass .panel {
+  border-radius: 10px;
+  border-width: 2px;
+}
+.m-rust .panel {
+  border-radius: 0;
+  border-style: dashed;
+}
+.m-wood .panel {
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 220, 170, 0.035) 0 2px, transparent 2px 9px),
+    var(--rg-panel);
+}
+.m-marble .panel {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.07), transparent 50%), var(--rg-panel);
+  border-radius: 14px 14px 4px 4px;
+}
+.m-tomb .panel {
+  border-radius: 40px 40px 4px 4px;
+}
+.m-astral .panel {
+  border-radius: 16px;
+  box-shadow:
+    0 0 24px color-mix(in srgb, var(--rg-accent) 25%, transparent),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+.m-chitin .panel {
+  border-radius: 22px 6px 22px 6px;
+}
+.m-meadow .panel {
+  border-radius: 18px;
+}
+
 .hd {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 0 -16px 12px;
-  padding: 10px 16px;
-  border-bottom: 1px solid rgba(200, 170, 110, 0.25);
-  font-size: 12px;
-  letter-spacing: 3px;
-  color: var(--gold-2);
-}
-.hd::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  transform: rotate(45deg);
-  border: 1px solid var(--gold-2);
-  background: var(--hex);
-  box-shadow: 0 0 8px var(--hex);
-}
-.hd small {
-  margin-left: auto;
-  letter-spacing: 1px;
-  color: var(--grey);
-}
-.hd--bare {
-  margin: 0 0 12px;
-  padding: 0 0 8px;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--rg-accent2);
+  margin-bottom: 8px;
 }
 .hd__link {
-  margin-left: auto;
-  padding: 0;
-  border: 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--rg-ink);
+  opacity: 0.7;
   background: none;
-  color: var(--grey);
-  font-size: 12px;
-  letter-spacing: 1px;
+  border: 0;
   cursor: pointer;
 }
 .hd__link:hover {
-  color: var(--gold-1);
+  opacity: 1;
+  color: var(--rg-accent);
 }
-.hd__live {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-left: auto;
-  font-size: 11px;
-  letter-spacing: 1px;
-  color: var(--hex);
+.empty {
+  font-size: 12px;
+  opacity: 0.6;
 }
-.hd__live i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--hex);
-  animation: deck-blink 1.4s infinite;
+.good {
+  color: #6be39a;
+}
+.bad {
+  color: #ff7b7b;
 }
 
-/* ---- 顶部 ---- */
+/* ===== 顶部 ===== */
 .top {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 10px;
+  height: 56px;
   display: flex;
-  justify-content: space-between;
   align-items: flex-start;
-  gap: 20px;
+  gap: 14px;
+  z-index: 6;
 }
 .who {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-width: 0;
+  gap: 10px;
+  padding: 6px 12px 6px 6px;
+  min-width: 250px;
 }
 .who__avatar {
   position: relative;
-  flex-shrink: 0;
-  width: 60px;
-  height: 60px;
-  padding: 3px;
-  border-radius: 50%;
-  background: conic-gradient(
-    var(--gold-1),
-    var(--gold-3),
-    var(--gold-2),
-    var(--gold-4),
-    var(--gold-1)
-  );
-  box-shadow: 0 4px 12px #000;
+  width: 44px;
+  height: 44px;
+  flex: none;
 }
 .who__icon {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--rg-accent2);
   display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
   object-fit: cover;
 }
 .who__icon--empty {
-  background: #1e2328;
+  background: rgba(255, 255, 255, 0.08);
 }
 .who__lv {
   position: absolute;
   left: 50%;
-  bottom: -8px;
+  bottom: -7px;
   transform: translateX(-50%);
-  padding: 0 6px;
-  border: 1px solid var(--gold-3);
-  background: var(--ink);
-  font-family: var(--mono);
-  font-size: 11px;
-}
-.who__body {
-  min-width: 0;
+  font-size: 10px;
+  padding: 0 5px;
+  background: #0b0b0e;
+  border: 1px solid var(--rg-accent2);
+  color: var(--rg-accent2);
 }
 .who__name {
-  font-family: var(--serif);
-  font-size: 21px;
+  font-size: 15px;
   font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .who__name small {
-  margin-left: 6px;
-  font-family: var(--mono);
-  font-size: 13px;
+  margin-left: 4px;
+  opacity: 0.6;
   font-weight: 400;
-  color: var(--gold-2);
-}
-.who__hint {
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--grey);
 }
 .who__status {
   position: relative;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 4px;
-}
-.avail {
-  display: inline-flex;
-  align-items: center;
   gap: 6px;
-  height: 22px;
-  padding: 0 10px;
-  border: 1px solid rgba(10, 200, 185, 0.7);
-  background: rgba(10, 200, 185, 0.08);
-  color: var(--hex-l);
+  align-items: center;
+  margin-top: 3px;
   font-size: 12px;
-  cursor: pointer;
 }
-.avail.is-warn {
-  border-color: rgba(200, 170, 110, 0.7);
-  background: rgba(200, 170, 110, 0.08);
-  color: var(--gold-1);
+.who__hint {
+  font-size: 12px;
+  opacity: 0.7;
 }
-.avail.is-bad {
-  border-color: rgba(232, 64, 87, 0.7);
-  background: rgba(232, 64, 87, 0.08);
-  color: #ffd6d6;
-}
-.avail.is-off,
-.avail.is-dim {
-  border-color: rgba(160, 155, 140, 0.5);
-  background: rgba(160, 155, 140, 0.06);
-  color: var(--grey);
-}
+.avail,
 .sig {
-  max-width: 260px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--grey);
-  font-size: 12px;
-  white-space: nowrap;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--rg-ink);
+  font-size: 11px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  cursor: pointer;
+  max-width: 150px;
   overflow: hidden;
   text-overflow: ellipsis;
-  cursor: pointer;
+  white-space: nowrap;
 }
-.sig:hover {
-  color: var(--gold-1);
+.dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 4px;
+  background: #888;
+}
+.is-ok .dot,
+.dot.is-ok {
+  background: #4ade80;
+}
+.is-warn .dot,
+.dot.is-warn {
+  background: #fbbf24;
+}
+.is-bad .dot,
+.dot.is-bad {
+  background: #f87171;
+}
+.is-dim .dot,
+.dot.is-dim {
+  background: #93c5fd;
 }
 .pop {
   position: absolute;
-  z-index: 30;
   top: calc(100% + 8px);
   left: 0;
-  width: 230px;
-  padding: 6px;
-  border: 1px solid var(--gold-3);
-  background: rgba(1, 10, 19, 0.98);
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.7);
+  width: 220px;
+  padding: 8px;
+  background: rgba(10, 10, 14, 0.96);
+  border: 1px solid color-mix(in srgb, var(--rg-accent2) 50%, transparent);
+  border-radius: 6px;
+  z-index: 20;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
 }
 .pop__title {
-  padding: 6px 8px 3px;
   font-size: 11px;
-  letter-spacing: 2px;
-  color: var(--gold-2);
+  opacity: 0.6;
+  margin: 4px 4px;
 }
 .pop__item {
   display: flex;
   align-items: center;
-  gap: 8px;
   width: 100%;
-  padding: 6px 8px;
+  padding: 5px 8px;
   border: 0;
-  border-left: 2px solid transparent;
-  background: transparent;
-  color: var(--gold-1);
+  border-radius: 4px;
+  background: none;
+  color: var(--rg-ink);
   font-size: 12px;
   text-align: left;
   cursor: pointer;
 }
 .pop__item:hover,
 .pop__item.is-on {
-  border-left-color: var(--hex);
-  background: rgba(10, 200, 185, 0.1);
+  background: color-mix(in srgb, var(--rg-accent) 22%, transparent);
 }
 .pop__msg {
   display: flex;
   gap: 4px;
-  padding: 2px 4px 4px;
 }
 .pop__msg input {
   flex: 1;
   min-width: 0;
-  height: 28px;
-  padding: 0 8px;
-  border: 1px solid var(--gold-4);
-  background: #0a141c;
-  color: var(--gold-1);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: var(--rg-ink);
   font-size: 12px;
-  outline: 0;
-}
-.pop__msg input:focus {
-  border-color: var(--hex);
+  padding: 3px 6px;
 }
 .pop__msg button {
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--gold-2);
-  background: rgba(200, 170, 110, 0.12);
-  color: var(--gold-1);
+  border: 0;
+  background: var(--rg-accent);
+  color: #111;
   font-size: 12px;
+  padding: 0 8px;
   cursor: pointer;
+}
+.pop--region {
+  left: auto;
+  right: 0;
+  width: 260px;
+}
+.pop__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  margin-top: 4px;
+}
+.region {
+  position: relative;
+  margin-left: auto;
+}
+.region__btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid color-mix(in srgb, var(--rg-accent2) 40%, transparent);
+  border-radius: 24px;
+  color: var(--rg-ink);
+  cursor: pointer;
+  font-size: 11px;
+}
+.region__crest {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+}
+.region__txt {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  line-height: 1.25;
+}
+.region__txt b {
+  font-size: 14px;
+  letter-spacing: 0.12em;
+  color: var(--rg-accent2);
+}
+.region__txt small {
+  opacity: 0.65;
 }
 .top__right {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 8px;
+  gap: 6px;
 }
 .toggles {
   display: flex;
-  gap: 18px;
+  gap: 14px;
 }
 .tg {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0;
-  border: 0;
+  gap: 6px;
   background: none;
-  color: var(--grey);
+  border: 0;
+  color: var(--rg-ink);
   font-size: 12px;
   cursor: pointer;
 }
 .tg__t {
+  width: 28px;
+  height: 15px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.18);
   position: relative;
-  width: 38px;
-  height: 20px;
-  border: 1px solid var(--gold-3);
-  border-radius: 10px;
-  background: linear-gradient(180deg, var(--ink), #1e2328);
-  box-shadow: inset 0 2px 4px #000;
-  transition: all 0.2s;
+  transition: background 0.2s;
 }
 .tg__t::after {
   content: '';
   position: absolute;
-  top: 2px;
   left: 2px;
-  width: 14px;
-  height: 14px;
+  top: 2px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
-  background: radial-gradient(circle at 40% 35%, var(--gold-1), var(--gold-3));
-  transition: all 0.2s;
-}
-.tg.is-on {
-  color: var(--gold-1);
+  background: #ddd;
+  transition: left 0.2s;
 }
 .tg.is-on .tg__t {
-  border-color: var(--hex);
-  background: linear-gradient(180deg, #005a5a, #0a3a3f);
+  background: var(--rg-accent);
 }
 .tg.is-on .tg__t::after {
-  left: 20px;
-  background: radial-gradient(circle at 40% 35%, var(--hex-l), var(--hex));
-  box-shadow: 0 0 8px var(--hex);
+  left: 15px;
+  background: #fff;
 }
 .sysline {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  font-family: var(--mono);
-  font-size: 11px;
-  color: var(--grey);
-  text-shadow: 0 1px 3px #000;
+  gap: 10px;
+  font-size: 10px;
+  opacity: 0.7;
+}
+.sysline .gold {
+  color: var(--rg-accent2);
+}
+.sysline .teal {
+  color: var(--rg-accent);
+}
+.sysline .bad {
+  color: #ff7b7b;
 }
 .sysline__voice {
-  padding: 1px 8px;
-  border: 1px solid var(--gold-4);
-  background: rgba(1, 10, 19, 0.6);
-  color: var(--gold-2);
-  font-size: 11px;
+  background: none;
+  border: 0;
+  color: inherit;
+  font-size: 10px;
   cursor: pointer;
+  padding: 0;
 }
 
-/* 战绩 */
-.rec {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-.wr {
-  --p: 0deg;
-  position: relative;
-  flex-shrink: 0;
-  width: 108px;
-  height: 108px;
-  border-radius: 50%;
-  background: conic-gradient(var(--hex) 0 var(--p), #1e2328 var(--p));
-  box-shadow: 0 0 18px rgba(10, 200, 185, 0.22);
-}
-.wr.bad {
-  background: conic-gradient(var(--red) 0 var(--p), #1e2328 var(--p));
-  box-shadow: 0 0 18px rgba(232, 64, 87, 0.2);
-}
-.wr__in {
+/* ===== 英雄旗 ===== */
+.banner__cloth {
   position: absolute;
-  inset: 8px;
+  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, #0a2a30, var(--ink));
-  box-shadow: inset 0 0 0 2px var(--gold-3);
+  padding-top: 18%;
+  background: var(--flag) center top / 100% 100% no-repeat;
+  filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.5));
 }
-.wr__in b {
-  font-family: var(--serif);
-  font-size: 30px;
-  color: var(--hex-l);
-  text-shadow: 0 0 10px var(--hex);
+.banner__icon {
+  width: 58px;
+  height: 58px;
+  border: 2px solid var(--rg-accent2);
+  box-shadow: 0 0 14px rgba(0, 0, 0, 0.6);
 }
-.wr.bad .wr__in b {
-  color: #ffd6d6;
-  text-shadow: 0 0 10px var(--red);
+.banner__txt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 10px;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
 }
-.wr__in b i {
-  font-style: normal;
-  font-size: 14px;
+.banner__txt b {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
 }
-.wr__in small {
-  font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 2px;
-  color: var(--grey);
+.banner.is-v .banner__txt b {
+  writing-mode: vertical-rl;
+  letter-spacing: 0.25em;
+  padding: 8px 4px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.38);
 }
-.rec__stats {
-  flex: 1;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px 8px;
+.banner__txt small {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--rg-accent2);
+  text-align: center;
+  max-width: 90%;
+}
+.banner.is-h .banner__cloth {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 0 18px;
+  background: var(--rg-panel);
+  border: 1px solid color-mix(in srgb, var(--rg-accent2) 50%, transparent);
+  border-radius: 6px;
+}
+.banner.is-h .banner__txt {
+  align-items: flex-start;
   margin: 0;
 }
+.banner.is-h .banner__txt small {
+  text-align: left;
+}
+
+/* ===== 战绩 ===== */
+.rec {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.record.is-v .rec {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.rec__big {
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.rec__big i {
+  font-style: normal;
+  font-size: 18px;
+  margin-left: 2px;
+}
+.rec__stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  flex: 1;
+}
 .rec__stats dt {
-  font-size: 11px;
-  color: var(--grey);
+  font-size: 10px;
+  opacity: 0.6;
 }
 .rec__stats dd {
-  margin: 2px 0 0;
-  font-family: var(--serif);
-  font-size: 21px;
-  white-space: nowrap;
-}
-.rec__stats dd i {
-  font-style: normal;
-  font-size: 12px;
-  color: var(--gold-2);
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
 }
 .tiles {
   display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
-  gap: 5px;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 3px;
+  margin-top: 10px;
+}
+.record.is-v .tiles {
+  grid-template-columns: repeat(5, 1fr);
 }
 .tile {
   position: relative;
-  border: 1px solid var(--gold-3);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-bottom: 2px solid #6be39a;
+}
+.tile.l {
+  border-bottom-color: #ff7b7b;
 }
 .tile__img {
-  display: block;
   width: 100%;
-  height: auto;
-  aspect-ratio: 1;
+  height: 100%;
+  display: block;
 }
 .tile.l .tile__img {
-  filter: grayscale(0.85) brightness(0.55);
+  filter: grayscale(0.6) brightness(0.8);
 }
-.tile::after {
+
+/* ===== 皮肤展示位 ===== */
+.show {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--rg-panel) 70%, transparent);
+  border: 2px solid color-mix(in srgb, var(--rg-accent2) 70%, transparent);
+  box-shadow:
+    inset 0 0 30px rgba(0, 0, 0, 0.7),
+    0 0 26px color-mix(in srgb, var(--rg-accent) 30%, transparent),
+    0 16px 34px rgba(0, 0, 0, 0.55);
+}
+.skins.is-v .show {
+  flex-direction: column;
+}
+.show::before,
+.show::after {
   content: '';
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  background: var(--rg-corner) center / contain no-repeat;
+  z-index: 2;
+}
+.show::before {
+  left: -12px;
+  top: -12px;
+}
+.show::after {
+  right: -12px;
+  bottom: -12px;
+  transform: rotate(180deg);
+}
+.m-jade .show,
+.m-meadow .show,
+.m-astral .show {
+  border-radius: 14px;
+}
+.m-tomb .show,
+.m-marble .show {
+  border-radius: 120px 120px 6px 6px;
+}
+.m-chitin .show {
+  border-radius: 46% 46% 30% 30%;
+}
+.show__main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.show__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  display: block;
+}
+.show__cap {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -4px;
-  height: 2px;
-}
-.tile.w::after {
-  background: var(--hex);
-  box-shadow: 0 0 6px var(--hex);
-}
-.tile.l::after {
-  background: var(--red);
-}
-/* 播报 */
-.log {
-  font-family: var(--mono);
-  font-size: 12.5px;
-  line-height: 2;
-}
-.log p {
+  bottom: 0;
+  padding: 18px 10px 8px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
   display: flex;
-  gap: 10px;
-  margin: 0;
-  min-width: 0;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
 }
-.log time {
-  flex-shrink: 0;
-  color: var(--grey-d);
+.show__cap small {
+  width: 100%;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  color: var(--rg-accent2);
 }
-.log__tag {
-  flex-shrink: 0;
-  color: var(--grey);
+.show__cap b {
+  font-size: 15px;
 }
-.log__tag.is-ok {
-  color: var(--hex);
+.show__cap em {
+  font-style: normal;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--rg-accent);
+  color: #111;
 }
-.log__tag.is-warn {
-  color: var(--gold-2);
+.show__thumbs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 26%;
 }
-.log__tag.is-bad {
-  color: var(--red);
+.skins.is-v .show__thumbs {
+  flex-direction: row;
+  width: auto;
+  height: 24%;
 }
-.log__txt {
-  min-width: 0;
+.show__thumb {
+  flex: 1;
+  padding: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  border: 1px solid color-mix(in srgb, var(--rg-accent2) 50%, transparent);
+  background: #000;
+  cursor: pointer;
+  border-radius: 4px;
 }
-.cursor {
-  width: 7px;
-  height: 13px;
-  margin-top: 7px;
-  background: var(--hex);
-  box-shadow: 0 0 6px var(--hex);
-  animation: deck-blink 1s steps(2) infinite;
+.show__thumb:hover {
+  border-color: var(--rg-accent);
 }
 
-/* 好友 */
-.fr {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* ===== 专属模块 ===== */
+.module {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
 }
-.fr li {
+.module.is-h {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  padding: 8px 14px;
+}
+.module.is-h .mod__value {
+  grid-row: span 2;
+  align-self: center;
+}
+.mod__title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--rg-accent2);
+}
+.mod__value {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--rg-accent);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--rg-accent) 50%, transparent);
+}
+.mod__sub {
+  font-size: 11px;
+  opacity: 0.75;
+}
+.mod__bar,
+.mod__items em {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.mod__bar u,
+.mod__items u {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--rg-accent2), var(--rg-accent));
+}
+.mod__seg {
+  display: flex;
+  gap: 4px;
+}
+.mod__seg i {
+  flex: 1;
+  height: 7px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.mod__seg i.is-on {
+  background: var(--rg-accent);
+  box-shadow: 0 0 8px var(--rg-accent);
+}
+.mod__items {
+  display: flex;
+  gap: 10px;
+}
+.mod__items span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+}
+.mod__items i {
+  font-style: normal;
+  opacity: 0.65;
+}
+
+/* ===== 模式令牌 ===== */
+.modes {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 0;
-  border-bottom: 1px solid rgba(200, 170, 110, 0.12);
-  font-size: 13px;
+  justify-content: space-between;
 }
-.fr li:last-child {
-  border-bottom: 0;
+.token {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: 0;
+  color: var(--rg-ink);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.2s;
 }
-.fr__icon {
-  width: 24px;
-  height: 24px;
-  border: 1px solid var(--gold-3);
+.token:disabled {
+  cursor: default;
+  opacity: 0.55;
 }
-.fr__name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.token__face {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.25), transparent 50%),
+    color-mix(in srgb, var(--rg-panel) 90%, var(--rg-accent2));
+  border: 2px solid color-mix(in srgb, var(--rg-accent2) 60%, transparent);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5);
+  transition:
+    box-shadow 0.2s,
+    border-color 0.2s;
 }
-.fr b {
+.token__face img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  opacity: 0.85;
+}
+.token small {
   font-size: 12px;
-  font-weight: 400;
-  color: var(--hex);
+  font-weight: 600;
+  text-shadow: 0 1px 4px #000;
 }
-.fr b.gold {
-  color: var(--gold-2);
+.token.is-on .token__face {
+  border-color: var(--rg-accent);
+  box-shadow:
+    0 0 18px var(--rg-accent),
+    0 6px 14px rgba(0, 0, 0, 0.5);
+}
+.token.is-on img {
+  opacity: 1;
+}
+.token:not(:disabled):hover .token__face {
+  border-color: var(--rg-accent);
+}
+.m-sandstone .token__face,
+.m-wood .token__face {
+  background:
+    radial-gradient(circle at 35% 30%, #fff6, transparent 55%),
+    linear-gradient(135deg, #e7b94a, #8a5a14);
+}
+.m-rust .token__face,
+.m-brass .token__face {
+  border-radius: 12px;
+}
+.m-marble .token__face {
+  border-radius: 8px 8px 50% 50%;
+}
+.m-chitin .token__face {
+  border-radius: 50% 50% 46% 46% / 60% 60% 40% 40%;
 }
 
-@keyframes deck-spin {
+/* ===== 匹配之门 ===== */
+.gate {
+  z-index: 3;
+}
+.gate__arch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.6));
+  z-index: 1;
+}
+.gate__portal {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: 46%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+.gate__ring {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+.gate__track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.1);
+  stroke-width: 3;
+}
+.gate__fill {
+  fill: none;
+  stroke: var(--rg-accent);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-dasharray: 282.7;
+  filter: drop-shadow(0 0 4px var(--rg-accent));
+  transition: stroke-dashoffset 1s linear;
+}
+.gate__swirl {
+  position: absolute;
+  inset: 9%;
+  border-radius: 50%;
+  background:
+    conic-gradient(
+      from 0deg,
+      transparent,
+      color-mix(in srgb, var(--rg-accent) 70%, transparent),
+      transparent 40%,
+      color-mix(in srgb, var(--rg-accent2) 40%, transparent),
+      transparent 75%
+    ),
+    radial-gradient(circle, color-mix(in srgb, var(--rg-accent) 40%, transparent), transparent 70%);
+  filter: blur(3px);
+  opacity: 0.35;
+  animation: spin 14s linear infinite;
+}
+.gate.is-live .gate__swirl {
+  opacity: 0.95;
+  animation-duration: 4s;
+}
+.gate.is-off .gate__swirl {
+  opacity: 0.15;
+}
+@keyframes spin {
   to {
     transform: rotate(360deg);
   }
 }
-@keyframes deck-blink {
-  50% {
-    opacity: 0;
-  }
+.gate__plate {
+  position: absolute;
+  left: 50%;
+  top: 6%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 170px;
+  padding: 6px 16px;
+  background: color-mix(in srgb, var(--rg-panel) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--rg-accent2) 55%, transparent);
+  border-radius: 4px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+.gate__timer,
+.gate__title {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.gate__title {
+  font-size: 22px;
+}
+.gate__label {
+  font-size: 12px;
+  color: var(--rg-accent2);
+}
+.gate__sub {
+  font-size: 11px;
+  opacity: 0.7;
+  max-width: 260px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.deck {
-  padding: 14px 44px 16px;
-}
-.deck__art {
-  background-position: center 18%;
-}
-.deck__shade {
-  background:
-    linear-gradient(
-      90deg,
-      rgba(2, 14, 20, 0.97) 0%,
-      rgba(2, 14, 20, 0.8) 22%,
-      rgba(2, 14, 20, 0.12) 38%,
-      rgba(2, 14, 20, 0.04) 50%,
-      rgba(2, 14, 20, 0.12) 62%,
-      rgba(2, 14, 20, 0.8) 78%,
-      rgba(2, 14, 20, 0.97) 100%
-    ),
-    linear-gradient(0deg, rgba(1, 10, 19, 0.9), transparent 30%),
-    linear-gradient(180deg, rgba(1, 10, 19, 0.6), transparent 14%);
-}
-.deck__spine {
-  position: absolute;
-  top: 70px;
-  bottom: 20px;
-  width: 38px;
-  background: var(--spine) center / contain no-repeat;
-  filter: drop-shadow(0 4px 8px #000);
-}
-.deck__spine.is-l {
-  left: 3px;
-}
-.deck__spine.is-r {
-  right: 3px;
-  transform: scaleX(-1);
-}
-.body {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(300px, 340px) minmax(220px, 1fr) minmax(300px, 340px);
-  gap: 22px;
-}
-.col {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-  min-height: 0;
-}
-.plate {
-  flex-shrink: 0;
-  height: 82px;
+/* ===== 开始 ===== */
+.go {
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 0 46px 8px;
-  background: var(--plate) center / 100% 100% no-repeat;
-  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.6));
-  min-width: 0;
-}
-.plate__name {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--serif);
-  font-size: 28px;
-  font-weight: 900;
-  line-height: 1.1;
-  letter-spacing: 6px;
-  text-shadow: 0 2px 8px #000;
-}
-.plate__sub {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  margin-top: 3px;
-  font-size: 11px;
-  letter-spacing: 2px;
-  color: var(--gold-2);
-}
-.t5 {
-  display: flex;
-  gap: 10px;
-}
-.t5__c {
-  position: relative;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-.t5__img {
-  display: block;
-  width: 36px;
-  height: 36px;
-  border: 2px solid var(--gold-3);
-  transition: border-color 0.2s;
-}
-.t5__c:first-child .t5__img {
-  border-color: var(--gold-1);
-  box-shadow: 0 0 10px rgba(200, 170, 110, 0.6);
-}
-.t5__c:hover .t5__img {
-  border-color: var(--hex);
-}
-.t5__n {
-  position: absolute;
-  left: -5px;
-  top: -5px;
-  width: 15px;
-  height: 15px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transform: rotate(45deg);
-  background: linear-gradient(135deg, var(--gold-1), var(--gold-3));
-  box-shadow: 0 2px 4px #000;
-}
-.t5__n span {
-  transform: rotate(-45deg);
-  font-family: var(--serif);
-  font-size: 9px;
-  font-weight: 700;
-  color: var(--ink);
-}
-.glass {
-  position: relative;
-  padding: 0 14px 10px;
-  border: 1px solid rgba(240, 230, 210, 0.26);
+  border: 2px solid var(--rg-accent2);
   border-radius: 6px;
-  background: linear-gradient(180deg, rgba(40, 70, 80, 0.45), rgba(8, 20, 28, 0.6));
-  backdrop-filter: blur(14px);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18), transparent 50%),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--rg-accent) 80%, #000),
+      color-mix(in srgb, var(--rg-accent) 40%, #000)
+    );
+  color: #fff;
+  cursor: pointer;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 10px 24px rgba(0, 0, 0, 0.45);
-  overflow: hidden;
-  min-height: 0;
+    0 0 22px color-mix(in srgb, var(--rg-accent) 45%, transparent),
+    0 10px 20px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+  transition:
+    filter 0.2s,
+    transform 0.1s;
 }
-.glass .hd {
-  margin: 0 -14px 8px;
-  padding: 8px 14px;
-  background: linear-gradient(90deg, rgba(200, 170, 110, 0.24), rgba(200, 170, 110, 0.04));
+.go b {
+  font-size: 22px;
+  letter-spacing: 0.2em;
 }
-.glass--fill {
-  flex: 1;
-}
-.frame__in {
-  padding: 0 14px 12px;
-}
-.frame .hd {
-  margin: 0 -14px 10px;
-}
-.rec {
-  gap: 14px;
-}
-.wr {
-  width: 86px;
-  height: 86px;
-}
-.wr__in b {
-  font-size: 25px;
-}
-.rec__stats dd {
-  font-size: 18px;
-}
-.rec__stats dd i {
-  margin: 0 2px;
-}
-.tiles {
-  margin-top: 10px;
-}
-.skins {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  height: 172px;
-}
-.sk {
-  position: relative;
-  padding: 0;
-  overflow: hidden;
-  border: 2px solid transparent;
-  border-image: linear-gradient(180deg, var(--gold-1), var(--gold-3) 50%, var(--gold-2)) 1;
-  background: #000;
-  color: inherit;
-  cursor: pointer;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.6);
-}
-.sk__img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 14%;
-  transition: transform 0.5s;
-}
-.sk__img--wide {
-  object-position: 50% 25%;
-}
-.sk:hover .sk__img {
-  transform: scale(1.05);
-}
-.sk::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(0deg, rgba(1, 10, 19, 0.95), transparent 48%);
-  pointer-events: none;
-}
-.sk.is-on {
-  border-image: linear-gradient(180deg, var(--hex-l), var(--hex)) 1;
-  box-shadow: 0 0 14px rgba(10, 200, 185, 0.5);
-}
-.sk__tag {
-  position: absolute;
-  z-index: 1;
-  top: 5px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0 6px;
-  background: var(--hex);
-  color: var(--ink);
-  font-style: normal;
-  font-size: 10px;
-  white-space: nowrap;
-}
-.sk__name {
-  position: absolute;
-  z-index: 1;
-  left: 4px;
-  right: 4px;
-  bottom: 6px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: center;
-  font-size: 12px;
-}
-.qs {
-  margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.qs__modes {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
-}
-.md {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 5px 0 4px;
-  border: 1px solid rgba(200, 170, 110, 0.2);
-  background: linear-gradient(180deg, rgba(10, 30, 36, 0.75), rgba(2, 12, 18, 0.85));
-  color: var(--grey);
-  cursor: pointer;
-  transition: all 0.2s;
-}
-.md__icon {
-  width: 26px;
-  height: 26px;
-  object-fit: contain;
-  filter: grayscale(0.6) brightness(0.8);
-  transition: filter 0.2s;
-}
-.md__txt {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.go small {
   font-size: 11px;
-  line-height: 1.3;
-}
-.md:hover:not(:disabled) .md__icon,
-.md.is-on .md__icon {
-  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.35));
-}
-.md.is-on {
-  border-color: var(--gold-2);
-  background: linear-gradient(180deg, rgba(200, 170, 110, 0.28), rgba(200, 170, 110, 0.06));
-  color: var(--gold-1);
-}
-.md:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-.play {
-  position: relative;
-  height: 50px;
-  padding: 2px;
-  border: 0;
-  background: linear-gradient(
-    180deg,
-    var(--gold-1),
-    var(--gold-2) 35%,
-    var(--gold-3) 70%,
-    var(--gold-2)
-  );
-  clip-path: polygon(
-    14px 0,
-    calc(100% - 14px) 0,
-    100% 50%,
-    calc(100% - 14px) 100%,
-    14px 100%,
-    0 50%
-  );
-  cursor: pointer;
-}
-.play__in {
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 0 24px;
-  background:
-    radial-gradient(ellipse at 50% 0%, rgba(205, 250, 250, 0.25), transparent 60%),
-    linear-gradient(180deg, #0f4a52, #072a31 55%, #04191e);
-  clip-path: polygon(
-    13px 0,
-    calc(100% - 13px) 0,
-    100% 50%,
-    calc(100% - 13px) 100%,
-    13px 100%,
-    0 50%
-  );
-}
-.play__in b {
-  font-family: var(--serif);
-  font-size: 20px;
-  font-weight: 900;
-  letter-spacing: 6px;
-  color: var(--gold-1);
-  text-shadow: 0 0 10px rgba(10, 200, 185, 0.8);
-  white-space: nowrap;
-}
-.play__in small {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
-  letter-spacing: 1px;
-  color: var(--hex-l);
-}
-.play:hover:not(:disabled) .play__in {
-  background:
-    radial-gradient(ellipse at 50% 0%, rgba(205, 250, 250, 0.4), transparent 65%),
-    linear-gradient(180deg, #146470, #0a3a44 55%, #052228);
-}
-.play.is-cancel .play__in {
-  background: linear-gradient(180deg, #5a1a22, #2a0c10);
-}
-.play.is-cancel .play__in b {
-  text-shadow: 0 0 10px var(--red);
-}
-.play:disabled {
-  cursor: default;
-  filter: grayscale(0.7) brightness(0.75);
-}
-.mid {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding-top: 64px;
-  gap: 6px;
-  min-width: 0;
-}
-.rose {
-  position: relative;
-  width: 176px;
-  height: 176px;
-  flex-shrink: 0;
-  background-position: center;
-  background-size: 86%;
-  background-repeat: no-repeat;
-  filter: drop-shadow(0 0 22px rgba(255, 150, 200, 0.3)) drop-shadow(0 8px 14px rgba(0, 0, 0, 0.7));
-}
-.rose svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.rose__trk {
-  fill: none;
-  stroke: rgba(10, 200, 185, 0.15);
-  stroke-width: 4;
-}
-.rose__prg {
-  fill: none;
-  stroke: var(--hex);
-  stroke-width: 4;
-  stroke-linecap: round;
-  transform: rotate(-90deg);
-  transform-origin: 100px 100px;
-  filter: drop-shadow(0 0 5px var(--hex));
-  transition: stroke-dasharray 0.8s;
-}
-.rose.is-off {
-  filter: grayscale(0.6) drop-shadow(0 8px 14px rgba(0, 0, 0, 0.7));
-}
-.mm {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  max-width: 100%;
-  text-align: center;
-  text-shadow: 0 2px 6px #000;
-}
-.mm small {
-  font-size: 11px;
-  letter-spacing: 4px;
-  color: var(--hex-l);
-}
-.mm b {
-  font-family: var(--serif);
-  font-size: 30px;
-  font-weight: 900;
-  line-height: 1.15;
-  letter-spacing: 4px;
-  text-shadow:
-    0 0 14px rgba(10, 200, 185, 0.7),
-    0 2px 6px #000;
-}
-.mm b.is-timer {
-  font-size: 38px;
-  letter-spacing: 3px;
-}
-.mm span {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
-  color: var(--gold-1);
   opacity: 0.85;
 }
-.mm__act {
-  min-height: 34px;
-  margin-top: 6px;
+.go:hover:not(:disabled) {
+  filter: brightness(1.15);
 }
-.ghost {
-  height: 32px;
-  padding: 0 20px;
-  border: 1px solid rgba(10, 200, 185, 0.7);
-  background: rgba(2, 20, 26, 0.75);
-  color: var(--hex-l);
+.go:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.go:disabled {
+  filter: grayscale(0.7) brightness(0.7);
+  cursor: default;
+}
+.m-tomb .go,
+.m-astral .go,
+.m-meadow .go {
+  border-radius: 30px;
+}
+.m-marble .go,
+.m-sandstone .go {
+  border-radius: 2px;
+}
+
+/* ===== TOP 5 ===== */
+.top5__hd {
   font-size: 13px;
-  letter-spacing: 3px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--rg-accent2);
+  text-shadow: 0 1px 4px #000;
+  margin-bottom: 4px;
+}
+.top5__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.top5.is-v .top5__row {
+  flex-wrap: wrap;
+}
+.flag {
+  position: relative;
+  flex: 1;
+  max-width: 64px;
+  height: 84px;
+  padding: 10px 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: var(--flag) center top / 100% 100% no-repeat;
+  color: var(--rg-ink);
   cursor: pointer;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
 }
-.ghost:hover:not(:disabled) {
-  box-shadow: 0 0 12px rgba(10, 200, 185, 0.4);
+.flag__icon {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--rg-accent2);
 }
-.ghost.is-red {
-  border-color: rgba(232, 64, 87, 0.8);
-  background: rgba(40, 10, 14, 0.75);
-  color: #ffd6d6;
+.flag b {
+  font-size: 14px;
+  text-shadow: 0 1px 4px #000;
 }
-.log {
+.flag:hover .flag__icon {
+  border-color: var(--rg-accent);
+  box-shadow: 0 0 10px var(--rg-accent);
+}
+
+/* ===== 播报 ===== */
+.log__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   font-size: 12px;
-  line-height: 1.85;
+  overflow: hidden;
 }
-@media (max-width: 1180px) {
-  .body {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .mid {
-    grid-column: 1 / -1;
-    order: -1;
-    padding-top: 0;
-  }
+.log__list li {
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
 }
-@media (prefers-reduced-motion: reduce) {
-  .deck *,
-  .deck *::before,
-  .deck *::after {
-    animation: none !important;
-    transition: none !important;
-  }
+.log__list time {
+  opacity: 0.55;
+  font-variant-numeric: tabular-nums;
+}
+.log__tag {
+  color: var(--rg-accent2);
+}
+.log__list .is-ok .log__tag {
+  color: #6be39a;
+}
+.log__list .is-warn .log__tag,
+.log__list .is-bad .log__tag {
+  color: #ff9b7b;
+}
+.log__txt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ===== 好友 ===== */
+.friends .hd {
+  text-shadow: 0 1px 4px #000;
+}
+.fr__list {
+  display: flex;
+  gap: 8px;
+}
+.friends.is-list .fr__list {
+  flex-direction: column;
+  gap: 6px;
+}
+.friends.is-grid .fr__list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.fr {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  background: var(--rg-panel);
+  border: 1px solid color-mix(in srgb, var(--rg-accent2) 40%, transparent);
+  border-radius: 8px;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--rg-accent) 18%, transparent);
+}
+.friends.is-list .fr,
+.friends.is-grid .fr {
+  flex-direction: row;
+  padding: 5px 8px;
+}
+.m-tomb .fr,
+.m-meadow .fr,
+.m-astral .fr,
+.m-ice .fr {
+  border-radius: 40px 40px 10px 10px;
+}
+.friends.is-list .fr,
+.friends.is-grid .fr {
+  border-radius: 8px;
+}
+.fr__face {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  background: rgba(255, 255, 255, 0.08);
+}
+.fr__icon {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.fr__txt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.friends.is-list .fr__txt,
+.friends.is-grid .fr__txt {
+  align-items: flex-start;
+}
+.fr__txt b {
+  font-size: 12px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fr__txt small {
+  font-size: 10px;
+}
+.fr__txt .is-ok {
+  color: #6be39a;
+}
+.fr__txt .is-warn {
+  color: var(--rg-accent2);
+}
+.fr__txt .is-off {
+  opacity: 0.6;
+}
+
+/* ===== 战记 ===== */
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px 0 8px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--rg-panel) 8%,
+    var(--rg-panel) 92%,
+    transparent
+  );
+  border-top: 1px solid color-mix(in srgb, var(--rg-accent2) 50%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--rg-accent2) 50%, transparent);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.strip__seal {
+  height: 120%;
+  max-height: 60px;
+  object-fit: contain;
+  flex: none;
+}
+.strip__head {
+  color: var(--rg-accent2);
+  letter-spacing: 0.1em;
+}
+.strip__title {
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.15em;
+}
+.strip__text {
+  opacity: 0.8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.strip__ver {
+  margin-left: auto;
+  font-size: 10px;
+  opacity: 0.5;
 }
 </style>

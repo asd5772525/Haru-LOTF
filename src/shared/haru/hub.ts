@@ -17,6 +17,10 @@ interface HubGameLike {
       deaths?: number
       assists?: number
       totalDamageDealtToChampions?: number
+      pentaKills?: number
+      quadraKills?: number
+      tripleKills?: number
+      largestMultiKill?: number
     }
   }[]
 }
@@ -32,6 +36,9 @@ export interface HubRecentGame {
   /** 1.6.67：对英雄伤害 */
   damage: number
   at: number
+  /** 1.6.69：对局时长（秒）与多杀，城邦专属模块用 */
+  duration: number
+  multiKill: number
 }
 
 export interface HubRecord {
@@ -76,7 +83,18 @@ export function summarizeRecentGames(
       deaths: me.stats?.deaths ?? 0,
       assists: me.stats?.assists ?? 0,
       damage: me.stats?.totalDamageDealtToChampions ?? 0,
-      at: g.gameCreation ?? 0
+      at: g.gameCreation ?? 0,
+      duration: g.gameDuration ?? 0,
+      multiKill: Math.max(
+        me.stats?.largestMultiKill ?? 0,
+        (me.stats?.pentaKills ?? 0) > 0
+          ? 5
+          : (me.stats?.quadraKills ?? 0) > 0
+            ? 4
+            : (me.stats?.tripleKills ?? 0) > 0
+              ? 3
+              : 0
+      )
     })
     if (list.length >= n) break
   }
