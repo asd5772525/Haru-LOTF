@@ -174,34 +174,90 @@ export function availabilityLabel(v: string | null | undefined) {
 }
 
 /** 快速开房的预设：按队列名字在客户端的队列表里找（不同大区 / 版本 ID 会变，名字稳定） */
+/**
+ * 快速开房预设（按国服队列名匹配，兼容队列 ID 变动）。
+ * 1.6.68：改成 6 个常用模式 + 单独的「自定义」，每个模式配一个城邦徽记（region 是资源文件名 region-*.png）。
+ */
 export const QUICK_QUEUE_PRESETS: {
   key: string
   label: string
+  short: string
+  region: string
   match: RegExp
   fallbackIds: number[]
 }[] = [
-  { key: 'kiwi', label: '海克斯大乱斗', match: /海克斯大乱斗/, fallbackIds: [2400] },
-  { key: 'aram', label: '极地大乱斗', match: /^极地大乱斗$/, fallbackIds: [450] },
-  { key: 'quick', label: '快速匹配', match: /快速/, fallbackIds: [490] },
-  { key: 'normal', label: '匹配', match: /^(匹配模式|自选模式|征召模式)/, fallbackIds: [430, 400] },
-  { key: 'solo', label: '单双排', match: /单.?双|单人/, fallbackIds: [420] },
-  { key: 'flex', label: '灵活排位', match: /灵活/, fallbackIds: [440] },
-  { key: 'arena', label: '斗魂竞技场', match: /斗魂/, fallbackIds: [1700] }
+  {
+    key: 'kiwi',
+    label: '海克斯大乱斗',
+    short: '海克斯',
+    region: 'piltoverzaun',
+    match: /海克斯大乱斗/,
+    fallbackIds: [2400]
+  },
+  {
+    key: 'aram',
+    label: '极地大乱斗',
+    short: '极地',
+    region: 'freljord',
+    match: /^极地大乱斗$/,
+    fallbackIds: [450]
+  },
+  {
+    key: 'normal',
+    label: '匹配模式',
+    short: '匹配',
+    region: 'demacia',
+    match: /快速|^(匹配模式|自选模式|征召模式)/,
+    fallbackIds: [490, 430, 400]
+  },
+  {
+    key: 'solo',
+    label: '单双排位',
+    short: '单双',
+    region: 'noxus',
+    match: /单.?双|单人/,
+    fallbackIds: [420]
+  },
+  {
+    key: 'flex',
+    label: '灵活排位',
+    short: '灵活',
+    region: 'ionia',
+    match: /灵活/,
+    fallbackIds: [440]
+  },
+  {
+    key: 'tft',
+    label: '云顶之弈',
+    short: '云顶',
+    region: 'bandlecity',
+    match: /^云顶之弈$|云顶之弈.?[(（]?(匹配|普通|标准)/,
+    fallbackIds: [1090]
+  }
 ]
+
+/** 「自定义」不是队列，单独建自定义房间 */
+export const QUICK_CUSTOM = {
+  key: 'custom',
+  label: '自定义房间',
+  short: '自定义',
+  region: 'runeterra'
+} as const
 
 export function quickQueues(
   queues: { id: number; name: string }[] | null | undefined,
   eligibleIds: Set<number> | null
-): { key: string; label: string; queueId: number }[] {
+): { key: string; label: string; short: string; region: string; queueId: number }[] {
   const list = queues ?? []
   const ok = (id: number) => eligibleIds === null || eligibleIds.has(id)
-  const out: { key: string; label: string; queueId: number }[] = []
+  const out: { key: string; label: string; short: string; region: string; queueId: number }[] = []
   for (const p of QUICK_QUEUE_PRESETS) {
     const byName = list
       .filter((q) => p.match.test(q.name ?? '') && ok(q.id))
       .sort((a, b) => a.id - b.id)[0]
     const id = byName?.id ?? p.fallbackIds.find((i) => list.some((q) => q.id === i) && ok(i))
-    if (id !== undefined) out.push({ key: p.key, label: p.label, queueId: id })
+    if (id !== undefined)
+      out.push({ key: p.key, label: p.label, short: p.short, region: p.region, queueId: id })
   }
   return out
 }
@@ -210,4 +266,32 @@ export function quickQueues(
 export function shortNumber(n: number) {
   if (!Number.isFinite(n) || n <= 0) return '-'
   return n >= 10000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n))
+}
+
+// ===== 1.6.68：我的皮肤 / 快速开房城邦徽记 =====
+
+export interface HubSkinLike {
+  id: number
+  name: string
+  isBase?: boolean
+  ownership?: { owned?: boolean } | null
+}
+
+/**
+ * 从某英雄的皮肤列表里挑出要展示的「我的皮肤」：
+ * 只要已拥有的；正在用的排第一，其余按皮肤编号倒序（新皮肤靠前），经典皮肤放最后。
+ */
+export function pickOwnedSkins<T extends HubSkinLike>(
+  skins: T[] | null | undefined,
+  equippedId: number | null | undefined,
+  n = 3
+) {
+  const owned = (skins ?? []).filter((s) => s?.ownership?.owned)
+  const sorted = [...owned].sort((a, b) => {
+    if (a.id === equippedId) return -1
+    if (b.id === equippedId) return 1
+    if (!!a.isBase !== !!b.isBase) return a.isBase ? 1 : -1
+    return b.id - a.id
+  })
+  return { total: owned.length, list: sorted.slice(0, n) }
 }

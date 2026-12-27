@@ -15,6 +15,18 @@ export interface OwnedChampionMinimal {
   } | null
 }
 
+/** 1.6.68：某英雄的皮肤（含是否拥有），指挥台「我的皮肤」用 */
+export interface ChampionSkinItem {
+  id: number
+  name: string
+  isBase?: boolean
+  splashPath?: string
+  uncenteredSplashPath?: string
+  loadScreenPath?: string
+  tilePath?: string
+  ownership?: { owned?: boolean } | null
+}
+
 export class ChampionsHttpApi {
   constructor(private _http: AxiosInstance) {}
 
@@ -22,5 +34,12 @@ export class ChampionsHttpApi {
     return this._http.get<OwnedChampionMinimal[]>('/lol-champions/v1/owned-champions-minimal', {
       signal: options.signal
     })
+  }
+
+  getChampionSkins(summonerId: number, championId: number, options: HttpApiRequestOptions = {}) {
+    return this._http.get<ChampionSkinItem[]>(
+      `/lol-champions/v1/inventories/${summonerId}/champions/${championId}/skins`,
+      { signal: options.signal }
+    )
   }
 }

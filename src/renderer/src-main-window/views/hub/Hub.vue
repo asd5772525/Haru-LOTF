@@ -1,6 +1,8 @@
 <template>
-  <!-- 1.6.67：指挥台 v3「海克斯沉浸式」：女英雄臻彩原画轮换铺底 + 金色金属边框 + 水晶核心 -->
-  <div class="deck">
+  <!-- 1.6.68：指挥台 v4「海克斯沉浸式 · 对称版」：
+       背景 = 选中英雄的已拥有皮肤原画（没连接时女英雄臻彩轮换）；左右对称：
+       左 = 英雄名牌 / 战绩 / 我的皮肤 / 快速开始；右 = TOP 5 名牌 / 播报 / 好友；中间水晶玫瑰 -->
+  <div class="deck" :style="{ '--plate': `url(${nameplateUrl})`, '--spine': `url(${spineUrl})` }">
     <div class="deck__bg" aria-hidden="true">
       <div
         v-for="(u, i) in bgLayers"
@@ -10,6 +12,8 @@
         :style="u ? { backgroundImage: `url(${u})` } : undefined"
       />
       <div class="deck__shade" />
+      <i class="deck__spine is-l" />
+      <i class="deck__spine is-r" />
     </div>
 
     <!-- ===== 顶部：身份 / 状态 / 开关 ===== -->
@@ -65,7 +69,6 @@
           <div v-else class="who__hint">点左上角 HARU 启动 WeGame</div>
         </div>
       </div>
-
       <div class="top__right">
         <div class="toggles">
           <button
@@ -91,22 +94,18 @@
       </div>
     </header>
 
-    <div class="main">
-      <!-- ===== 左：原画标题 + 战绩 ===== -->
-      <div class="col col--left">
-        <div class="title">
+    <div class="body">
+      <!-- ===== 左 ===== -->
+      <div class="col">
+        <div class="plate">
           <template v-if="artTitle">
-            <small
+            <b class="plate__name">{{ artTitle.champ }}</b>
+            <small class="plate__sub"
               >{{ artTitle.series
               }}<template v-if="artTitle.chroma"> · {{ artTitle.chroma }}</template></small
             >
-            <b>{{ artTitle.champ }}</b>
-            <span>臻彩原画 · 每 30 秒轮换</span>
           </template>
-          <template v-else>
-            <small>HARU COMMAND</small>
-            <b>指挥台</b>
-          </template>
+          <b v-else class="plate__name">指挥台</b>
         </div>
 
         <section class="frame">
@@ -120,18 +119,18 @@
               <div class="rec">
                 <div
                   class="wr"
-                  :style="{ '--p': `${(winRate * 360).toFixed(0)}deg` }"
                   :class="winRate >= 0.5 ? 'good' : 'bad'"
+                  :style="{ '--p': `${(winRate * 360).toFixed(0)}deg` }"
                 >
                   <div class="wr__in">
-                    <b>{{ Math.round(winRate * 100) }}<i>%</i></b>
-                    <small>WIN RATE</small>
+                    <b>{{ Math.round(winRate * 100) }}<i>%</i></b
+                    ><small>WIN RATE</small>
                   </div>
                 </div>
                 <dl class="rec__stats">
                   <div>
                     <dt>战绩</dt>
-                    <dd>{{ record.wins }}<i> 胜 </i>{{ record.total - record.wins }}<i> 负</i></dd>
+                    <dd>{{ record.wins }}<i>胜</i>{{ record.total - record.wins }}<i>负</i></dd>
                   </div>
                   <div>
                     <dt>KDA</dt>
@@ -149,7 +148,6 @@
                   </div>
                 </dl>
               </div>
-              <div class="sub">最近 10 场</div>
               <div class="tiles">
                 <div
                   v-for="g in record.games.slice(0, 10)"
@@ -160,16 +158,6 @@
                 >
                   <ChampionIcon class="tile__img" :champion-id="g.championId" />
                 </div>
-              </div>
-              <div v-if="record.topChampion" class="main-champ">
-                <ChampionIcon class="main-champ__img" :champion-id="record.topChampion.id" />
-                <span
-                  >近期本命 <b>{{ champName(record.topChampion.id) }}</b></span
-                >
-                <em
-                  >{{ record.topChampion.games }} 场 ·
-                  {{ pct(record.topChampion.wins / record.topChampion.games) }}</em
-                >
               </div>
             </template>
             <p v-else class="empty">
@@ -183,64 +171,101 @@
             </p>
           </div>
         </section>
+
+        <section class="glass">
+          <header class="hd">
+            <template v-if="mySkins.list.length"
+              >我的皮肤 · {{ champName(skinChamp)
+              }}<small>已拥有 {{ mySkins.total }}</small></template
+            >
+            <template v-else
+              >臻彩原画<small>{{
+                lcs.isConnected ? '暂无皮肤数据' : '未连接 · 随机轮换'
+              }}</small></template
+            >
+          </header>
+          <div class="skins">
+            <template v-if="mySkins.list.length">
+              <button
+                v-for="s in mySkins.list"
+                :key="s.id"
+                class="sk"
+                :class="{ 'is-on': shownSkin?.id === s.id }"
+                :title="s.name"
+                @click="pickedSkin = s.id"
+              >
+                <LcuImage :src="s.loadScreenPath || s.tilePath" class="sk__img" />
+                <em v-if="s.id === equippedSkin" class="sk__tag">使用中</em>
+                <span class="sk__name">{{
+                  s.isBase ? '经典' : s.name.replace(champName(skinChamp), '').trim() || s.name
+                }}</span>
+              </button>
+            </template>
+            <template v-else>
+              <div v-for="a in prestigeCards" :key="a.url" class="sk" :title="a.name">
+                <img :src="a.url" class="sk__img sk__img--wide" alt="" />
+                <span class="sk__name">{{ a.name.split(/\s+/).slice(-1)[0] }}</span>
+              </div>
+            </template>
+          </div>
+        </section>
+
+        <section class="qs">
+          <div class="qs__modes">
+            <button
+              v-for="m in modes"
+              :key="m.key"
+              class="md"
+              :class="{ 'is-on': currentMode?.key === m.key }"
+              :disabled="phase !== 'None'"
+              :title="m.label"
+              @click="pickedMode = m.key"
+            >
+              <img :src="regionIcon(m.region)" class="md__icon" alt="" />
+              <span class="md__txt">{{ m.short }}</span>
+            </button>
+          </div>
+          <button
+            class="play"
+            :class="{ 'is-cancel': phase === 'Matchmaking' }"
+            :disabled="playAction.disabled"
+            @click="onPlay"
+          >
+            <span class="play__in">
+              <b>{{ playAction.text }}</b>
+              <small>{{ playAction.sub }}</small>
+            </span>
+          </button>
+        </section>
       </div>
 
-      <!-- ===== 中：水晶核心 ===== -->
-      <div class="col col--core">
-        <div class="core" :class="`is-${status.tone}`">
-          <svg class="core__svg" viewBox="0 0 400 400" aria-hidden="true">
-            <defs>
-              <linearGradient id="hxGold" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#f0e6d2" />
-                <stop offset="0.35" stop-color="#c8aa6e" />
-                <stop offset="0.6" stop-color="#785a28" />
-                <stop offset="1" stop-color="#c8aa6e" />
-              </linearGradient>
-              <radialGradient id="hxGem" cx="50%" cy="45%" r="55%">
-                <stop offset="0" stop-color="#cdfafa" stop-opacity="0.45" />
-                <stop offset="0.35" stop-color="#0ac8b9" stop-opacity="0.22" />
-                <stop offset="0.8" stop-color="#003c50" stop-opacity="0.9" />
-                <stop offset="1" stop-color="#010a13" stop-opacity="0.95" />
-              </radialGradient>
-            </defs>
-            <circle cx="200" cy="200" r="186" class="r-ticks" />
-            <circle cx="200" cy="200" r="172" class="r-track" />
+      <!-- ===== 中：水晶玫瑰 ===== -->
+      <div class="mid">
+        <div
+          class="rose"
+          :class="`is-${status.tone}`"
+          :style="{ backgroundImage: `url(${roseUrl})` }"
+        >
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <circle cx="100" cy="100" r="94" class="rose__trk" />
             <circle
-              cx="200"
-              cy="200"
-              r="172"
-              class="r-prog"
-              :stroke-dasharray="`${(status.progress * 1080.7).toFixed(1)} 1080.7`"
+              cx="100"
+              cy="100"
+              r="94"
+              class="rose__prg"
+              :stroke-dasharray="`${(status.progress * 590.6).toFixed(1)} 590.6`"
             />
-            <circle cx="200" cy="200" r="158" class="r-gold" />
-            <circle cx="200" cy="200" r="150" class="r-gold-thin" />
-            <circle cx="200" cy="200" r="120" class="r-gem" />
-            <circle cx="200" cy="200" r="120" class="r-gem-edge" />
-            <polygon points="200,118 262,154 262,246 200,282 138,246 138,154" class="r-hex" />
-            <g class="r-dia">
-              <rect x="193" y="35" width="14" height="14" transform="rotate(45 200 42)" />
-              <rect x="193" y="351" width="14" height="14" transform="rotate(45 200 358)" />
-              <rect x="35" y="193" width="14" height="14" transform="rotate(45 42 200)" />
-              <rect x="351" y="193" width="14" height="14" transform="rotate(45 358 200)" />
-            </g>
           </svg>
-          <div class="core__shine" />
-          <div class="core__txt">
-            <small>{{ status.label }}</small>
-            <b :class="{ 'is-timer': !!status.timer }">{{ status.timer || status.title }}</b>
-            <span v-if="status.sub">{{ status.sub }}</span>
-          </div>
         </div>
-        <div class="core__act">
-          <button v-if="phase === 'Lobby'" class="hx hx--big" :disabled="busy" @click="startSearch">
-            开始匹配
-          </button>
-          <button v-if="phase === 'Lobby'" class="hx" :disabled="busy" @click="leaveLobby">
-            解散房间
-          </button>
+        <div class="mm">
+          <small>{{ status.label }}</small>
+          <b :class="{ 'is-timer': !!status.timer }">{{ status.timer || status.title }}</b>
+          <span v-if="status.sub">{{ status.sub }}</span>
+        </div>
+        <div class="mm__act">
           <button
-            v-else-if="phase === 'Matchmaking'"
-            class="hx hx--big hx--red"
+            v-if="phase === 'Matchmaking'"
+            class="ghost is-red"
             :disabled="busy"
             @click="cancelSearch"
           >
@@ -248,115 +273,90 @@
           </button>
           <button
             v-else-if="phase === 'ChampSelect' && myChamp"
-            class="hx hx--big"
+            class="ghost"
             @click="openChampion(myChamp)"
           >
             {{ champName(myChamp) }} 出装
           </button>
           <button
             v-else-if="['GameStart', 'InProgress', 'Reconnect', 'ChampSelect'].includes(phase)"
-            class="hx hx--big"
+            class="ghost"
             @click="router.replace({ name: 'ongoing-game' })"
           >
             查看当前对局
           </button>
-          <button v-else-if="tftActive" class="hx hx--big" @click="router.replace({ name: 'tft' })">
+          <button v-else-if="tftActive" class="ghost" @click="router.replace({ name: 'tft' })">
             打开云顶阵容
           </button>
         </div>
       </div>
 
-      <!-- ===== 右：播报 + 好友 ===== -->
-      <div class="col col--right">
-        <section class="frame frame--grow">
-          <div class="frame__in">
-            <header class="hd">
-              HARU 播报<span class="hd__live"><i />LIVE</span>
-            </header>
-            <div class="log">
-              <p v-for="(e, i) in logTail" :key="e.t + ':' + i">
-                <time>{{ formatLogTime(e.t) }}</time>
-                <span class="log__tag" :class="`is-${e.tone}`">{{
-                  TAG_LABEL[e.tag] ?? e.tag
-                }}</span>
-                <span class="log__txt">{{ e.text }}</span>
-              </p>
-              <p>
-                <time>{{ clock }}</time
-                ><span class="log__tag is-ok">待命</span><i class="cursor" />
-              </p>
-            </div>
+      <!-- ===== 右 ===== -->
+      <div class="col">
+        <div
+          class="plate plate--top5"
+          :title="heroRank?.patch ? `国服大乱斗 · ${heroRank.patch}` : '国服大乱斗'"
+        >
+          <div v-if="top.length" class="t5">
+            <button
+              v-for="(c, i) in top"
+              :key="c.id"
+              class="t5__c"
+              :title="`${champName(c.id)} · 胜率 ${pct(c.winRate)}`"
+              @click="openChampion(c.id)"
+            >
+              <ChampionIcon class="t5__img" :champion-id="c.id" />
+              <b class="t5__n"
+                ><span>{{ i + 1 }}</span></b
+              >
+            </button>
+          </div>
+          <small v-else class="plate__sub">读取国服榜单中…</small>
+        </div>
+
+        <section class="glass glass--fill">
+          <header class="hd">
+            HARU 播报<span class="hd__live"><i />LIVE</span>
+          </header>
+          <div class="log">
+            <p v-for="(e, i) in logTail" :key="e.t + ':' + i">
+              <time>{{ formatLogTime(e.t) }}</time>
+              <span class="log__tag" :class="`is-${e.tone}`">{{ TAG_LABEL[e.tag] ?? e.tag }}</span>
+              <span class="log__txt">{{ e.text }}</span>
+            </p>
+            <p>
+              <time>{{ clock }}</time
+              ><span class="log__tag is-ok">待命</span><i class="cursor" />
+            </p>
           </div>
         </section>
-        <section class="frame">
-          <div class="frame__in">
-            <header class="hd">好友 · {{ friends.length }} 在线</header>
-            <ul v-if="friends.length" class="fr">
-              <li v-for="f in friends" :key="f.puuid">
-                <i
-                  class="dot"
-                  :class="
-                    f.statusText === '游戏中'
-                      ? 'is-warn'
-                      : f.statusText === '离开'
-                        ? 'is-off'
-                        : 'is-ok'
-                  "
-                />
-                <LcuImage v-if="f.icon" :src="profileIconUri(f.icon)" class="fr__icon" />
-                <span class="fr__name"
-                  ><StreamerModeMaskedText>{{ f.gameName }}</StreamerModeMaskedText></span
-                >
-                <b :class="{ gold: f.statusText === '游戏中', dim: f.statusText === '离开' }">{{
-                  f.statusText
-                }}</b>
-              </li>
-            </ul>
-            <p v-else class="empty">{{ lcs.isConnected ? '没有在线好友' : '—' }}</p>
-          </div>
+
+        <section class="glass">
+          <header class="hd">好友 · {{ friends.length }} 在线</header>
+          <ul v-if="friends.length" class="fr">
+            <li v-for="f in friends" :key="f.puuid">
+              <i
+                class="dot"
+                :class="
+                  f.statusText === '游戏中'
+                    ? 'is-warn'
+                    : f.statusText === '离开'
+                      ? 'is-off'
+                      : 'is-ok'
+                "
+              />
+              <LcuImage v-if="f.icon" :src="profileIconUri(f.icon)" class="fr__icon" />
+              <span class="fr__name"
+                ><StreamerModeMaskedText>{{ f.gameName }}</StreamerModeMaskedText></span
+              >
+              <b :class="{ gold: f.statusText === '游戏中', dim: f.statusText === '离开' }">{{
+                f.statusText
+              }}</b>
+            </li>
+          </ul>
+          <p v-else class="empty">{{ lcs.isConnected ? '没有在线好友' : '—' }}</p>
         </section>
       </div>
-    </div>
-
-    <!-- ===== 底部：快速开房 + 本版前三 ===== -->
-    <div class="bottom">
-      <section>
-        <header class="hd hd--bare">
-          快速开房<small v-if="lcs.isConnected && phase !== 'None'">在主界面时可用</small>
-        </header>
-        <div class="quick">
-          <button
-            v-for="(q, i) in quick"
-            :key="q.key"
-            class="hx"
-            :class="{ 'hx--gold': i === 0 }"
-            :disabled="busy || phase !== 'None'"
-            @click="createLobby(q.queueId, q.label)"
-          >
-            {{ q.label }}
-          </button>
-          <p v-if="!quick.length" class="empty">
-            {{ lcs.isConnected ? '读取队列中…' : '连上客户端后可用' }}
-          </p>
-        </div>
-      </section>
-      <section>
-        <header class="hd hd--bare">
-          本版大乱斗 TOP 3<small>{{ heroRank?.patch ? `国服 ${heroRank.patch}` : '' }}</small>
-        </header>
-        <div class="intel">
-          <button v-for="(c, i) in top" :key="c.id" class="card" @click="openChampion(c.id)">
-            <LcuImage :src="splashUrl(c.id)" class="card__img" />
-            <em>0{{ i + 1 }}</em>
-            <div class="card__txt">
-              <b>{{ champName(c.id) }}</b>
-              <span>胜率 {{ pct(c.winRate) }}</span>
-            </div>
-            <i class="card__bar" :style="{ width: barWidth(c.winRate) }" />
-          </button>
-          <p v-if="!top.length" class="empty">读取国服榜单中…</p>
-        </div>
-      </section>
     </div>
   </div>
 </template>
@@ -385,6 +385,8 @@ import {
   availabilityLabel,
   modeLabel,
   onlineFriends,
+  QUICK_CUSTOM,
+  pickOwnedSkins,
   quickQueues,
   shortNumber,
   summarizeRecentGames
@@ -394,10 +396,22 @@ import { type PrestigeArt, shuffleArts } from '@shared/haru/prestige-arts'
 import type { AramHeroRank } from '@shared/tencent/aram-hero-rank'
 import { TENCENT_DATA_NAMESPACE } from '@shared/tencent/hextech-rank'
 import type { AvailabilityType } from '@shared/http-api-axios-helper/league-client/chat'
+import type { ChampionSkinItem } from '@shared/http-api-axios-helper/league-client/champions'
 import { onClickOutside, useIntervalFn } from '@vueuse/core'
 import { useMessage } from 'naive-ui'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
+
+import rgBandle from '@main-window/assets/hub/region-bandlecity.webp'
+import rgDemacia from '@main-window/assets/hub/region-demacia.webp'
+import rgFreljord from '@main-window/assets/hub/region-freljord.webp'
+import rgIonia from '@main-window/assets/hub/region-ionia.webp'
+import rgNoxus from '@main-window/assets/hub/region-noxus.webp'
+import rgPiltover from '@main-window/assets/hub/region-piltoverzaun.webp'
+import rgRuneterra from '@main-window/assets/hub/region-runeterra.webp'
+import nameplateUrl from '@main-window/assets/hub/hx-nameplate.webp'
+import roseUrl from '@main-window/assets/hub/hx-rose.webp'
+import spineUrl from '@main-window/assets/hub/hx-spine.webp'
 
 import { LCU_PHASE_TEXT, mmss } from '@main-window/components/topbar/hint-status'
 import { pushLog, useHaruLog } from '@main-window/composables/haru-log'
@@ -612,12 +626,58 @@ const createLobby = (queueId: number, label: string) =>
     await lc.api.lobby.createQueueLobby(queueId)
     pushLog('LOBBY', `已创建房间 · ${label}`, 'ok')
   }, '创建房间失败')
+const createCustom = () =>
+  guard(async () => {
+    const name = lcs.summoner.me?.gameName ?? '召唤师'
+    await lc.api.lobby.createCustomLobby('CLASSIC', 11, 'AllAllowed', `${name}的房间`, null, true)
+    pushLog('LOBBY', '已创建自定义房间', 'ok')
+  }, '创建自定义房间失败')
+
+// 1.6.68：快速开始 = 选模式（城邦徽记）+ 一个「开始」按钮
+const REGION_ICONS: Record<string, string> = {
+  piltoverzaun: rgPiltover,
+  freljord: rgFreljord,
+  demacia: rgDemacia,
+  noxus: rgNoxus,
+  ionia: rgIonia,
+  bandlecity: rgBandle,
+  runeterra: rgRuneterra
+}
+const regionIcon = (r: string) => REGION_ICONS[r] ?? rgRuneterra
+const modes = computed(() => [
+  ...quick.value.map((q) => ({ ...q, custom: false })),
+  { ...QUICK_CUSTOM, queueId: 0, custom: true }
+])
+const pickedMode = ref('')
+const currentMode = computed(
+  () => modes.value.find((m) => m.key === pickedMode.value) ?? modes.value[0] ?? null
+)
+const playAction = computed(() => {
+  const p = phase.value
+  if (p === 'Offline') return { text: '未连接', sub: '启动客户端后可用', disabled: true }
+  if (p === 'Lobby') return { text: '寻找对局', sub: '房间已就绪', disabled: busy.value }
+  if (p === 'Matchmaking') return { text: '取消匹配', sub: '正在寻找对局', disabled: busy.value }
+  if (p !== 'None') return { text: '对局进行中', sub: LCU_PHASE_TEXT[p] ?? p, disabled: true }
+  return {
+    text: '开始',
+    sub: currentMode.value?.label ?? '',
+    disabled: busy.value || !currentMode.value
+  }
+})
+const onPlay = () => {
+  const p = phase.value
+  if (p === 'Lobby') return void startSearch()
+  if (p === 'Matchmaking') return void cancelSearch()
+  const m = currentMode.value
+  if (p !== 'None' || !m) return
+  if (m.custom) void createCustom()
+  else void createLobby(m.queueId, m.label)
+}
 const startSearch = () => guard(() => lc.api.lobby.searchMatch(), '开始匹配失败')
 const cancelSearch = () => guard(() => lc.api.lobby.deleteSearchMatch(), '取消匹配失败')
-const leaveLobby = () => guard(() => lc.api.lobby.deleteLobby(), '解散房间失败')
 
 // ===== 播报 =====
-const logTail = computed(() => entries.value.slice(-6))
+const logTail = computed(() => entries.value.slice(-12))
 
 // ===== 系统 =====
 const update = computed(() => {
@@ -681,14 +741,61 @@ void ipc
   .catch(() => {})
 const top = computed(() => {
   const rows = buildBoardRows('tencent', [], heroRank.value?.heroes ?? []).rows
-  return topPicks(rows, lowSampleThreshold(rows.map((r) => r.pickRate)), 3)
+  return topPicks(rows, lowSampleThreshold(rows.map((r) => r.pickRate)), 5)
 })
-const barWidth = (wr: number | null | undefined) =>
-  typeof wr === 'number'
-    ? `${Math.min(100, Math.max(8, ((wr - 0.45) / 0.15) * 100)).toFixed(0)}%`
-    : '0%'
 const openChampion = (id: number) =>
   void router.replace({ name: 'aram', query: { champion: String(id) } })
+
+// ===== 1.6.68：我的皮肤（跟着选的英雄走；没选人时用近期本命） =====
+const skinChamp = computed(() =>
+  lcs.isConnected ? myChamp.value || record.value.topChampion?.id || 0 : 0
+)
+const equippedSkin = computed(() =>
+  myChamp.value ? (lcs.champSelect.skinSelectorInfo?.selectedSkinId ?? null) : null
+)
+const skinData = shallowRef<{ champ: number; items: ChampionSkinItem[] }>({ champ: 0, items: [] })
+watch(
+  () => [skinChamp.value, lcs.summoner.me?.summonerId ?? 0] as const,
+  async ([champ, sid]) => {
+    if (!champ || !sid) {
+      skinData.value = { champ: 0, items: [] }
+      return
+    }
+    if (skinData.value.champ === champ && skinData.value.items.length) return
+    try {
+      const { data } = await lc.api.champions.getChampionSkins(sid, champ)
+      if (skinChamp.value === champ) skinData.value = { champ, items: data ?? [] }
+    } catch {
+      skinData.value = { champ, items: [] }
+    }
+  },
+  { immediate: true }
+)
+const mySkins = computed(() => pickOwnedSkins(skinData.value.items, equippedSkin.value, 3))
+const pickedSkin = ref(0)
+watch(skinChamp, () => (pickedSkin.value = 0))
+const shownSkin = computed(
+  () =>
+    mySkins.value.list.find((s) => s.id === pickedSkin.value) ??
+    mySkins.value.list.find((s) => s.id === equippedSkin.value) ??
+    mySkins.value.list[0] ??
+    null
+)
+// 连上且拿到皮肤 → 背景用选中的皮肤原画；否则臻彩轮换
+const skinBg = computed(() => {
+  const s = shownSkin.value
+  const p = s?.uncenteredSplashPath || s?.splashPath
+  return p ? LeagueClientRenderer.url(p) : ''
+})
+const useSkinBg = computed(() => !!skinBg.value)
+watch(skinBg, (u) => {
+  if (!u) return void nextArt()
+  const back = bgFront.value === 0 ? 1 : 0
+  const layers = [...bgLayers.value] as [string, string]
+  layers[back] = u
+  bgLayers.value = layers
+  bgFront.value = back
+})
 
 // ===== 1.6.67：背景臻彩轮换（只用女英雄臻彩，官方臻彩藏品原画） =====
 const arts = shallowRef<PrestigeArt[]>([])
@@ -714,12 +821,13 @@ const preload = (url: string) =>
   })
 const nextArt = async () => {
   const list = arts.value
-  if (!list.length) return
+  if (!list.length || useSkinBg.value) return
   // 最多试 5 张（个别老臻彩没有横版原画）
   for (let k = 0; k < 5; k++) {
     artIdx.value = (artIdx.value + 1) % list.length
     const art = list[artIdx.value]
     if (await preload(art.url)) {
+      if (useSkinBg.value) return
       const back = bgFront.value === 0 ? 1 : 0
       const layers = [...bgLayers.value] as [string, string]
       layers[back] = art.url
@@ -732,6 +840,12 @@ const nextArt = async () => {
 }
 useIntervalFn(() => void nextArt(), 30_000)
 const artTitle = computed(() => {
+  const sk = shownSkin.value
+  if (useSkinBg.value && sk) {
+    const champ = champName(skinChamp.value)
+    const series = sk.isBase ? '经典' : sk.name.replace(champ, '').trim() || sk.name
+    return { champ, series, chroma: '', heroId: skinChamp.value }
+  }
   const a = currentArt.value
   if (!a) return null
   const parts = a.name.split(/\s+/).filter(Boolean)
@@ -740,8 +854,14 @@ const artTitle = computed(() => {
   const chroma = parts.slice(2).join(' ')
   return { champ, series, chroma, heroId: a.heroId }
 })
-const splashUrl = (id: number) => `/lol-game-data/assets/v1/champion-splashes/${id}/${id}000.jpg`
+// 没连接时「我的皮肤」位置展示接下来的 3 张臻彩
+const prestigeCards = computed(() => {
+  const list = arts.value
+  if (!list.length) return []
+  return [1, 2, 3].map((k) => list[(Math.max(artIdx.value, 0) + k) % list.length])
+})
 </script>
+
 <style scoped>
 .deck {
   --gold-1: #f0e6d2;
@@ -947,66 +1067,6 @@ const splashUrl = (id: number) => `/lol-game-data/assets/v1/champion-splashes/${
   border-radius: 50%;
   background: var(--hex);
   animation: deck-blink 1.4s infinite;
-}
-
-/* 海克斯按钮 */
-.hx {
-  height: 40px;
-  padding: 0 18px;
-  border: 2px solid transparent;
-  border-image: linear-gradient(180deg, var(--hex), var(--hex-d)) 1;
-  background: linear-gradient(180deg, #1e2328, #0f1519);
-  color: var(--hex-l);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  cursor: pointer;
-  box-shadow:
-    inset 0 0 12px rgba(10, 200, 185, 0.18),
-    0 0 10px rgba(10, 200, 185, 0.12);
-  transition:
-    box-shadow 0.2s,
-    color 0.2s,
-    background 0.2s;
-}
-.hx:hover:not(:disabled) {
-  color: #fff;
-  background: linear-gradient(180deg, #213238, #0f1e22);
-  box-shadow:
-    inset 0 0 18px rgba(10, 200, 185, 0.35),
-    0 0 18px rgba(10, 200, 185, 0.35);
-}
-.hx:disabled {
-  filter: grayscale(0.8);
-  opacity: 0.45;
-  cursor: default;
-}
-.hx--gold {
-  border-image: linear-gradient(180deg, var(--gold-1), var(--gold-2) 40%, var(--gold-3)) 1;
-  color: var(--gold-1);
-  box-shadow:
-    inset 0 0 14px rgba(200, 170, 110, 0.25),
-    0 0 14px rgba(200, 170, 110, 0.18);
-}
-.hx--gold:hover:not(:disabled) {
-  box-shadow:
-    inset 0 0 20px rgba(200, 170, 110, 0.4),
-    0 0 20px rgba(200, 170, 110, 0.35);
-}
-.hx--big {
-  height: 52px;
-  padding: 0 40px;
-  font-size: 17px;
-  letter-spacing: 5px;
-  background: linear-gradient(180deg, #1e3a3f, #0a1d22);
-  text-shadow: 0 0 10px var(--hex);
-}
-.hx--red {
-  border-image: linear-gradient(180deg, var(--red), #5a0f1a) 1;
-  background: linear-gradient(180deg, #3a1418, #1a0a0c);
-  color: #ffd6d6;
-  text-shadow: 0 0 10px var(--red);
-  box-shadow: inset 0 0 14px rgba(232, 64, 87, 0.25);
 }
 
 /* ---- 顶部 ---- */
@@ -1268,52 +1328,6 @@ const splashUrl = (id: number) => `/lol-game-data/assets/v1/champion-splashes/${
   cursor: pointer;
 }
 
-/* ---- 主体 ---- */
-.main {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(330px, 400px) minmax(300px, 1fr) minmax(300px, 372px);
-  gap: 22px;
-}
-.col {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-}
-.col--core {
-  align-items: center;
-  justify-content: center;
-}
-
-.title {
-  display: flex;
-  flex-direction: column;
-  min-height: 132px;
-  justify-content: flex-end;
-}
-.title small {
-  font-size: 12px;
-  letter-spacing: 4px;
-  color: var(--gold-2);
-  text-shadow: 0 2px 6px #000;
-}
-.title b {
-  font-family: var(--serif);
-  font-size: 60px;
-  font-weight: 900;
-  line-height: 1.08;
-  letter-spacing: 4px;
-  color: var(--gold-1);
-  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.85);
-}
-.title span {
-  font-size: 12px;
-  letter-spacing: 3px;
-  color: var(--grey);
-}
-
 /* 战绩 */
 .rec {
   display: flex;
@@ -1387,12 +1401,6 @@ const splashUrl = (id: number) => `/lol-game-data/assets/v1/champion-splashes/${
   font-size: 12px;
   color: var(--gold-2);
 }
-.sub {
-  margin: 14px 0 6px;
-  font-size: 11px;
-  letter-spacing: 2px;
-  color: var(--gold-2);
-}
 .tiles {
   display: grid;
   grid-template-columns: repeat(10, minmax(0, 1fr));
@@ -1426,142 +1434,6 @@ const splashUrl = (id: number) => `/lol-game-data/assets/v1/champion-splashes/${
 .tile.l::after {
   background: var(--red);
 }
-.main-champ {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 16px;
-  padding: 7px 10px;
-  border: 1px solid var(--gold-4);
-  background: linear-gradient(90deg, rgba(200, 170, 110, 0.12), transparent);
-  font-size: 12px;
-  color: var(--grey);
-}
-.main-champ__img {
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--gold-3);
-}
-.main-champ b {
-  margin-left: 4px;
-  color: var(--gold-1);
-}
-.main-champ em {
-  margin-left: auto;
-  font-style: normal;
-  font-family: var(--mono);
-}
-
-/* 水晶核心 */
-.core {
-  position: relative;
-  width: min(100%, 360px);
-  aspect-ratio: 1;
-}
-.core__svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.core__svg circle,
-.core__svg polygon {
-  fill: none;
-}
-.r-ticks {
-  stroke: rgba(240, 230, 210, 0.5);
-  stroke-width: 7;
-  stroke-dasharray: 1.5 14.1;
-}
-.r-track {
-  stroke: rgba(10, 200, 185, 0.12);
-  stroke-width: 5;
-}
-.r-prog {
-  stroke: var(--hex);
-  stroke-width: 5;
-  transform: rotate(-90deg);
-  transform-origin: 200px 200px;
-  filter: drop-shadow(0 0 6px var(--hex));
-  transition: stroke-dasharray 0.8s;
-}
-.r-gold {
-  stroke: url(#hxGold);
-  stroke-width: 14;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.8));
-}
-.r-gold-thin {
-  stroke: rgba(70, 55, 20, 0.9);
-  stroke-width: 2;
-}
-.r-gem {
-  fill: url(#hxGem) !important;
-  filter: drop-shadow(0 0 30px rgba(10, 200, 185, 0.35));
-}
-.r-gem-edge {
-  stroke: rgba(200, 170, 110, 0.55);
-  stroke-width: 1.5;
-}
-.r-hex {
-  stroke: rgba(205, 250, 250, 0.22);
-  stroke-width: 1.5;
-  fill: rgba(10, 200, 185, 0.05) !important;
-  transform-origin: 200px 200px;
-  animation: deck-spin 40s linear infinite;
-}
-.r-dia rect {
-  fill: url(#hxGold);
-  filter: drop-shadow(0 0 5px rgba(240, 230, 210, 0.6));
-}
-.is-off .r-gem {
-  filter: none;
-  opacity: 0.7;
-}
-.core__shine {
-  position: absolute;
-  inset: 20%;
-  border-radius: 50%;
-  background: linear-gradient(150deg, rgba(255, 255, 255, 0.18), transparent 38%);
-  pointer-events: none;
-}
-.core__txt {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  text-align: center;
-}
-.core__txt small {
-  font-size: 11px;
-  letter-spacing: 4px;
-  color: var(--grey);
-}
-.core__txt b {
-  font-family: var(--serif);
-  font-size: 40px;
-  font-weight: 900;
-  letter-spacing: 6px;
-  color: var(--gold-1);
-  text-shadow: 0 0 18px rgba(10, 200, 185, 0.65);
-}
-.core__txt b.is-timer {
-  font-size: 46px;
-}
-.core__txt span {
-  max-width: 200px;
-  font-size: 12px;
-  color: var(--hex-l);
-}
-.core__act {
-  display: flex;
-  gap: 10px;
-  min-height: 52px;
-}
-
 /* 播报 */
 .log {
   font-family: var(--mono);
@@ -1644,94 +1516,6 @@ const splashUrl = (id: number) => `/lol-game-data/assets/v1/champion-splashes/${
   color: var(--gold-2);
 }
 
-/* ---- 底部 ---- */
-.bottom {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 22px;
-}
-.quick {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-.intel {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-.card {
-  position: relative;
-  height: 96px;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--gold-4);
-  background: #0a141c;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color 0.2s,
-    box-shadow 0.2s;
-}
-.card:hover {
-  border-color: var(--gold-2);
-  box-shadow: 0 0 16px rgba(200, 170, 110, 0.25);
-}
-.card__img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 22%;
-  filter: brightness(0.72);
-  transition: transform 0.6s;
-}
-.card:hover .card__img {
-  transform: scale(1.06);
-}
-.card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(0deg, rgba(1, 10, 19, 0.95), transparent 70%);
-}
-.card em {
-  position: absolute;
-  z-index: 1;
-  top: 2px;
-  right: 8px;
-  font-style: normal;
-  font-family: var(--serif);
-  font-size: 26px;
-  color: rgba(240, 230, 210, 0.78);
-  text-shadow: 0 2px 4px #000;
-}
-.card__txt {
-  position: absolute;
-  z-index: 1;
-  left: 10px;
-  bottom: 9px;
-  display: flex;
-  flex-direction: column;
-}
-.card__txt b {
-  font-size: 15px;
-}
-.card__txt span {
-  font-size: 12px;
-  color: var(--hex);
-}
-.card__bar {
-  position: absolute;
-  z-index: 1;
-  left: 0;
-  bottom: 0;
-  height: 2px;
-  background: linear-gradient(90deg, var(--gold-3), var(--gold-1));
-}
-
 @keyframes deck-spin {
   to {
     transform: rotate(360deg);
@@ -1743,25 +1527,486 @@ const splashUrl = (id: number) => `/lol-game-data/assets/v1/champion-splashes/${
   }
 }
 
+.deck {
+  padding: 14px 44px 16px;
+}
+.deck__art {
+  background-position: center 18%;
+}
+.deck__shade {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(2, 14, 20, 0.97) 0%,
+      rgba(2, 14, 20, 0.8) 22%,
+      rgba(2, 14, 20, 0.12) 38%,
+      rgba(2, 14, 20, 0.04) 50%,
+      rgba(2, 14, 20, 0.12) 62%,
+      rgba(2, 14, 20, 0.8) 78%,
+      rgba(2, 14, 20, 0.97) 100%
+    ),
+    linear-gradient(0deg, rgba(1, 10, 19, 0.9), transparent 30%),
+    linear-gradient(180deg, rgba(1, 10, 19, 0.6), transparent 14%);
+}
+.deck__spine {
+  position: absolute;
+  top: 70px;
+  bottom: 20px;
+  width: 38px;
+  background: var(--spine) center / contain no-repeat;
+  filter: drop-shadow(0 4px 8px #000);
+}
+.deck__spine.is-l {
+  left: 3px;
+}
+.deck__spine.is-r {
+  right: 3px;
+  transform: scaleX(-1);
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(300px, 340px) minmax(220px, 1fr) minmax(300px, 340px);
+  gap: 22px;
+}
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+}
+.plate {
+  flex-shrink: 0;
+  height: 82px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 46px 8px;
+  background: var(--plate) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.6));
+  min-width: 0;
+}
+.plate__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--serif);
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: 6px;
+  text-shadow: 0 2px 8px #000;
+}
+.plate__sub {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 3px;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--gold-2);
+}
+.t5 {
+  display: flex;
+  gap: 10px;
+}
+.t5__c {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.t5__img {
+  display: block;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--gold-3);
+  transition: border-color 0.2s;
+}
+.t5__c:first-child .t5__img {
+  border-color: var(--gold-1);
+  box-shadow: 0 0 10px rgba(200, 170, 110, 0.6);
+}
+.t5__c:hover .t5__img {
+  border-color: var(--hex);
+}
+.t5__n {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 15px;
+  height: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, var(--gold-1), var(--gold-3));
+  box-shadow: 0 2px 4px #000;
+}
+.t5__n span {
+  transform: rotate(-45deg);
+  font-family: var(--serif);
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.glass {
+  position: relative;
+  padding: 0 14px 10px;
+  border: 1px solid rgba(240, 230, 210, 0.26);
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(40, 70, 80, 0.45), rgba(8, 20, 28, 0.6));
+  backdrop-filter: blur(14px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 10px 24px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  min-height: 0;
+}
+.glass .hd {
+  margin: 0 -14px 8px;
+  padding: 8px 14px;
+  background: linear-gradient(90deg, rgba(200, 170, 110, 0.24), rgba(200, 170, 110, 0.04));
+}
+.glass--fill {
+  flex: 1;
+}
+.frame__in {
+  padding: 0 14px 12px;
+}
+.frame .hd {
+  margin: 0 -14px 10px;
+}
+.rec {
+  gap: 14px;
+}
+.wr {
+  width: 86px;
+  height: 86px;
+}
+.wr__in b {
+  font-size: 25px;
+}
+.rec__stats dd {
+  font-size: 18px;
+}
+.rec__stats dd i {
+  margin: 0 2px;
+}
+.tiles {
+  margin-top: 10px;
+}
+.skins {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  height: 172px;
+}
+.sk {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-image: linear-gradient(180deg, var(--gold-1), var(--gold-3) 50%, var(--gold-2)) 1;
+  background: #000;
+  color: inherit;
+  cursor: pointer;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.6);
+}
+.sk__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 14%;
+  transition: transform 0.5s;
+}
+.sk__img--wide {
+  object-position: 50% 25%;
+}
+.sk:hover .sk__img {
+  transform: scale(1.05);
+}
+.sk::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, rgba(1, 10, 19, 0.95), transparent 48%);
+  pointer-events: none;
+}
+.sk.is-on {
+  border-image: linear-gradient(180deg, var(--hex-l), var(--hex)) 1;
+  box-shadow: 0 0 14px rgba(10, 200, 185, 0.5);
+}
+.sk__tag {
+  position: absolute;
+  z-index: 1;
+  top: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 6px;
+  background: var(--hex);
+  color: var(--ink);
+  font-style: normal;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.sk__name {
+  position: absolute;
+  z-index: 1;
+  left: 4px;
+  right: 4px;
+  bottom: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 12px;
+}
+.qs {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.qs__modes {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.md {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 0 4px;
+  border: 1px solid rgba(200, 170, 110, 0.2);
+  background: linear-gradient(180deg, rgba(10, 30, 36, 0.75), rgba(2, 12, 18, 0.85));
+  color: var(--grey);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.md__icon {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  filter: grayscale(0.6) brightness(0.8);
+  transition: filter 0.2s;
+}
+.md__txt {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.md:hover:not(:disabled) .md__icon,
+.md.is-on .md__icon {
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.35));
+}
+.md.is-on {
+  border-color: var(--gold-2);
+  background: linear-gradient(180deg, rgba(200, 170, 110, 0.28), rgba(200, 170, 110, 0.06));
+  color: var(--gold-1);
+}
+.md:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.play {
+  position: relative;
+  height: 50px;
+  padding: 2px;
+  border: 0;
+  background: linear-gradient(
+    180deg,
+    var(--gold-1),
+    var(--gold-2) 35%,
+    var(--gold-3) 70%,
+    var(--gold-2)
+  );
+  clip-path: polygon(
+    14px 0,
+    calc(100% - 14px) 0,
+    100% 50%,
+    calc(100% - 14px) 100%,
+    14px 100%,
+    0 50%
+  );
+  cursor: pointer;
+}
+.play__in {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 24px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(205, 250, 250, 0.25), transparent 60%),
+    linear-gradient(180deg, #0f4a52, #072a31 55%, #04191e);
+  clip-path: polygon(
+    13px 0,
+    calc(100% - 13px) 0,
+    100% 50%,
+    calc(100% - 13px) 100%,
+    13px 100%,
+    0 50%
+  );
+}
+.play__in b {
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 6px;
+  color: var(--gold-1);
+  text-shadow: 0 0 10px rgba(10, 200, 185, 0.8);
+  white-space: nowrap;
+}
+.play__in small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--hex-l);
+}
+.play:hover:not(:disabled) .play__in {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(205, 250, 250, 0.4), transparent 65%),
+    linear-gradient(180deg, #146470, #0a3a44 55%, #052228);
+}
+.play.is-cancel .play__in {
+  background: linear-gradient(180deg, #5a1a22, #2a0c10);
+}
+.play.is-cancel .play__in b {
+  text-shadow: 0 0 10px var(--red);
+}
+.play:disabled {
+  cursor: default;
+  filter: grayscale(0.7) brightness(0.75);
+}
+.mid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 64px;
+  gap: 6px;
+  min-width: 0;
+}
+.rose {
+  position: relative;
+  width: 176px;
+  height: 176px;
+  flex-shrink: 0;
+  background-position: center;
+  background-size: 86%;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 22px rgba(255, 150, 200, 0.3)) drop-shadow(0 8px 14px rgba(0, 0, 0, 0.7));
+}
+.rose svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.rose__trk {
+  fill: none;
+  stroke: rgba(10, 200, 185, 0.15);
+  stroke-width: 4;
+}
+.rose__prg {
+  fill: none;
+  stroke: var(--hex);
+  stroke-width: 4;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 100px 100px;
+  filter: drop-shadow(0 0 5px var(--hex));
+  transition: stroke-dasharray 0.8s;
+}
+.rose.is-off {
+  filter: grayscale(0.6) drop-shadow(0 8px 14px rgba(0, 0, 0, 0.7));
+}
+.mm {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+  text-align: center;
+  text-shadow: 0 2px 6px #000;
+}
+.mm small {
+  font-size: 11px;
+  letter-spacing: 4px;
+  color: var(--hex-l);
+}
+.mm b {
+  font-family: var(--serif);
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: 4px;
+  text-shadow:
+    0 0 14px rgba(10, 200, 185, 0.7),
+    0 2px 6px #000;
+}
+.mm b.is-timer {
+  font-size: 38px;
+  letter-spacing: 3px;
+}
+.mm span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--gold-1);
+  opacity: 0.85;
+}
+.mm__act {
+  min-height: 34px;
+  margin-top: 6px;
+}
+.ghost {
+  height: 32px;
+  padding: 0 20px;
+  border: 1px solid rgba(10, 200, 185, 0.7);
+  background: rgba(2, 20, 26, 0.75);
+  color: var(--hex-l);
+  font-size: 13px;
+  letter-spacing: 3px;
+  cursor: pointer;
+}
+.ghost:hover:not(:disabled) {
+  box-shadow: 0 0 12px rgba(10, 200, 185, 0.4);
+}
+.ghost.is-red {
+  border-color: rgba(232, 64, 87, 0.8);
+  background: rgba(40, 10, 14, 0.75);
+  color: #ffd6d6;
+}
+.log {
+  font-size: 12px;
+  line-height: 1.85;
+}
 @media (max-width: 1180px) {
-  .main {
+  .body {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
-  .col--core {
+  .mid {
     grid-column: 1 / -1;
     order: -1;
-  }
-  .core {
-    width: min(100%, 300px);
-  }
-  .title {
-    min-height: 0;
-  }
-  .title b {
-    font-size: 40px;
-  }
-  .bottom {
-    grid-template-columns: 1fr;
+    padding-top: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

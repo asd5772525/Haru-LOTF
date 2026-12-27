@@ -5,6 +5,7 @@ import {
   friendStatusText,
   modeLabel,
   onlineFriends,
+  pickOwnedSkins,
   quickQueues,
   shortNumber,
   summarizeRecentGames
@@ -82,15 +83,20 @@ describe('1.6.66 hub quick queues / availability', () => {
       { id: 420, name: '单双排位' },
       { id: 440, name: '灵活排位' },
       { id: 490, name: '快速匹配' },
-      { id: 900, name: '无限乱斗' }
+      { id: 900, name: '无限乱斗' },
+      { id: 1090, name: '云顶之弈' },
+      { id: 1100, name: '云顶之弈（排位赛）' }
     ]
-    expect(quickQueues(queues, null).map((q) => q.label)).toEqual([
-      '海克斯大乱斗',
-      '极地大乱斗',
-      '快速匹配',
-      '单双排',
-      '灵活排位'
+    expect(quickQueues(queues, null).map((q) => q.short)).toEqual([
+      '海克斯',
+      '极地',
+      '匹配',
+      '单双',
+      '灵活',
+      '云顶'
     ])
+    expect(quickQueues(queues, null).find((q) => q.key === 'tft')?.queueId).toBe(1090)
+    expect(quickQueues(queues, null).find((q) => q.key === 'normal')?.queueId).toBe(490)
     expect(quickQueues(queues, new Set([450, 2400])).map((q) => q.queueId)).toEqual([2400, 450])
     expect(quickQueues(null, null)).toEqual([])
     expect(availabilityLabel('away')?.label).toBe('离开')
@@ -114,5 +120,22 @@ describe('1.6.67 avgDamage / shortNumber', () => {
     expect(shortNumber(31234)).toBe('31.2k')
     expect(shortNumber(8000)).toBe('8000')
     expect(shortNumber(0)).toBe('-')
+  })
+})
+
+describe('1.6.68 owned skins', () => {
+  it('owned only, equipped first, base last, newest first', () => {
+    const skins = [
+      { id: 103000, name: '阿狸', isBase: true, ownership: { owned: true } },
+      { id: 103014, name: '星之守护者', ownership: { owned: true } },
+      { id: 103027, name: '灵魂莲华', ownership: { owned: true } },
+      { id: 103066, name: 'K/DA ALL OUT', ownership: { owned: true } },
+      { id: 103086, name: '未拥有', ownership: { owned: false } }
+    ]
+    const r = pickOwnedSkins(skins, 103027)
+    expect(r.total).toBe(4)
+    expect(r.list.map((s) => s.id)).toEqual([103027, 103066, 103014])
+    expect(pickOwnedSkins(skins, null, 5).list.at(-1)?.id).toBe(103000)
+    expect(pickOwnedSkins(null, 1)).toEqual({ total: 0, list: [] })
   })
 })
