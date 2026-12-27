@@ -1,7 +1,7 @@
 <template>
   <div class="h-full w-full">
     <NScrollbar class="relative h-full max-w-full">
-      <div class="max-w-[800px] p-6">
+      <div class="mx-auto w-full max-w-[960px] px-6 py-5">
         <GameflowInProcess />
       </div>
     </NScrollbar>

@@ -4,7 +4,7 @@
     :footer="t('toolkit.claim.eventHub.hint')"
   >
     <div class="p-3">
-      <div class="mb-2 flex flex-wrap gap-1">
+      <div class="mb-2 flex flex-wrap justify-end gap-1">
         <NButton
           :disabled="isLoading || !selectedEventIds.length || !lcs.isConnected"
           size="small"
@@ -38,6 +38,7 @@
         </NButton>
       </div>
       <NDataTable
+        v-if="events.length || isLoading"
         :theme-overrides="dataTableThemeOverrides"
         :loading="isLoading"
         size="small"
@@ -45,8 +46,11 @@
         :data="events"
         :row-key="(row) => row.eventId"
         v-model:checked-row-keys="selectedEventIds"
-        :max-height="600"
+        :max-height="420"
       ></NDataTable>
+      <div v-else class="claim-empty">
+        {{ lcs.isConnected ? '暂时没有可领取的' : '连上客户端后显示' }}
+      </div>
     </div>
   </SettingsSection>
 </template>
@@ -223,3 +227,13 @@ watch(
   { immediate: true }
 )
 </script>
+
+<style scoped>
+/* 1.6.72：没有可领的时候只占一行，不再撑出一大块空表格 */
+.claim-empty {
+  padding: 14px 4px 6px;
+  font-size: 12px;
+  text-align: center;
+  opacity: 0.55;
+}
+</style>

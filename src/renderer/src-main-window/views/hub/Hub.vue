@@ -9,6 +9,7 @@
         v-for="(d, i) in theme.decor"
         :key="`${theme.key}-${i}`"
         class="decor"
+        :class="{ 'is-main': d.a === 'main' }"
         :src="asset(d.a)"
         alt=""
         draggable="false"
@@ -67,7 +68,7 @@
               <div v-if="statusOpen" class="pop">
                 <div class="pop__title">在线状态</div>
                 <button
-                  v-for="a in HUB_AVAILABILITY"
+                  v-for="a in HUB_AVAILABILITY_SELECTABLE"
                   :key="a.value"
                   class="pop__item"
                   :class="{ 'is-on': lcs.chat.me?.availability === a.value }"
@@ -359,6 +360,16 @@
           </svg>
           <div class="gate__swirl" />
         </div>
+        <!-- 1.6.71：点门里的光环开始 / 取消（去掉下面的方按钮） -->
+        <button
+          class="gate__hit"
+          :disabled="playAction.disabled"
+          :title="phase === 'None' ? currentMode?.label : playAction.sub"
+          @click="onPlay"
+        >
+          <b>{{ actionWord }}</b>
+          <small>{{ phase === 'None' ? currentMode?.label : playAction.sub }}</small>
+        </button>
         <div class="gate__plate">
           <b v-if="status.timer" class="gate__timer">{{ status.timer }}</b>
           <b v-else class="gate__title">{{ status.title }}</b>
@@ -367,20 +378,6 @@
           }}</span>
           <small v-if="status.sub" class="gate__sub">{{ status.sub }}</small>
         </div>
-      </section>
-
-      <!-- ===== 开始 / 取消 ===== -->
-      <section v-if="lay.actions" class="slot actions" :style="box(lay.actions)">
-        <button class="go" :disabled="playAction.disabled" @click="onPlay">
-          <b>{{
-            phase === 'None'
-              ? theme.words.start
-              : phase === 'Matchmaking'
-                ? theme.words.cancel
-                : playAction.text
-          }}</b>
-          <small>{{ phase === 'None' ? currentMode?.label : playAction.sub }}</small>
-        </button>
       </section>
 
       <!-- ===== TOP 5 ===== -->
@@ -485,7 +482,7 @@ import { useSelfUpdateStore } from '@renderer-shared/shards/self-update/store'
 import { buildBoardRows, lowSampleThreshold, topPicks } from '@shared/haru/aram-hero-board'
 import { HARU_LOG_TAG_LABEL as TAG_LABEL, formatLogTime } from '@shared/haru/haru-log'
 import {
-  HUB_AVAILABILITY,
+  HUB_AVAILABILITY_SELECTABLE,
   type HubRecord,
   availabilityLabel,
   modeLabel,
@@ -493,6 +490,8 @@ import {
   QUICK_CUSTOM,
   pickOwnedSkins,
   quickQueues,
+  quickQueuesFromGameQueues,
+  type HubGameQueueLike,
   shortNumber,
   summarizeRecentGames
 } from '@shared/haru/hub'
@@ -546,7 +545,13 @@ const { status: tftStatus } = useTftClientStatus()
 const champName = (id: number) => lcs.gameData.champions[id]?.name ?? `#${id}`
 const pct = (r: number | null | undefined) =>
   typeof r === 'number' ? `${(r * 100).toFixed(1)}%` : '-'
-const errText = (e: unknown) => ((e as { message?: string })?.message ?? String(e)).slice(0, 80)
+// 1.6.71：优先显示客户端返回的原因（之前只显示 Request failed with status code 400）
+const errText = (e: unknown) => {
+  const r = (e as { response?: { data?: { message?: string; errorCode?: string } } })?.response
+    ?.data
+  const m = r?.message || r?.errorCode || (e as { message?: string })?.message || String(e)
+  return String(m).slice(0, 100)
+}
 
 // ===== 时钟 =====
 const nowTs = ref(Date.now())
@@ -713,11 +718,29 @@ watch(
   },
   { immediate: true }
 )
+// 1.6.71：优先用客户端「当前开放」的队列列表（/lol-game-queues/v1/queues），读不到才退回游戏数据
+const liveQueues = shallowRef<HubGameQueueLike[] | null>(null)
+watch(
+  () => lcs.isConnected,
+  async (c) => {
+    liveQueues.value = null
+    if (!c) return
+    try {
+      const { data } = await lc.api.gameQueues.getQueues()
+      liveQueues.value = (data ?? []) as unknown as HubGameQueueLike[]
+    } catch {
+      liveQueues.value = null
+    }
+  },
+  { immediate: true }
+)
 const quick = computed(() =>
-  quickQueues(
-    Object.values(lcs.gameData.queues ?? {}).map((q) => ({ id: q.id, name: q.name })),
-    eligible.value
-  )
+  liveQueues.value?.length
+    ? quickQueuesFromGameQueues(liveQueues.value, eligible.value)
+    : quickQueues(
+        Object.values(lcs.gameData.queues ?? {}).map((q) => ({ id: q.id, name: q.name })),
+        eligible.value
+      )
 )
 const busy = ref(false)
 const guard = async (fn: () => Promise<unknown>, fail: string) => {
@@ -738,7 +761,8 @@ const createLobby = (queueId: number, label: string) =>
 const createCustom = () =>
   guard(async () => {
     const name = lcs.summoner.me?.gameName ?? '召唤师'
-    await lc.api.lobby.createCustomLobby('CLASSIC', 11, 'AllAllowed', `${name}的房间`, null, true)
+    // 1.6.71：密码传空字符串（传 null 时部分客户端版本直接拒绝）
+    await lc.api.lobby.createCustomLobby('CLASSIC', 11, 'AllAllowed', `${name}的房间`, '', true)
     pushLog('LOBBY', '已创建自定义房间', 'ok')
   }, '创建自定义房间失败')
 
@@ -753,10 +777,30 @@ const REGION_ICONS: Record<string, string> = {
   runeterra: rgRuneterra
 }
 const regionIcon = (r: string) => REGION_ICONS[r] ?? rgRuneterra
-const modes = computed(() => [
-  ...quick.value.map((q) => ({ ...q, custom: false })),
-  { ...QUICK_CUSTOM, queueId: 0, custom: true }
-])
+const modes = computed(() => {
+  const list: {
+    key: string
+    label: string
+    short: string
+    region: string
+    queueId: number
+    custom: boolean
+    unavailable?: boolean
+  }[] = quick.value.map((q) => ({ ...q, custom: false }))
+  // 1.6.71：英雄联盟客户端里没开放云顶队列时（国服云顶在独立客户端）也保留令牌，点了给提示
+  if (lcs.isConnected && !list.some((m) => m.key === 'tft'))
+    list.push({
+      key: 'tft',
+      label: '云顶之弈',
+      short: '云顶',
+      region: 'bandlecity',
+      queueId: 0,
+      custom: false,
+      unavailable: true
+    })
+  list.push({ ...QUICK_CUSTOM, queueId: 0, custom: true })
+  return list
+})
 const pickedMode = ref('')
 const currentMode = computed(
   () => modes.value.find((m) => m.key === pickedMode.value) ?? modes.value[0] ?? null
@@ -779,6 +823,8 @@ const onPlay = () => {
   if (p === 'Matchmaking') return void cancelSearch()
   const m = currentMode.value
   if (p !== 'None' || !m) return
+  if (m.unavailable)
+    return void message.info('英雄联盟客户端里没有开放云顶之弈队列，请在云顶之弈客户端里开房')
   if (m.custom) void createCustom()
   else void createLobby(m.queueId, m.label)
 }
@@ -856,31 +902,96 @@ const openChampion = (id: number) =>
   void router.replace({ name: 'aram', query: { champion: String(id) } })
 
 // ===== 1.6.68：我的皮肤（跟着选的英雄走；没选人时用近期本命） =====
-const skinChamp = computed(() =>
-  lcs.isConnected ? myChamp.value || record.value.topChampion?.id || 0 : 0
-)
-const equippedSkin = computed(() =>
-  myChamp.value ? (lcs.champSelect.skinSelectorInfo?.selectedSkinId ?? null) : null
-)
-const skinData = shallowRef<{ champ: number; items: ChampionSkinItem[] }>({ champ: 0, items: [] })
+// 1.6.71：皮肤跟着当前英雄走（大乱斗随机到的 / 手选的 / 换过的），进游戏后也保持这局的英雄和皮肤，
+// 不再在没有英雄时轮播
+const lastChamp = ref(0)
+const lastSkinId = ref<number | null>(null)
 watch(
-  () => [skinChamp.value, lcs.summoner.me?.summonerId ?? 0] as const,
-  async ([champ, sid]) => {
-    if (!champ || !sid) {
-      skinData.value = { champ: 0, items: [] }
-      return
-    }
-    if (skinData.value.champ === champ && skinData.value.items.length) return
-    try {
-      const { data } = await lc.api.champions.getChampionSkins(sid, champ)
-      if (skinChamp.value === champ) skinData.value = { champ, items: data ?? [] }
-    } catch {
-      skinData.value = { champ, items: [] }
+  () => lcs.champSelect.currentChampion || 0,
+  (c) => {
+    if (c > 0) {
+      if (c !== lastChamp.value) lastSkinId.value = null
+      lastChamp.value = c
     }
   },
   { immediate: true }
 )
-const mySkins = computed(() => pickOwnedSkins(skinData.value.items, equippedSkin.value, 3))
+watch(
+  () => lcs.champSelect.skinSelectorInfo?.selectedSkinId ?? null,
+  (id) => {
+    if (id && myChamp.value) lastSkinId.value = id
+  },
+  { immediate: true }
+)
+watch(
+  () => lcs.isConnected,
+  (c) => {
+    if (!c) {
+      lastChamp.value = 0
+      lastSkinId.value = null
+    }
+  }
+)
+const skinChamp = computed(() =>
+  lcs.isConnected ? myChamp.value || lastChamp.value || record.value.topChampion?.id || 0 : 0
+)
+const equippedSkin = computed(() =>
+  myChamp.value
+    ? (lcs.champSelect.skinSelectorInfo?.selectedSkinId ?? lastSkinId.value)
+    : skinChamp.value === lastChamp.value
+      ? lastSkinId.value
+      : null
+)
+const skinData = shallowRef<{ champ: number; items: ChampionSkinItem[]; owned: boolean }>({
+  champ: 0,
+  items: [],
+  owned: true
+})
+watch(
+  () => [skinChamp.value, lcs.summoner.me?.summonerId ?? 0] as const,
+  async ([champ, sid]) => {
+    if (!champ || !sid) {
+      skinData.value = { champ: 0, items: [], owned: true }
+      return
+    }
+    if (skinData.value.champ === champ && skinData.value.items.length) return
+    let items: ChampionSkinItem[] = []
+    let owned = true
+    try {
+      const { data } = await lc.api.champions.getChampionSkins(sid, champ)
+      items = data ?? []
+    } catch {
+      items = []
+    }
+    // 拿不到已拥有皮肤（接口失败或这个英雄一个都没有）时，用游戏数据里这个英雄的皮肤：
+    // 正在用的那款 + 经典，保证展示的一定是当前英雄
+    if (!items.some((s) => s?.ownership?.owned)) {
+      try {
+        const { data } = await lc.api.gameData.getChampDetails(champ)
+        const all = (data?.skins ?? []) as unknown as ChampionSkinItem[]
+        const pick = all.filter((s) => s.isBase || s.id === equippedSkin.value)
+        items = (pick.length ? pick : all.slice(0, 1)).map((s) => ({
+          ...s,
+          ownership: { owned: true }
+        }))
+        owned = false
+      } catch {
+        // 保持空
+      }
+    }
+    if (skinChamp.value === champ) skinData.value = { champ, items, owned }
+  },
+  { immediate: true }
+)
+const mySkins = computed(() => {
+  const r = pickOwnedSkins(skinData.value.items, equippedSkin.value, 3)
+  return skinData.value.owned ? r : { total: 0, list: r.list }
+})
+// 换了皮肤但兜底列表里没有它：重新取一次
+watch(equippedSkin, (id) => {
+  if (id && !skinData.value.owned && !skinData.value.items.some((s) => s.id === id))
+    skinData.value = { ...skinData.value, items: [] }
+})
 const pickedSkin = ref(0)
 watch(skinChamp, () => (pickedSkin.value = 0))
 const shownSkin = computed(
@@ -990,6 +1101,13 @@ const particles = Array.from({ length: 26 }, (_, i) => {
   }
 })
 
+const actionWord = computed(() =>
+  phase.value === 'None'
+    ? theme.value.words.start
+    : phase.value === 'Matchmaking'
+      ? theme.value.words.cancel
+      : playAction.value.text
+)
 const gateProgress = computed(() => Math.max(0.02, Math.min(1, status.value.progress)))
 </script>
 <style scoped>
@@ -1027,6 +1145,12 @@ const gateProgress = computed(() => Math.max(0.02, Math.min(1, status.value.prog
   position: absolute;
   pointer-events: none;
   filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.45));
+}
+/* 1.6.71：主图是方形原画，四边羽化融进背景，不露出矩形边框 */
+.decor.is-main {
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 62%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 62%, transparent 100%);
+  filter: none;
 }
 .shade {
   position: absolute;
@@ -1721,13 +1845,21 @@ const gateProgress = computed(() => Math.max(0.02, Math.min(1, status.value.prog
 .m-meadow .show,
 .m-astral .show {
   border-radius: 14px;
+  --show-r: 14px;
 }
 .m-tomb .show,
 .m-marble .show {
-  border-radius: 120px 120px 6px 6px;
+  --show-r: 20px;
 }
 .m-chitin .show {
-  border-radius: 46% 46% 30% 30%;
+  --show-r: 18px;
+}
+.m-tomb .show,
+.m-marble .show {
+  border-radius: 56px 56px 8px 8px;
+}
+.m-chitin .show {
+  border-radius: 28px 10px 28px 10px;
 }
 .show__main {
   position: relative;
@@ -1735,7 +1867,8 @@ const gateProgress = computed(() => Math.max(0.02, Math.min(1, status.value.prog
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border-radius: inherit;
+  /* 1.6.71：内框圆角比外框小一圈，避免异形外框把原画和文字裁掉 */
+  border-radius: max(4px, calc(var(--show-r, 6px) - 6px));
 }
 .show__img {
   width: 100%;
@@ -1749,7 +1882,7 @@ const gateProgress = computed(() => Math.max(0.02, Math.min(1, status.value.prog
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 18px 10px 8px;
+  padding: 18px 14px 10px;
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
   display: flex;
   align-items: baseline;
@@ -1764,6 +1897,10 @@ const gateProgress = computed(() => Math.max(0.02, Math.min(1, status.value.prog
 }
 .show__cap b {
   font-size: 15px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .show__cap em {
   font-style: normal;
@@ -2026,6 +2163,63 @@ const gateProgress = computed(() => Math.max(0.02, Math.min(1, status.value.prog
     transform: rotate(360deg);
   }
 }
+.gate__hit {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: 40%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0, 0, 0, 0.28), transparent 70%);
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-shadow:
+    0 0 12px var(--rg-accent),
+    0 2px 6px rgba(0, 0, 0, 0.9);
+  transition:
+    transform 0.2s,
+    box-shadow 0.3s,
+    background 0.3s;
+}
+.gate__hit b {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  padding-left: 0.22em;
+}
+.gate__hit small {
+  font-size: 11px;
+  opacity: 0.85;
+  letter-spacing: 0.05em;
+}
+.gate__hit:hover:not(:disabled) {
+  transform: translate(-50%, -50%) scale(1.04);
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--rg-accent) 30%, transparent),
+    transparent 70%
+  );
+  box-shadow: 0 0 40px color-mix(in srgb, var(--rg-accent) 55%, transparent);
+}
+.gate__hit:active:not(:disabled) {
+  transform: translate(-50%, -50%) scale(0.98);
+}
+.gate__hit:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.gate:has(.gate__hit:hover:not(:disabled)) .gate__swirl {
+  opacity: 1;
+  animation-duration: 3s;
+}
 .gate__plate {
   position: absolute;
   left: 50%;
@@ -2065,61 +2259,6 @@ const gateProgress = computed(() => Math.max(0.02, Math.min(1, status.value.prog
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* ===== 开始 ===== */
-.go {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--rg-accent2);
-  border-radius: 6px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.18), transparent 50%),
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--rg-accent) 80%, #000),
-      color-mix(in srgb, var(--rg-accent) 40%, #000)
-    );
-  color: #fff;
-  cursor: pointer;
-  box-shadow:
-    0 0 22px color-mix(in srgb, var(--rg-accent) 45%, transparent),
-    0 10px 20px rgba(0, 0, 0, 0.5);
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
-  transition:
-    filter 0.2s,
-    transform 0.1s;
-}
-.go b {
-  font-size: 22px;
-  letter-spacing: 0.2em;
-}
-.go small {
-  font-size: 11px;
-  opacity: 0.85;
-}
-.go:hover:not(:disabled) {
-  filter: brightness(1.15);
-}
-.go:active:not(:disabled) {
-  transform: translateY(1px);
-}
-.go:disabled {
-  filter: grayscale(0.7) brightness(0.7);
-  cursor: default;
-}
-.m-tomb .go,
-.m-astral .go,
-.m-meadow .go {
-  border-radius: 30px;
-}
-.m-marble .go,
-.m-sandstone .go {
-  border-radius: 2px;
 }
 
 /* ===== TOP 5 ===== */
@@ -2211,6 +2350,7 @@ const gateProgress = computed(() => Math.max(0.02, Math.min(1, status.value.prog
 .fr__list {
   display: flex;
   gap: 8px;
+  overflow: hidden;
 }
 .friends.is-list .fr__list {
   flex-direction: column;
@@ -2265,6 +2405,8 @@ const gateProgress = computed(() => Math.max(0.02, Math.min(1, status.value.prog
   align-items: center;
   min-width: 0;
   max-width: 100%;
+  width: 100%;
+  text-align: center;
 }
 .friends.is-list .fr__txt,
 .friends.is-grid .fr__txt {

@@ -146,6 +146,12 @@ export class SelfUpdateMain implements IAkariShardInitDispose {
     }
 
     await this._lastUpdateChecker.check()
+    // 1.6.70：在 before-quit 就启动更新程序，不等各模块清理（之前某个模块卡住时更新程序根本不会被启动）
+    app.once('before-quit', () => {
+      void this._executor
+        .runUpdateOnQuit()
+        .catch((e) => this._logger.warn('runUpdateOnQuit failed', e))
+    })
     this._controller.registerHttpProxy()
     this._controller.watchUpdateProcess()
     this._controller.watchLatestRelease()

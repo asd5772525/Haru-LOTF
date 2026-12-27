@@ -185,6 +185,14 @@ export const HUB_AVAILABILITY: {
   { value: 'offline', label: '隐身', tone: 'off' }
 ]
 
+/**
+ * 1.6.71：客户端只接受手动切换「在线 / 离开」；请勿打扰、手机在线、隐身由客户端自己控制，
+ * 手动设置会被立刻改回，所以菜单里只给这两个（显示当前状态仍用上面的完整表）。
+ */
+export const HUB_AVAILABILITY_SELECTABLE = HUB_AVAILABILITY.filter(
+  (a) => a.value === 'chat' || a.value === 'away'
+)
+
 export function availabilityLabel(v: string | null | undefined) {
   return (
     HUB_AVAILABILITY.find((a) => a.value === v) ?? (v === 'online' ? HUB_AVAILABILITY[0] : null)
@@ -312,4 +320,73 @@ export function pickOwnedSkins<T extends HubSkinLike>(
     return b.id - a.id
   })
   return { total: owned.length, list: sorted.slice(0, n) }
+}
+
+// ===== 1.6.71：按客户端实际开放的队列选「快速开始」的模式 =====
+
+export interface HubGameQueueLike {
+  id: number
+  name?: string
+  type?: string
+  gameMode?: string
+  mapId?: number
+  queueAvailability?: string
+  isCustom?: boolean
+  category?: string
+  isRanked?: boolean
+}
+
+/**
+ * 1.6.71：之前按名字在游戏数据（含历史队列）里找、取最小的编号，常常选中已经下线的老队列
+ * （例如老版极地大乱斗 65、老单双 4），创建房间就会失败，只有海克斯大乱斗只有一个编号所以正常。
+ * 现在只看 /lol-game-queues/v1/queues 里 queueAvailability = Available 的队列，按队列类型匹配，
+ * 再按官方当前编号优先。
+ */
+const PRESET_TEST: Record<string, (q: HubGameQueueLike) => boolean> = {
+  kiwi: (q) => q.gameMode === 'KIWI' || /海克斯大乱斗/.test(q.name ?? ''),
+  aram: (q) => q.gameMode === 'ARAM' && q.mapId === 12 && !/海克斯/.test(q.name ?? ''),
+  normal: (q) =>
+    q.mapId === 11 &&
+    (q.gameMode === 'CLASSIC' || q.gameMode === 'SWIFTPLAY') &&
+    !q.isRanked &&
+    !/TUTORIAL|BOT|RANKED/i.test(q.type ?? ''),
+  solo: (q) => q.type === 'RANKED_SOLO_5x5',
+  flex: (q) => q.type === 'RANKED_FLEX_SR',
+  tft: (q) =>
+    q.gameMode === 'TFT' && !q.isRanked && !/TUTORIAL|TURBO|DOUBLE|PAIRS/i.test(q.type ?? '')
+}
+
+export function quickQueuesFromGameQueues(
+  queues: HubGameQueueLike[] | null | undefined,
+  eligibleIds: Set<number> | null
+) {
+  const ok = (id: number) => eligibleIds === null || eligibleIds.has(id)
+  const open = (queues ?? []).filter(
+    (q) =>
+      q &&
+      q.queueAvailability === 'Available' &&
+      !q.isCustom &&
+      q.category !== 'VersusAi' &&
+      q.category !== 'Custom' &&
+      ok(q.id)
+  )
+  const out: { key: string; label: string; short: string; region: string; queueId: number }[] = []
+  for (const p of QUICK_QUEUE_PRESETS) {
+    const test = PRESET_TEST[p.key]
+    if (!test) continue
+    const cands = open.filter(test)
+    if (!cands.length) continue
+    const rank = (q: HubGameQueueLike) => {
+      const i = p.fallbackIds.indexOf(q.id)
+      const byName = p.match.test(q.name ?? '') ? 0 : 1
+      return [i < 0 ? 99 : i, byName, -q.id]
+    }
+    cands.sort((a, b) => {
+      const ra = rank(a)
+      const rb = rank(b)
+      return ra[0] - rb[0] || ra[1] - rb[1] || ra[2] - rb[2]
+    })
+    out.push({ key: p.key, label: p.label, short: p.short, region: p.region, queueId: cands[0].id })
+  }
+  return out
 }

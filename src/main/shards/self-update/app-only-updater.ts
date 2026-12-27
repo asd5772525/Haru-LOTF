@@ -1,3 +1,7 @@
+import cp from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+
 /**
  * 1.6.62：小更新包（只含 resources 目录）的应用脚本。
  *
@@ -11,6 +15,9 @@
  *
  * 1.6.66：程序刚退出时杀毒软件 / 索引服务常会短暂占着 app.asar，改名直接失败。
  * 现在改名最多重试 30 次（每次间隔 1 秒），每一步都写日志，失败原因下次启动时显示给用户。
+ *
+ * 1.6.70：主进程 15 秒没退出就强制结束（之前退出卡住时整个更新会卡死）；安装目录下残留进程 5 秒后强制结束；
+ * 程序还开着时已把更新包预解压到临时目录（.ready 里写版本号），脚本直接改名。
  *
  * 脚本只用 ASCII，避免 PowerShell 5.1 按系统代码页读取时乱码。
  */
@@ -54,28 +61,41 @@ $swapped = $false
 try {
   Write-Log "app-only update to $Version started"
 
-  try { Wait-Process -Id $WaitPid -Timeout 60 -ErrorAction SilentlyContinue } catch {}
+  try { Wait-Process -Id $WaitPid -Timeout 15 -ErrorAction SilentlyContinue } catch {}
+  if (Get-Process -Id $WaitPid -ErrorAction SilentlyContinue) {
+    Write-Log 'main process did not exit in 15s, killing it'
+    try { Stop-Process -Id $WaitPid -Force -ErrorAction SilentlyContinue } catch {}
+  }
 
   $prefix = $Target.TrimEnd('\') + '\'
-  for ($i = 0; $i -lt 60; $i++) {
+  for ($i = 0; $i -lt 20; $i++) {
     $busy = Get-Process -ErrorAction SilentlyContinue | Where-Object {
       $_.Path -and $_.Path.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)
     }
     if (-not $busy) { break }
-    if ($i -eq 59) { Write-Log ('still running: ' + (($busy | ForEach-Object { $_.ProcessName }) -join ',')) }
+    if ($i -eq 10) {
+      Write-Log ('killing leftovers: ' + (($busy | ForEach-Object { $_.ProcessName }) -join ','))
+      $busy | ForEach-Object { try { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue } catch {} }
+    }
     Start-Sleep -Milliseconds 500
   }
   Write-Log 'processes exited'
 
-  if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
   if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
-  New-Item -ItemType Directory -Path $staging | Out-Null
+  $ready = Join-Path $staging '.ready'
+  $preExtracted = (Test-Path -LiteralPath $ready) -and ((Get-Content -LiteralPath $ready -Raw).Trim() -eq $Version) -and (Test-Path -LiteralPath (Join-Path $staging 'resources\app.asar'))
+  if ($preExtracted) {
+    Write-Log 'using pre-extracted package'
+  } else {
+    if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
+    New-Item -ItemType Directory -Path $staging | Out-Null
 
-  $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
-  if (-not (Test-Path -LiteralPath $tar)) { throw 'tar.exe not found' }
-  & $tar -xzf $Archive -C $staging
-  if ($LASTEXITCODE -ne 0) { throw "tar exited with code $LASTEXITCODE" }
-  Write-Log 'package extracted'
+    $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+    if (-not (Test-Path -LiteralPath $tar)) { throw 'tar.exe not found' }
+    & $tar -xzf $Archive -C $staging
+    if ($LASTEXITCODE -ne 0) { throw "tar exited with code $LASTEXITCODE" }
+    Write-Log 'package extracted'
+  }
 
   $newResources = Join-Path $staging 'resources'
   if (-not (Test-Path -LiteralPath (Join-Path $newResources 'app.asar'))) {
@@ -176,4 +196,41 @@ export function explainAppOnlyUpdateLog(log: string | null, version: string): st
   if (/tar/i.test(failed)) return '解压更新包失败'
   if (/app\.asar not found/.test(failed)) return '更新包内容不完整'
   return failed.replace(/^\[[^\]]*\]\s*app-only update failed:\s*/, '').slice(0, 120)
+}
+
+export const APP_ONLY_STAGING_DIR = '.haru-update-staging'
+
+/**
+ * 1.6.70：程序还开着时预解压小更新包到安装目录下的临时目录，退出后脚本只做改名。
+ * 失败不报错（脚本会自己再解压一次）。
+ */
+export async function preExtractAppOnlyPackage(
+  archivePath: string,
+  appDir: string,
+  logger: { info: (...a: unknown[]) => void; warn: (...a: unknown[]) => void },
+  version?: string
+) {
+  if (process.platform !== 'win32') return false
+  const staging = path.join(appDir, APP_ONLY_STAGING_DIR)
+  const tar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe')
+  try {
+    await fs.promises.rm(staging, { recursive: true, force: true })
+    await fs.promises.mkdir(staging, { recursive: true })
+    await new Promise<void>((resolve, reject) => {
+      cp.execFile(
+        tar,
+        ['-xzf', archivePath, '-C', staging],
+        { windowsHide: true, timeout: 120_000 },
+        (err) => (err ? reject(err) : resolve())
+      )
+    })
+    await fs.promises.access(path.join(staging, 'resources', 'app.asar'))
+    if (version) await fs.promises.writeFile(path.join(staging, '.ready'), version, 'ascii')
+    logger.info('App-only package pre-extracted', staging)
+    return true
+  } catch (error) {
+    logger.warn('Pre-extract app-only package failed, script will extract after quit', error)
+    await fs.promises.rm(staging, { recursive: true, force: true }).catch(() => {})
+    return false
+  }
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { HubRecentGame, HubRecord } from './hub'
+import { quickQueuesFromGameQueues } from './hub'
 import {
   REGION_KEYS,
   REGION_THEMES,
@@ -86,5 +87,70 @@ describe('1.6.69 hub regions', () => {
     expect(s.head).toBe('战记 · 第2章')
     expect(s.text).toBe('近 4 场 3 胜，已连胜 3 场')
     expect(storyLine(REGION_THEMES.ionia, rec([])).text).toBe('新的篇章即将开始')
+  })
+})
+
+describe('1.6.71 quick queues from available queues', () => {
+  const A = 'Available'
+  const qs = [
+    {
+      id: 65,
+      name: '极地大乱斗',
+      gameMode: 'ARAM',
+      mapId: 12,
+      queueAvailability: 'PlatformDisabled'
+    },
+    {
+      id: 450,
+      name: '极地大乱斗',
+      gameMode: 'ARAM',
+      mapId: 12,
+      queueAvailability: A,
+      category: 'PvP'
+    },
+    {
+      id: 2400,
+      name: '海克斯大乱斗',
+      gameMode: 'KIWI',
+      mapId: 12,
+      queueAvailability: A,
+      category: 'PvP'
+    },
+    { id: 4, name: '单双排位', type: 'RANKED_SOLO_5x5', queueAvailability: 'PlatformDisabled' },
+    { id: 420, name: '单双排位', type: 'RANKED_SOLO_5x5', queueAvailability: A, isRanked: true },
+    { id: 440, name: '灵活排位', type: 'RANKED_FLEX_SR', queueAvailability: A, isRanked: true },
+    {
+      id: 490,
+      name: '快速匹配',
+      type: 'NORMAL',
+      gameMode: 'CLASSIC',
+      mapId: 11,
+      queueAvailability: A
+    },
+    {
+      id: 430,
+      name: '自选模式',
+      type: 'NORMAL',
+      gameMode: 'CLASSIC',
+      mapId: 11,
+      queueAvailability: A
+    },
+    {
+      id: 830,
+      name: '人机',
+      type: 'BOT',
+      gameMode: 'CLASSIC',
+      mapId: 11,
+      queueAvailability: A,
+      category: 'VersusAi'
+    }
+  ]
+  it('only picks available, current queues', () => {
+    const r = Object.fromEntries(quickQueuesFromGameQueues(qs, null).map((x) => [x.key, x.queueId]))
+    expect(r).toEqual({ kiwi: 2400, aram: 450, normal: 490, solo: 420, flex: 440 })
+  })
+  it('respects eligibility', () => {
+    const r = quickQueuesFromGameQueues(qs, new Set([2400, 450]))
+    expect(r.map((x) => x.key)).toEqual(['kiwi', 'aram'])
   })
 })

@@ -1,7 +1,8 @@
 <template>
   <div class="h-full w-full">
     <NScrollbar class="relative h-full max-w-full">
-      <div class="flex max-w-[800px] flex-col gap-6 p-6">
+      <!-- 1.6.72：两栏铺满，不再挤在左边 800px -->
+      <div class="tk-cols">
         <SettingsSection :title="t('toolkit.client.gameClient.title')">
           <SettingsRow
             :disabled="!as.nativeSupport.nativeInput.available"
@@ -281,3 +282,25 @@ const handleSettingsFileModeSwitch = (locked: boolean) => {
   return handleSetSettingsFileMode(locked ? 'readonly' : 'writable')
 }
 </script>
+
+<style scoped>
+.tk-cols {
+  columns: 2 460px;
+  column-gap: 20px;
+  padding: 20px 24px;
+}
+.tk-cols > :deep(*) {
+  break-inside: avoid;
+  margin-bottom: 20px;
+}
+
+.tk-cols {
+  columns: 2 460px;
+  column-gap: 20px;
+  padding: 20px 24px;
+}
+.tk-cols > :deep(*) {
+  break-inside: avoid;
+  margin-bottom: 20px;
+}
+</style>

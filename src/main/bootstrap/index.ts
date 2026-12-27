@@ -443,8 +443,19 @@ export function bootstrap() {
 
       e.preventDefault()
 
-      manager
-        .dispose()
+      // 1.6.70：清理最多等 6 秒；之前某个模块卡住时进程永远不退出，窗口没了但进程挂在后台，
+      // 占着安装目录和单实例锁，导致在线更新替换不了文件、重启也被挡掉
+      const hardExit = setTimeout(() => app.exit(), 10_000)
+      hardExit.unref?.()
+      Promise.race([
+        manager.dispose(),
+        new Promise<void>((resolve) =>
+          setTimeout(() => {
+            logger.warn({ message: 'Shard dispose timed out, exiting anyway', namespace: 'app' })
+            resolve()
+          }, 6_000)
+        )
+      ])
         .catch((error) => {
           logger.error({
             message: `Error occurred during application exit ${formatError(error)}`,
@@ -460,6 +471,8 @@ export function bootstrap() {
           })
           logger.on('finish', () => app.exit()) // 不知为何, 使用 app.quit() 在这里不会生效. 除非包裹 setImmediate 或 setTimeout
           logger.end()
+          // 1.6.70：日志 finish 事件没来也在 1.5 秒后退出
+          setTimeout(() => app.exit(), 1_500)
         })
     })
 

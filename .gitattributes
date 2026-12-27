@@ -1,2 +1,0 @@
-resources/rebuild_WMI.bat text eol=crlf
-yarn.lock whitespace=cr-at-eol

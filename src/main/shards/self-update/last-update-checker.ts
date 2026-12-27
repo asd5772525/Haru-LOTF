@@ -6,6 +6,7 @@ import { gte, valid } from 'semver'
 import { explainAppOnlyUpdateLog } from './app-only-updater'
 import {
   APP_ONLY_UPDATE_FAILED_FLAG,
+  APP_ONLY_UPDATE_PENDING_FLAG,
   NEW_VERSION_FLAG,
   type SelfUpdateMainContext
 } from './context'
@@ -58,6 +59,9 @@ export class LastUpdateChecker {
       }
 
       await ofs.promises.unlink(newVersionFlagPath)
+      await ofs.promises
+        .rm(path.join(app.getPath('userData'), APP_ONLY_UPDATE_PENDING_FLAG), { force: true })
+        .catch(() => {})
     } catch (error) {
       logger.warn('Error checking update flag', error)
     }
@@ -75,8 +79,20 @@ export class LastUpdateChecker {
     const log = await ofs.promises
       .readFile(path.join(userData, 'app-only-update.log'), 'utf8')
       .catch(() => null)
+    // 1.6.70：启动脚本时写的「待应用」标记，脚本被拦截、一行日志都没写时也能认出走的是小更新包
+    const pendingPath = path.join(userData, APP_ONLY_UPDATE_PENDING_FLAG)
+    const pending = await ofs.promises.readFile(pendingPath, 'utf8').catch(() => null)
+    await ofs.promises.rm(pendingPath, { force: true }).catch(() => {})
     const usedAppOnly =
-      (flag !== null && flag.trim() === version) || !!log?.includes(`to ${version} started`)
+      (flag !== null && flag.trim() === version) ||
+      pending?.trim() === version ||
+      !!log?.includes(`to ${version} started`)
+    if (usedAppOnly && flag?.trim() !== version) {
+      // 下次同一版本直接走完整包
+      await ofs.promises
+        .writeFile(path.join(userData, APP_ONLY_UPDATE_FAILED_FLAG), version, 'ascii')
+        .catch(() => {})
+    }
     if (!usedAppOnly) return '更新程序没有完成（可能被安全软件拦截，或安装目录没有写入权限）'
     return explainAppOnlyUpdateLog(log, version) ?? '更新程序没有完成'
   }

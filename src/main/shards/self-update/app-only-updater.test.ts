@@ -101,3 +101,12 @@ describe('1.6.66 explainAppOnlyUpdateLog', () => {
     )
   })
 })
+
+describe('app-only update script (1.6.70)', () => {
+  it('kills a hung main process and leftovers, and uses the pre-extracted package', () => {
+    expect(APP_ONLY_UPDATE_SCRIPT).toContain('Stop-Process -Id $WaitPid -Force')
+    expect(APP_ONLY_UPDATE_SCRIPT).toContain('killing leftovers')
+    expect(APP_ONLY_UPDATE_SCRIPT).toContain('using pre-extracted package')
+    expect(/[^\x00-\x7f]/.test(APP_ONLY_UPDATE_SCRIPT)).toBe(false)
+  })
+})

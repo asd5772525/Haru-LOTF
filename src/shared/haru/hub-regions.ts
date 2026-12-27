@@ -77,17 +77,7 @@ export function pickRegion(opts: {
 // ===== 布局 =====
 
 export type HubSlot =
-  | 'banner'
-  | 'record'
-  | 'skins'
-  | 'module'
-  | 'modes'
-  | 'gate'
-  | 'actions'
-  | 'top5'
-  | 'log'
-  | 'friends'
-  | 'strip'
+  'banner' | 'record' | 'skins' | 'module' | 'modes' | 'gate' | 'top5' | 'log' | 'friends' | 'strip'
 
 export interface Box {
   x: number
@@ -175,7 +165,7 @@ export interface RegionTheme {
   module: ModuleKind
   modes: ModesStyle
   friends: FriendsStyle
-  layout: Record<HubSlot, Box | null>
+  layout: Partial<Record<HubSlot, Box | null>>
   decor: Decor[]
   /** 素材角色 → 素材编号（素材包编号不统一时覆盖，默认见 ASSET_ROLES） */
   roles?: Partial<Record<AssetRole, string>>
@@ -222,7 +212,6 @@ export const REGION_THEMES: Record<RegionKey, RegionTheme> = {
       skins: L(30, 410, 340, 190),
       modes: L(20, 612, 430, 84),
       gate: L(440, 86, 400, 464),
-      actions: L(470, 560, 340, 58),
       module: L(470, 628, 340, 56),
       top5: L(920, 72, 340, 112),
       log: L(920, 192, 340, 228),
@@ -263,7 +252,6 @@ export const REGION_THEMES: Record<RegionKey, RegionTheme> = {
       module: L(292, 400, 170, 130),
       modes: L(20, 600, 470, 90),
       gate: L(510, 100, 370, 440),
-      actions: L(525, 552, 340, 58),
       top5: L(900, 72, 360, 132),
       log: L(940, 224, 320, 226),
       friends: L(880, 470, 380, 160),
@@ -308,7 +296,6 @@ export const REGION_THEMES: Record<RegionKey, RegionTheme> = {
       module: L(430, 380, 120, 150),
       modes: L(20, 592, 450, 96),
       gate: L(560, 76, 420, 420),
-      actions: L(590, 506, 340, 58),
       top5: L(990, 72, 280, 124),
       log: L(1006, 210, 264, 236),
       friends: L(940, 504, 330, 150),
@@ -348,7 +335,6 @@ export const REGION_THEMES: Record<RegionKey, RegionTheme> = {
       module: L(244, 492, 260, 96),
       modes: L(20, 604, 490, 88),
       gate: L(510, 66, 300, 430),
-      actions: L(500, 506, 320, 58),
       top5: L(840, 72, 420, 140),
       log: L(900, 226, 360, 204),
       friends: L(860, 448, 400, 170),
@@ -387,7 +373,6 @@ export const REGION_THEMES: Record<RegionKey, RegionTheme> = {
       module: L(30, 428, 320, 100),
       modes: L(20, 604, 570, 88),
       gate: L(604, 86, 380, 440),
-      actions: L(624, 536, 340, 58),
       top5: L(1000, 72, 270, 150),
       log: L(992, 236, 278, 214),
       friends: L(992, 460, 278, 230),
@@ -424,7 +409,6 @@ export const REGION_THEMES: Record<RegionKey, RegionTheme> = {
       banner: L(20, 80, 200, 190),
       record: L(20, 280, 220, 250),
       gate: L(250, 86, 400, 446),
-      actions: L(280, 544, 340, 58),
       skins: L(680, 116, 260, 370),
       module: L(680, 500, 260, 92),
       modes: L(20, 612, 630, 84),
@@ -466,7 +450,6 @@ export const REGION_THEMES: Record<RegionKey, RegionTheme> = {
       module: L(30, 552, 370, 58),
       modes: L(20, 620, 450, 76),
       gate: L(430, 86, 420, 446),
-      actions: L(470, 544, 340, 58),
       top5: L(880, 72, 390, 140),
       log: L(900, 222, 370, 218),
       friends: L(880, 450, 390, 160),
@@ -510,7 +493,6 @@ export const REGION_THEMES: Record<RegionKey, RegionTheme> = {
       record: L(30, 392, 330, 170),
       module: L(20, 576, 270, 116),
       gate: L(470, 110, 340, 440),
-      actions: L(450, 556, 380, 56),
       modes: L(300, 622, 610, 80),
       skins: L(940, 80, 320, 330),
       log: L(920, 420, 340, 150),
@@ -551,7 +533,6 @@ export const REGION_THEMES: Record<RegionKey, RegionTheme> = {
       module: L(340, 420, 120, 180),
       modes: L(20, 620, 520, 76),
       gate: L(460, 66, 360, 474),
-      actions: L(480, 552, 320, 58),
       top5: L(880, 72, 390, 120),
       log: L(900, 206, 370, 232),
       friends: L(880, 450, 390, 170),
@@ -590,7 +571,6 @@ export const REGION_THEMES: Record<RegionKey, RegionTheme> = {
       module: L(300, 420, 250, 120),
       modes: L(300, 560, 560, 110),
       gate: L(570, 66, 360, 396),
-      actions: L(610, 470, 280, 56),
       top5: L(940, 72, 330, 130),
       log: L(960, 218, 300, 240),
       friends: L(900, 480, 370, 140),
@@ -634,7 +614,6 @@ export const REGION_THEMES: Record<RegionKey, RegionTheme> = {
       skins: L(30, 382, 280, 250),
       module: L(30, 642, 290, 56),
       gate: L(390, 96, 500, 500),
-      actions: L(490, 604, 300, 56),
       modes: L(330, 664, 590, 76),
       top5: L(900, 72, 370, 112),
       log: L(930, 192, 340, 230),
@@ -678,7 +657,6 @@ export const REGION_THEMES: Record<RegionKey, RegionTheme> = {
       module: L(560, 90, 240, 140),
       top5: L(820, 72, 450, 112),
       gate: L(470, 300, 340, 320),
-      actions: L(480, 636, 320, 56),
       log: L(950, 200, 320, 224),
       friends: L(860, 440, 410, 152),
       modes: L(20, 620, 450, 84),
@@ -716,7 +694,6 @@ export const REGION_THEMES: Record<RegionKey, RegionTheme> = {
       top5: L(20, 378, 440, 120),
       modes: L(20, 516, 440, 100),
       gate: L(480, 66, 320, 384),
-      actions: L(480, 462, 320, 58),
       module: L(470, 540, 340, 84),
       skins: L(920, 80, 340, 284),
       log: L(940, 378, 320, 212),

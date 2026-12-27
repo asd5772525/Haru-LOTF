@@ -14,6 +14,8 @@ export const UPDATE_EXECUTABLE_NAME = 'akari-updater.exe'
 export const NEW_VERSION_FLAG = 'NEW_VERSION_FLAG'
 /** 1.6.62：小更新包应用失败时由更新脚本写入（内容是失败的版本号），这个版本改走完整包 */
 export const APP_ONLY_UPDATE_FAILED_FLAG = 'APP_ONLY_UPDATE_FAILED'
+/** 1.6.70：已启动小更新包脚本（内容 = 目标版本） */
+export const APP_ONLY_UPDATE_PENDING_FLAG = 'APP_ONLY_UPDATE_PENDING'
 export const APP_ONLY_UPDATE_SCRIPT_NAME = 'haru-app-update.ps1'
 export const EXECUTABLE_NAME = 'Haru-LOTF.exe'
 export const UPDATE_PROGRESS_UPDATE_INTERVAL = 200

@@ -16,10 +16,12 @@ import { Readable, pipeline } from 'node:stream'
 import {
   APP_ONLY_UPDATE_SCRIPT,
   createAppOnlyUpdaterArguments,
-  isAppOnlyUpdateBlocked
+  isAppOnlyUpdateBlocked,
+  preExtractAppOnlyPackage
 } from './app-only-updater'
 import {
   APP_ONLY_UPDATE_FAILED_FLAG,
+  APP_ONLY_UPDATE_PENDING_FLAG,
   APP_ONLY_UPDATE_SCRIPT_NAME,
   DOWNLOAD_DIR_NAME,
   EXECUTABLE_NAME,
@@ -222,7 +224,11 @@ export class SelfUpdateExecutor {
     return { result: 'ok' }
   }
 
+  private _updaterLaunched = false
+
   async runUpdateOnQuit() {
+    // 1.6.70：before-quit 和 onDispose 都会调用，只启动一次
+    if (this._updaterLaunched && this._updateOnQuitFn) return
     if (!shouldLaunchUpdaterOnQuit(app.isPackaged)) {
       if (this._updateOnQuitFn) {
         this._context.logger.info('Skip launching updater outside a packaged Windows build', {
@@ -235,7 +241,10 @@ export class SelfUpdateExecutor {
       return
     }
 
-    await this._updateOnQuitFn?.()
+    if (this._updateOnQuitFn) {
+      this._updaterLaunched = true
+      await this._updateOnQuitFn()
+    }
   }
 
   cancelIfNotWaitingForRestart() {
@@ -466,6 +475,13 @@ export class SelfUpdateExecutor {
     } else {
       logger.info('Writing app-only update script', copiedExecutablePath)
       await ofs.promises.writeFile(copiedExecutablePath, APP_ONLY_UPDATE_SCRIPT, 'utf8')
+      // 1.6.70：程序还开着时就把更新包解压到安装目录下的临时目录，退出后脚本只需改名，几秒完成
+      await preExtractAppOnlyPackage(
+        archivePath,
+        path.dirname(app.getPath('exe')),
+        logger,
+        newVersion
+      )
     }
 
     if (this._isJobCanceled(job)) {
@@ -530,6 +546,13 @@ export class SelfUpdateExecutor {
       logger.info(`Command: ${c.spawnargs.join(' ')}`)
 
       c.unref()
+
+      if (kind === 'app-only') {
+        // 1.6.70：记下「这次用的是小更新包」，脚本根本没跑起来时下次也能改走完整包
+        await ofs.promises
+          .writeFile(path.join(app.getPath('userData'), APP_ONLY_UPDATE_PENDING_FLAG), newVersion)
+          .catch(() => {})
+      }
 
       await ofs.promises.writeFile(
         path.join(app.getPath('userData'), NEW_VERSION_FLAG),

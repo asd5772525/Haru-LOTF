@@ -1,13 +1,26 @@
 <template>
   <div class="h-full w-full">
     <NScrollbar class="relative h-full max-w-full">
-      <div class="max-w-[980px] p-6">
+      <div class="w-full px-6 py-5">
         <div class="mb-3 flex flex-wrap items-center gap-2">
           <NButton size="small" secondary :loading="isLoading" :disabled="!puuid" @click="load">
             刷新
           </NButton>
+          <!-- 1.6.72：好友战绩查询 -->
+          <NSelect
+            v-if="lcs.isConnected"
+            v-model:value="targetPuuid"
+            :options="friendOptions"
+            filterable
+            size="small"
+            class="w-60!"
+            placeholder="查看好友的云顶战绩"
+          />
           <span class="la-meta text-xs">
-            最近 {{ COUNT }} 局，来自客户端本地战绩；每局结束后自动更新
+            {{ viewingName ? `${viewingName} 的` : '' }}最近 {{ COUNT }} 局，来自客户端战绩<template
+              v-if="!viewingName"
+              >；每局结束后自动更新</template
+            >
           </span>
         </div>
 
@@ -55,7 +68,7 @@
         <div v-if="isLoading && !games.length" class="py-10 text-center"><NSpin /></div>
         <NEmpty v-else-if="puuid && !games.length" description="还没有云顶对局" class="py-10" />
 
-        <div class="flex flex-col gap-2">
+        <div class="tft-list">
           <div
             v-for="g in games"
             :key="g.matchId || g.at"
@@ -68,7 +81,7 @@
               <span class="text-lg leading-none">{{ g.placement || '-' }}</span>
               <span class="text-xs font-normal text-[var(--la-text-2)]">名</span>
             </div>
-            <div class="w-[92px] shrink-0 text-xs leading-relaxed la-meta">
+            <div class="la-meta w-[92px] shrink-0 text-xs leading-relaxed">
               <div>{{ formatTime(g.at) }}</div>
               <div>{{ g.level }} 级 · {{ Math.round(g.durationSec / 60) }} 分钟</div>
             </div>
@@ -85,7 +98,8 @@
               </div>
               <div class="flex flex-wrap gap-1">
                 <div v-for="(u, i) in g.units" :key="i" class="flex flex-col items-center">
-                  <TftChampionAvatar no-patch
+                  <TftChampionAvatar
+                    no-patch
                     :champion="chessByKey.get(u.key)"
                     :fallback="u.key"
                     :size="32"
@@ -132,7 +146,8 @@ import {
   tftMatchHistoryPath
 } from '@shared/tft/match-history'
 import dayjs from 'dayjs'
-import { NAlert, NButton, NEmpty, NScrollbar, NSpin, NTag } from 'naive-ui'
+import { NAlert, NButton, NEmpty, NScrollbar, NSelect, NSpin, NTag } from 'naive-ui'
+import { useRoute } from 'vue-router'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 
 import ClientEmptyState from '@main-window/components/ClientEmptyState.vue'
@@ -152,7 +167,50 @@ const games = shallowRef<TftHistoryGame[]>([])
 const isLoading = ref(false)
 const error = ref<string | null>(null)
 
-const puuid = computed(() => (lcs.isConnected ? (lcs.summoner.me?.puuid ?? null) : null))
+const myPuuid = computed(() => (lcs.isConnected ? (lcs.summoner.me?.puuid ?? null) : null))
+// 1.6.72：可以查看好友的云顶战绩（好友工具里点「云顶」带 ?puuid= 进来，或在下拉里选）
+const route = useRoute()
+const targetPuuid = ref<string>('')
+watch(
+  () => route.query.puuid,
+  (q) => {
+    if (typeof q === 'string' && q) targetPuuid.value = q
+  },
+  { immediate: true }
+)
+const friendList = shallowRef<{ puuid: string; gameName: string; gameTag: string }[]>([])
+watch(
+  () => lcs.isConnected,
+  async (c) => {
+    friendList.value = []
+    if (!c) return
+    try {
+      const { data } = await lc.api.chat.getFriends()
+      friendList.value = ((data ?? []) as any[])
+        .filter((f) => f?.puuid)
+        .map((f) => ({ puuid: f.puuid, gameName: f.gameName ?? '', gameTag: f.gameTag ?? '' }))
+        .sort((a, b) => a.gameName.localeCompare(b.gameName))
+    } catch {
+      friendList.value = []
+    }
+  },
+  { immediate: true }
+)
+const friendOptions = computed(() => [
+  { label: '我自己', value: '' },
+  ...friendList.value.map((f) => ({
+    label: f.gameTag ? `${f.gameName}#${f.gameTag}` : f.gameName,
+    value: f.puuid
+  }))
+])
+const puuid = computed(() => (myPuuid.value ? targetPuuid.value || myPuuid.value : null))
+const viewingName = computed(() => {
+  if (!targetPuuid.value || targetPuuid.value === myPuuid.value) return ''
+  const f = friendList.value.find((x) => x.puuid === targetPuuid.value)
+  if (f) return f.gameTag ? `${f.gameName}#${f.gameTag}` : f.gameName
+  const q = route.query.name
+  return typeof q === 'string' && q ? q : '好友'
+})
 const summary = computed(() => summarizeTftHistory(games.value))
 
 const chessByKey = computed(() => new Map(chess.value.map((c) => [tftKey(c.heroId), c])))
@@ -162,16 +220,18 @@ const equipByTftKey = computed(() => new Map(equips.value.map((e) => [tftKey(e.k
 const traitName = (key: string, fallback: string) => traitByKey.value.get(key)?.name ?? fallback
 
 const load = async () => {
-  if (!puuid.value || isLoading.value) return
+  const id = puuid.value
+  if (!id) return
   isLoading.value = true
   error.value = null
   try {
-    const { data } = await lc.httpClient.get(tftMatchHistoryPath(puuid.value, COUNT))
-    games.value = parseTftMatchHistory(data, puuid.value)
+    const { data } = await lc.httpClient.get(tftMatchHistoryPath(id, COUNT))
+    // 切换了查看对象就丢掉旧结果
+    if (puuid.value === id) games.value = parseTftMatchHistory(data, id)
   } catch (e: any) {
-    error.value = e?.message ?? String(e)
+    if (puuid.value === id) error.value = e?.message ?? String(e)
   } finally {
-    isLoading.value = false
+    if (puuid.value === id) isLoading.value = false
   }
 }
 
@@ -195,7 +255,14 @@ const traitClass = (style: number) =>
         ? 'bg-slate-400/25'
         : 'bg-amber-700/20'
 
-watch(puuid, (id) => id && load(), { immediate: true })
+watch(
+  puuid,
+  (id) => {
+    games.value = []
+    if (id) void load()
+  },
+  { immediate: true }
+)
 
 // 一局打完后客户端写入战绩需要几秒，结算阶段稍等再读
 watch(
@@ -210,3 +277,12 @@ watch(
 
 onMounted(() => loadTftData())
 </script>
+
+<style scoped>
+/* 1.6.72：铺满宽度，宽屏两列 */
+.tft-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(640px, 1fr));
+  gap: 8px;
+}
+</style>

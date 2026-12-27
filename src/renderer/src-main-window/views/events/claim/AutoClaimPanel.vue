@@ -22,8 +22,9 @@
         />
       </div>
     </SettingsRow>
-    <div v-if="last" class="mt-1 text-xs leading-relaxed la-meta">
-      上次{{ last.automated ? '自动' : '手动' }}领取于 {{ new Date(last.at).toLocaleString('zh-CN', { hour12: false }) }}：
+    <div v-if="last" class="claim-last la-meta text-xs leading-relaxed">
+      上次{{ last.automated ? '自动' : '手动' }}领取于
+      {{ new Date(last.at).toLocaleString('zh-CN', { hour12: false }) }}：
       <template v-if="last.claimed.length">{{ last.claimed.join('，') }}</template>
       <template v-else>没有可领的</template>
       <template v-if="last.manual">；{{ last.manual }} 项需要你自己选</template>
@@ -65,3 +66,11 @@ const claimNow = async () => {
   }
 }
 </script>
+
+<style scoped>
+/* 1.6.72：上次领取记录和上面的开关对齐，不再贴着左边框 */
+.claim-last {
+  padding: 8px var(--settings-row-x-padding, 12px) 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+</style>

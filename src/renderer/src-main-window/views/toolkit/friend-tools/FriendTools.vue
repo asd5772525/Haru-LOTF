@@ -1,7 +1,7 @@
 <template>
   <div class="h-full w-full">
     <NScrollbar class="relative h-full max-w-full">
-      <div class="max-w-200 p-6">
+      <div class="w-full px-6 py-5">
         <SettingsSection :title="t('toolkit.friends.title')">
           <div class="p-3">
             <div class="mb-2 flex flex-wrap gap-1">
@@ -96,7 +96,7 @@
               v-model:checked-row-keys="selectedItems"
               v-model:expanded-row-keys="expandedRowKeys"
               size="small"
-              :max-height="600"
+              :max-height="tableMaxHeight"
             />
           </div>
         </SettingsSection>
@@ -135,6 +135,9 @@ import {
 } from 'naive-ui'
 import { computed, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 
+import { useWindowSize } from '@vueuse/core'
+import { useRouter } from 'vue-router'
+
 import { PlayerTabsRenderer } from '@main-window/shards/player-tabs'
 
 import { createFriendLastGameLoader } from './last-game-loader'
@@ -153,6 +156,7 @@ const log = useInstance(LoggerRenderer)
 const pt = useInstance(PlayerTabsRenderer)
 
 const { navigateToTabByPuuid } = pt.useNavigateToTab()
+const router = useRouter()
 
 const message = useMessage()
 
@@ -279,8 +283,40 @@ const columns = computed<DataTableColumns<any>>(() => [
     title: () => t('toolkit.friends.columns.friendSince'),
     key: 'friendSince',
     render: (row) => renderDateField(row, 'friendsSince', t('toolkit.friends.unknown'))
+  },
+  // 1.6.72：好友战绩查询（英雄联盟 / 云顶）
+  {
+    title: '战绩',
+    key: 'history',
+    width: 150,
+    render: (row) =>
+      row.puuid ? (
+        <div class="flex gap-1">
+          <NButton size="tiny" secondary onClick={() => navigateToTabByPuuid(row.puuid)}>
+            英雄联盟
+          </NButton>
+          <NButton
+            size="tiny"
+            secondary
+            onClick={() =>
+              router.push({
+                name: 'tft-history',
+                query: {
+                  puuid: row.puuid,
+                  name: row.gameName ? `${row.gameName}#${row.gameTag ?? ''}` : ''
+                }
+              })
+            }
+          >
+            云顶
+          </NButton>
+        </div>
+      ) : null
   }
 ])
+// 1.6.72：表格高度跟着窗口走
+const { height: winH } = useWindowSize()
+const tableMaxHeight = computed(() => Math.max(320, winH.value - 260))
 
 const tableData = computed(() => {
   const query = friendSearchInput.value.toLowerCase().trim()
