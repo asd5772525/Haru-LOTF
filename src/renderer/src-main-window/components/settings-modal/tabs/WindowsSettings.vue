@@ -86,7 +86,7 @@
     >
       <SettingsRow data-sid="win.gameHint" label="启用对局内提示" :label-width="400">
         <template #labelDescription>
-          <div>阵亡时右下角小地图上方显示一张卡片：复活倒计时、金币、人头比，可选显示对面最肥的人、对面重伤件数、刚才发生的大事</div>
+          <div>阵亡时显示一张卡片（默认在右下角小地图上方，可点「调整位置」拖动；样式跟随指挥台的城邦）：复活倒计时、金币、人头比，可选显示对面最肥的人、对面重伤件数、刚才发生的大事</div>
         </template>
         <div class="flex items-center gap-2">
           <NSwitch
@@ -96,6 +96,10 @@
           />
           <NButton size="tiny" secondary :disabled="!ghws.settings.enabled" @click="wm.gameHintWindow.preview()">
             预览 6 秒
+          </NButton>
+          <!-- 1.6.75：卡片可以拖到任意位置 -->
+          <NButton size="tiny" secondary :disabled="!ghws.settings.enabled" @click="wm.gameHintWindow.arrange(true)">
+            调整位置
           </NButton>
         </div>
       </SettingsRow>
@@ -109,6 +113,10 @@
           </label>
           <label class="flex items-center gap-1">
             <NSwitch size="small" :value="ghws.settings.showEvent" @update:value="(v) => wm.gameHintWindow.setShowEvent(v)" />刚才大事
+          </label>
+          <!-- 1.6.76 -->
+          <label class="flex items-center gap-1">
+            <NSwitch size="small" :value="ghws.settings.showItems" @update:value="(v) => wm.gameHintWindow.setShowItems(v)" />出装提示（开局 75 秒内和阵亡时）
           </label>
         </div>
       </SettingsRow>

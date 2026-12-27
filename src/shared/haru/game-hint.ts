@@ -47,6 +47,14 @@ export interface AllGameDataLike {
 export interface GameHint {
   dead: boolean
   respawnIn: number
+  /** 1.6.76：自己身上的装备 id（出装提示里标出已买的） */
+  myItems?: number[]
+  /** 1.6.76：对局时间（秒） */
+  gameTime?: number
+  /** 1.6.75：剩余复活时间（毫秒，未取整） */
+  respawnMs?: number
+  /** 1.6.75：预计复活的本机时间戳（主进程拿到数据时算），卡片按它本地倒计时 */
+  respawnAt?: number
   gold: number
   /** 双方人头 */
   score: { ally: number; enemy: number }
@@ -168,6 +176,9 @@ export function buildGameHint(
   return {
     dead: !!me?.isDead,
     respawnIn: Math.max(0, Math.ceil(me?.respawnTimer ?? 0)),
+    respawnMs: Math.max(0, (me?.respawnTimer ?? 0) * 1000),
+    myItems: (me?.items ?? []).map((i) => i.itemID).filter((id) => id > 0),
+    gameTime: data.gameData?.gameTime ?? 0,
     gold: Math.floor(data.activePlayer?.currentGold ?? 0),
     score: { ally: kills(allies), enemy: kills(enemies) },
     threat,
@@ -185,4 +196,27 @@ export const GAME_HINT_PREVIEW: GameHint = {
   threat: { champion: '亚索', kills: 8, deaths: 1, assists: 3 },
   enemyAntiHeal: 2,
   event: '对面拿下大龙'
+}
+
+/** 1.6.76：选人时导入的出装（第一套），对局里卡片上提示 */
+export interface HintItemPlan {
+  championId: number
+  /** 流派名（例：暴击流 / 国服大乱斗） */
+  label: string
+  items: { id: number; name: string }[]
+}
+
+/** 开局在泉水的这段时间（秒）显示出装卡片，之后只在阵亡时显示 */
+export const OPENING_PLAN_SECONDS = 75
+
+/**
+ * 出装提示：按顺序列出计划里的装备，已买的标出来，下一件是第一件没买的。
+ * 装备有升级（例：鞋 / 合成件）时只按 id 精确匹配，认不出就当没买。
+ */
+export function planProgress(plan: HintItemPlan | null | undefined, owned: number[] | undefined) {
+  if (!plan?.items.length) return null
+  const have = new Set(owned ?? [])
+  const items = plan.items.map((it) => ({ ...it, owned: have.has(it.id) }))
+  const next = items.find((i) => !i.owned) ?? null
+  return { label: plan.label, items, next }
 }

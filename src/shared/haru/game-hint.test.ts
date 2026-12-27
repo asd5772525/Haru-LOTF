@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildGameHint } from './game-hint'
+import { buildGameHint, planProgress } from './game-hint'
 
 const p = (
   name: string,
@@ -70,5 +70,19 @@ describe('1.6.65 game hint (Live Client API only)', () => {
       }))
     }
     expect(buildGameHint(calm)!.threat).toBeNull()
+  })
+})
+
+describe('1.6.76 planProgress', () => {
+  it('marks owned items and picks the first missing one as next', () => {
+    const r = planProgress(
+      { championId: 1, label: '暴击流', items: [{ id: 1, name: '鞋' }, { id: 2, name: 'A' }, { id: 3, name: 'B' }] },
+      [1, 99]
+    )!
+    expect(r.items.map((i) => i.owned)).toEqual([true, false, false])
+    expect(r.next?.name).toBe('A')
+  })
+  it('returns null without a plan', () => {
+    expect(planProgress(null, [1])).toBeNull()
   })
 })

@@ -1,8 +1,8 @@
-import { DownloadTask, MainWindowCloseAction } from '@shared/shards/window-manager'
 import type { AramOverlayBench } from '@shared/haru/aram-bench-overlay'
 import type { AramOverlayAugments } from '@shared/haru/aram-build'
+import type { GameHint, HintItemPlan } from '@shared/haru/game-hint'
+import { DownloadTask, MainWindowCloseAction } from '@shared/shards/window-manager'
 import type { OverlayLineup } from '@shared/tft/lineup-insights'
-import type { GameHint } from '@shared/haru/game-hint'
 import { defineStore } from 'pinia'
 import { ref, shallowReactive, shallowRef } from 'vue'
 
@@ -156,24 +156,32 @@ export const useTftOverlayWindowStore = defineStore(
 )
 
 /** 1.6.65：对局内提示（阵亡时出现） */
-export const useGameHintWindowStore = defineStore('shard:window-manager-renderer/game-hint-window', () => {
-  const settings = shallowReactive({
-    enabled: true,
-    opacity: 1,
-    pinned: true,
-    showThreat: true,
-    showAntiHeal: true,
-    showEvent: true
-  })
+export const useGameHintWindowStore = defineStore(
+  'shard:window-manager-renderer/game-hint-window',
+  () => {
+    const settings = shallowReactive({
+      enabled: true,
+      opacity: 1,
+      pinned: true,
+      showThreat: true,
+      showAntiHeal: true,
+      showEvent: true,
+      region: null as string | null,
+      showItems: true,
+      itemPlan: null as HintItemPlan | null
+    })
 
-  const basicWindowState = useBasicWindowStates()
-  const hint = shallowRef<GameHint | null>(null)
-  const preview = ref(false)
+    const basicWindowState = useBasicWindowStates()
+    const hint = shallowRef<GameHint | null>(null)
+    const preview = ref(false)
+    const arranging = ref(false)
 
-  return {
-    settings,
-    hint,
-    preview,
-    ...basicWindowState
+    return {
+      settings,
+      hint,
+      preview,
+      arranging,
+      ...basicWindowState
+    }
   }
-})
+)

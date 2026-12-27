@@ -1,5 +1,6 @@
-import type { AramOverlayAugments } from '@shared/haru/aram-build'
 import type { AramOverlayBench } from '@shared/haru/aram-bench-overlay'
+import type { AramOverlayAugments } from '@shared/haru/aram-build'
+import type { HintItemPlan } from '@shared/haru/game-hint'
 import type { OverlayLineup } from '@shared/tft/lineup-insights'
 
 import { BaseAkariWindowRenderer } from './base-akari-window'
@@ -199,7 +200,11 @@ export class AkariTftOverlayWindow extends BaseAkariWindowRenderer<
 
   /** 鼠标在小窗按钮上：穿透模式下临时接收点击 */
   setHoverControls(value: boolean) {
-    return this._context.ipc.call(MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW, 'setHoverControls', value)
+    return this._context.ipc.call(
+      MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW,
+      'setHoverControls',
+      value
+    )
   }
 
   /** 拖把手调整小窗大小 */
@@ -209,7 +214,12 @@ export class AkariTftOverlayWindow extends BaseAkariWindowRenderer<
   }
 
   resizeTo(width: number, height: number) {
-    return this._context.ipc.call(MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW, 'resizeTo', width, height)
+    return this._context.ipc.call(
+      MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW,
+      'resizeTo',
+      width,
+      height
+    )
   }
 
   /** 展开（过渡细节）/ 收起（只看成型阵容） */
@@ -262,11 +272,19 @@ export class AkariTftOverlayWindow extends BaseAkariWindowRenderer<
   }
 
   setPrevLineupShortcut(value: string | null) {
-    return this._context.setting.set(MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW, 'prevLineupShortcut', value)
+    return this._context.setting.set(
+      MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW,
+      'prevLineupShortcut',
+      value
+    )
   }
 
   setNextLineupShortcut(value: string | null) {
-    return this._context.setting.set(MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW, 'nextLineupShortcut', value)
+    return this._context.setting.set(
+      MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW,
+      'nextLineupShortcut',
+      value
+    )
   }
 
   /** 写入可切换的阵容列表（收藏 + 我的阵容；不含图片） */
@@ -317,6 +335,33 @@ export class AkariGameHintWindow extends BaseAkariWindowRenderer<
 
   setShowEvent(value: boolean) {
     return this._context.setting.set(MAIN_SHARD_NAMESPACE_GAME_HINT_WINDOW, 'showEvent', value)
+  }
+
+  /** 1.6.75：卡片跟随指挥台城邦 */
+  setRegion(region: string | null) {
+    return this._context.setting.set(MAIN_SHARD_NAMESPACE_GAME_HINT_WINDOW, 'region', region)
+  }
+
+  /** 1.6.76：选人时导入的出装，对局里卡片提示 */
+  setItemPlan(plan: HintItemPlan | null) {
+    return this._context.setting.set(MAIN_SHARD_NAMESPACE_GAME_HINT_WINDOW, 'itemPlan', plan)
+  }
+
+  setShowItems(value: boolean) {
+    return this._context.setting.set(MAIN_SHARD_NAMESPACE_GAME_HINT_WINDOW, 'showItems', value)
+  }
+
+  /** 1.6.75：调整位置（打开后卡片可拖动） */
+  arrange(on: boolean) {
+    return this._context.ipc.call(MAIN_SHARD_NAMESPACE_GAME_HINT_WINDOW, 'arrange', on)
+  }
+
+  moveBy(dx: number, dy: number) {
+    return this._context.ipc.call(MAIN_SHARD_NAMESPACE_GAME_HINT_WINDOW, 'moveBy', dx, dy)
+  }
+
+  resetPosition() {
+    return this._context.ipc.call(MAIN_SHARD_NAMESPACE_GAME_HINT_WINDOW, 'resetPosition')
   }
 
   /** 设置里的「预览」：显示 6 秒示例卡片 */

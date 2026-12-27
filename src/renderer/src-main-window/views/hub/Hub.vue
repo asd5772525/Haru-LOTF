@@ -367,8 +367,8 @@
           :title="phase === 'None' ? currentMode?.label : playAction.sub"
           @click="onPlay"
         >
-          <b>{{ actionWord }}</b>
-          <small>{{ phase === 'None' ? currentMode?.label : playAction.sub }}</small>
+          <b :class="{ 'is-long': actionWord.length > 3 }">{{ actionWord }}</b>
+          <small v-if="gateSub">{{ gateSub }}</small>
         </button>
         <div class="gate__plate">
           <b v-if="status.timer" class="gate__timer">{{ status.timer }}</b>
@@ -526,6 +526,8 @@ import rgRuneterra from '@main-window/assets/hub/region-runeterra.webp'
 import { LCU_PHASE_TEXT, mmss } from '@main-window/components/topbar/hint-status'
 import { pushLog, useHaruLog } from '@main-window/composables/haru-log'
 import { hubRegionLast, hubRegionPref, voiceLevel } from '@main-window/composables/haru-prefs'
+import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
+import { useGameHintWindowStore } from '@renderer-shared/shards/window-manager/store'
 import { useTftClientStatus } from '@main-window/composables/useTftClientStatus'
 
 const lcs = useLeagueClientStore()
@@ -993,8 +995,21 @@ watch(
     }
   }
 )
+// 1.6.75：开着游戏时启动 Haru（没经过选人）也能拿到这局的英雄
+const gameChamp = computed(() => {
+  const gd = lcs.gameflow.session?.gameData
+  const puuid = lcs.summoner.me?.puuid
+  if (!gd || !puuid) return 0
+  return (
+    gd.playerChampionSelections?.find((p) => p.puuid === puuid)?.championId ||
+    [...(gd.teamOne ?? []), ...(gd.teamTwo ?? [])].find((p) => p.puuid === puuid)?.championId ||
+    0
+  )
+})
 const skinChamp = computed(() =>
-  lcs.isConnected ? myChamp.value || lastChamp.value || record.value.topChampion?.id || 0 : 0
+  lcs.isConnected
+    ? myChamp.value || lastChamp.value || gameChamp.value || record.value.topChampion?.id || 0
+    : 0
 )
 const equippedSkin = computed(() =>
   myChamp.value
@@ -1079,20 +1094,34 @@ const prestigeCards = computed(() => {
   return [0, 1, 2].map((k) => list[(artIdx.value + k) % list.length])
 })
 const skinLabel = (name: string) => {
+  // 1.6.75：皮肤名里带的可能是英雄名也可能是称号（如「冰雪女神 辛德拉」），两个都去掉
   const c = champName(skinChamp.value)
-  return name.replace(c, '').trim() || name
+  if (name.includes(c)) return name.replace(c, '').trim() || name
+  const i = name.lastIndexOf(' ')
+  return i > 0 ? name.slice(0, i).trim() : name
 }
 
 // ===== 1.6.69：城邦主题 =====
+const wmr = useInstance(WindowManagerRenderer)
+const wmHint = useGameHintWindowStore()
 const regionKey = computed(() =>
   pickRegion({
     manual: hubRegionPref.value,
-    championId: myChamp.value || (lcs.isConnected ? record.value.topChampion?.id : 0) || 0,
+    // 1.6.75：和英雄旗用同一个英雄（选人结束、进游戏后也跟着这局的英雄），之前进游戏后退回常用英雄
+    championId: skinChamp.value || 0,
     last: hubRegionLast.value,
     now: nowTs.value
   })
 )
-watch(regionKey, (k) => (hubRegionLast.value = k), { immediate: true })
+watch(
+  regionKey,
+  (k) => {
+    hubRegionLast.value = k
+    // 1.6.75：对局内提示卡片跟着换城邦样式
+    if (wmHint.settings.region !== k) void wmr.gameHintWindow.setRegion(k)
+  },
+  { immediate: true }
+)
 const theme = computed(() => REGION_THEMES[regionKey.value])
 const lay = computed(() => theme.value.layout)
 const regionMenu = ref(false)
@@ -1169,6 +1198,13 @@ const actionWord = computed(() =>
       ? theme.value.words.cancel
       : playAction.value.text
 )
+// 1.6.75：光环小字和上面的牌子重复时不显示（之前对局中写了三遍）
+const gateSub = computed(() => {
+  const t = phase.value === 'None' ? currentMode.value?.label : playAction.value.sub
+  if (!t || t === actionWord.value || t === status.value.title || t === status.value.label)
+    return ''
+  return t
+})
 const gateProgress = computed(() => Math.max(0.02, Math.min(1, status.value.progress)))
 </script>
 <style scoped>
@@ -1773,6 +1809,8 @@ const gateProgress = computed(() => Math.max(0.02, Math.min(1, status.value.prog
 .banner.is-v .banner__txt b {
   writing-mode: vertical-rl;
   letter-spacing: 0.25em;
+  max-height: 150px;
+  overflow: hidden;
   padding: 8px 4px;
   border-radius: 4px;
   background: rgba(0, 0, 0, 0.38);
@@ -1783,6 +1821,21 @@ const gateProgress = computed(() => Math.max(0.02, Math.min(1, status.value.prog
   color: var(--rg-accent2);
   text-align: center;
   max-width: 90%;
+}
+/* 1.6.75：竖旗上皮肤名放在英雄名上面、单行，不再折行掉到旗尾外面 */
+.banner.is-v .banner__txt {
+  width: 100%;
+}
+.banner.is-v .banner__txt small {
+  order: -1;
+  margin: 0 0 6px;
+  max-width: 78%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.45);
 }
 .banner.is-h .banner__cloth {
   flex-direction: row;
@@ -2255,8 +2308,19 @@ const gateProgress = computed(() => Math.max(0.02, Math.min(1, status.value.prog
   font-weight: 800;
   letter-spacing: 0.22em;
   padding-left: 0.22em;
+  white-space: nowrap;
+}
+/* 1.6.75：四个字以上缩小，不再折成两行 */
+.gate__hit b.is-long {
+  font-size: 17px;
+  letter-spacing: 0.08em;
+  padding-left: 0.08em;
 }
 .gate__hit small {
+  max-width: 86%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 11px;
   opacity: 0.85;
   letter-spacing: 0.05em;

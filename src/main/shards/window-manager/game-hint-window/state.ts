@@ -1,4 +1,4 @@
-import type { GameHint } from '@shared/haru/game-hint'
+import type { GameHint, HintItemPlan } from '@shared/haru/game-hint'
 import { Rectangle } from 'electron'
 import { makeAutoObservable, observable } from 'mobx'
 
@@ -15,6 +15,19 @@ export class GameHintWindowSettings {
   showThreat: boolean = true
   showAntiHeal: boolean = true
   showEvent: boolean = true
+
+  /** 1.6.75：卡片位置（拖动后保存；null = 默认贴小地图上方） */
+  posX: number | null = null
+  posY: number | null = null
+
+  /** 1.6.76：出装提示（开局 75 秒内和阵亡时显示选人时导入的第一套出装） */
+  showItems: boolean = true
+
+  /** 1.6.76：选人时导入的出装 */
+  itemPlan: HintItemPlan | null = null
+
+  /** 1.6.75：卡片样式跟随指挥台当前城邦 */
+  region: string | null = null
 
   setEnabled(v: boolean) {
     this.enabled = v
@@ -49,6 +62,13 @@ export class GameHintWindowState {
 
   /** 是不是设置里点的预览 */
   preview: boolean = false
+
+  /** 1.6.75：正在调整位置（这时卡片可以拖动，不穿透） */
+  arranging: boolean = false
+
+  setArranging(v: boolean) {
+    this.arranging = v
+  }
 
   setStatus(status: 'normal' | 'maximized' | 'minimized') {
     this.status = status

@@ -1,5 +1,5 @@
 import icon from '@resources/HARU_ICON.ico?asset&asarUnpack'
-import { GAME_HINT_PREVIEW, buildGameHint } from '@shared/haru/game-hint'
+import { GAME_HINT_PREVIEW, OPENING_PLAN_SECONDS, buildGameHint } from '@shared/haru/game-hint'
 import { screen } from 'electron'
 import { comparer, computed } from 'mobx'
 import { z } from 'zod'
@@ -23,7 +23,7 @@ export class AkariGameHintWindow extends BaseAkariWindow<
   static readonly HTML_ENTRY = 'game-hint-window.html'
   static readonly TITLE = 'Haru Hint'
   static readonly WIDTH = 300
-  static readonly HEIGHT = 168
+  static readonly HEIGHT = 196
   /** 阵亡期间 1 秒一次（倒计时要准），活着时 3 秒一次（只为发现阵亡） */
   static readonly POLL_DEAD_MS = 1000
   static readonly POLL_ALIVE_MS = 3000
@@ -50,7 +50,12 @@ export class AkariGameHintWindow extends BaseAkariWindow<
         enabled: { default: settings.enabled, schema: z.boolean() },
         showThreat: { default: settings.showThreat, schema: z.boolean() },
         showAntiHeal: { default: settings.showAntiHeal, schema: z.boolean() },
-        showEvent: { default: settings.showEvent, schema: z.boolean() }
+        showEvent: { default: settings.showEvent, schema: z.boolean() },
+        posX: { default: settings.posX, schema: z.number().nullable() },
+        posY: { default: settings.posY, schema: z.number().nullable() },
+        region: { default: settings.region, schema: z.string().nullable() },
+        showItems: { default: settings.showItems, schema: z.boolean() },
+        itemPlan: { default: settings.itemPlan, schema: z.any().nullable() }
       },
       browserWindowOptions: {
         title: AkariGameHintWindow.TITLE,
@@ -80,14 +85,28 @@ export class AkariGameHintWindow extends BaseAkariWindow<
     if (!w || w.isDestroyed()) return
     w.setSkipTaskbar(true)
     w.setAlwaysOnTop(true, 'screen-saver', 1)
-    w.setIgnoreMouseEvents(true)
+    w.setIgnoreMouseEvents(!this.state.arranging)
     try {
+      const { WIDTH, HEIGHT } = AkariGameHintWindow
       const wa = screen.getPrimaryDisplay().workArea
-      const x = Math.round(wa.x + wa.width - AkariGameHintWindow.WIDTH - 24)
-      const y = Math.round(
-        wa.y + wa.height - AkariGameHintWindow.HEIGHT - Math.min(340, wa.height * 0.32)
-      )
-      w.setBounds({ x, y, width: AkariGameHintWindow.WIDTH, height: AkariGameHintWindow.HEIGHT })
+      let x = Math.round(wa.x + wa.width - WIDTH - 24)
+      let y = Math.round(wa.y + wa.height - HEIGHT - Math.min(340, wa.height * 0.32))
+      // 1.6.75：用拖动后保存的位置（屏幕变了、跑到屏幕外就回默认位置）
+      const { posX, posY } = this.settings
+      if (posX !== null && posY !== null) {
+        const d = screen.getDisplayMatching({ x: posX, y: posY, width: WIDTH, height: HEIGHT })
+        const a = d.workArea
+        if (
+          posX >= a.x - WIDTH / 2 &&
+          posY >= a.y &&
+          posX <= a.x + a.width - WIDTH / 2 &&
+          posY <= a.y + a.height - 40
+        ) {
+          x = posX
+          y = posY
+        }
+      }
+      w.setBounds({ x, y, width: WIDTH, height: HEIGHT })
     } catch {
       // 拿不到屏幕信息就用默认位置
     }
@@ -114,13 +133,35 @@ export class AkariGameHintWindow extends BaseAkariWindow<
     if (!this._polling) return
     let next = AkariGameHintWindow.POLL_ALIVE_MS
     try {
+      // 1.6.75：倒计时以发请求和收到回复的中点为准（接口返回的是那一刻的剩余秒数），
+      // 卡片按时间戳本地每 100ms 刷新，不再等 1 秒一次的轮询，和游戏里差不到 0.1 秒
+      const t0 = Date.now()
       const { data } = await this._gameClient.api.getAllGameData()
+      const t1 = Date.now()
       const hint = buildGameHint(data)
       if (this.state.preview) {
         // 预览期间不覆盖
       } else if (hint?.dead) {
+        const at = Math.round((t0 + t1) / 2 + (hint.respawnMs ?? hint.respawnIn * 1000))
+        // 同一次阵亡里只在偏差超过 150ms 时才更新时间戳，避免数字来回跳
+        const prev = this.state.hint?.respawnAt
+        hint.respawnAt = prev && Math.abs(prev - at) < 150 ? prev : at
         this.state.setHint(hint)
-        next = AkariGameHintWindow.POLL_DEAD_MS
+        // 快复活时按剩余时间排下一次，复活后卡片立刻收起
+        const left = hint.respawnAt - Date.now()
+        next =
+          left > 0 && left < AkariGameHintWindow.POLL_DEAD_MS
+            ? left + 60
+            : AkariGameHintWindow.POLL_DEAD_MS
+      } else if (
+        hint &&
+        this.settings.showItems &&
+        this.settings.itemPlan &&
+        (hint.gameTime ?? 0) > 0 &&
+        (hint.gameTime ?? 0) < OPENING_PLAN_SECONDS
+      ) {
+        // 1.6.76：开局在泉水买装备的这段时间显示出装（不是阵亡卡）
+        this.state.setHint({ ...hint, respawnAt: undefined })
       } else {
         this.state.setHint(null)
       }
@@ -185,6 +226,16 @@ export class AkariGameHintWindow extends BaseAkariWindow<
       { fireImmediately: true }
     )
 
+    // 1.6.76：进入新一局选人时清掉上一局的出装，等这局选完英雄重新导入
+    this._mobxUtils.reaction(
+      () => this._leagueClient.data?.gameflow?.session?.phase,
+      (ph) => {
+        if (ph === 'ChampSelect' && this.settings.itemPlan) {
+          void this._settingService.set('itemPlan', null)
+        }
+      }
+    )
+
     // 有卡片就显示（不抢焦点），没有就收起；渲染端负责淡入淡出
     this._mobxUtils.reaction(
       () => this.state.hint !== null,
@@ -196,11 +247,49 @@ export class AkariGameHintWindow extends BaseAkariWindow<
     )
   }
 
+  /** 1.6.75：调整位置。打开后显示示例卡片、可以拖；完成后保存并恢复穿透 */
+  private _setArranging(on: boolean) {
+    if (this._previewTimer) clearTimeout(this._previewTimer)
+    this._previewTimer = null
+    if (on) {
+      this.createWindow()
+      this.state.setArranging(true)
+      this.state.setHint(GAME_HINT_PREVIEW, true)
+      this._applyOverlay()
+    } else {
+      const w = this._window
+      if (w && !w.isDestroyed()) {
+        const b = w.getBounds()
+        void this._settingService.set('posX', b.x)
+        void this._settingService.set('posY', b.y)
+        w.setIgnoreMouseEvents(true)
+      }
+      this.state.setArranging(false)
+      this.state.setHint(null)
+    }
+  }
+
   private _registerIpc() {
+    this._ipc.onCall(this._namespace, 'arrange', (_, on: boolean) => this._setArranging(!!on))
+    this._ipc.onCall(this._namespace, 'moveBy', (_, dx: number, dy: number) => {
+      const w = this._window
+      if (!this.state.arranging || !w || w.isDestroyed()) return
+      const [x, y] = w.getPosition()
+      w.setPosition(Math.round(x + dx), Math.round(y + dy))
+    })
+    this._ipc.onCall(this._namespace, 'resetPosition', () => {
+      void this._settingService.set('posX', null)
+      void this._settingService.set('posY', null)
+      this.settings.posX = null
+      this.settings.posY = null
+      this._applyOverlay()
+    })
+
     this._ipc.onCall(this._namespace, 'preview', () => {
+      if (this.state.arranging) return
       if (this._previewTimer) clearTimeout(this._previewTimer)
       this.createWindow()
-      this.state.setHint(GAME_HINT_PREVIEW, true)
+      this.state.setHint({ ...GAME_HINT_PREVIEW, respawnAt: Date.now() + 14000 }, true)
       this._previewTimer = setTimeout(() => {
         this._previewTimer = null
         this.state.setHint(null)
@@ -225,10 +314,18 @@ export class AkariGameHintWindow extends BaseAkariWindow<
   }
 
   protected override getStatePropKeys() {
-    return ['hint', 'preview'] as const
+    return ['hint', 'preview', 'arranging'] as const
   }
 
   protected override getSettingPropKeys() {
-    return ['enabled', 'showThreat', 'showAntiHeal', 'showEvent'] as const
+    return [
+      'enabled',
+      'showThreat',
+      'showAntiHeal',
+      'showEvent',
+      'region',
+      'showItems',
+      'itemPlan'
+    ] as const
   }
 }

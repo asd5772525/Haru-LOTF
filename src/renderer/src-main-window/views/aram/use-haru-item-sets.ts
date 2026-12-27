@@ -7,6 +7,7 @@ import { useInstance } from '@renderer-shared/shards'
 import { LeagueClientRenderer } from '@renderer-shared/shards/league-client'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { LoggerRenderer } from '@renderer-shared/shards/logger'
+import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import { type AramBuildView, buildItemGroups } from '@shared/haru/aram-build'
 import { normalizeItemForMap } from '@shared/haru/item-map'
 import {
@@ -33,9 +34,14 @@ export function useHaruItemSets() {
   const lc = useInstance(LeagueClientRenderer)
   const lcs = useLeagueClientStore()
   const log = useInstance(LoggerRenderer)
+  const wm = useInstance(WindowManagerRenderer)
 
   /** 返回写入的装备页标题列表；没数据 / 没连上返回 []；失败抛错 */
-  const inject = async (championId: number, views: AramBuildView[], opts: InjectOptions): Promise<string[]> => {
+  const inject = async (
+    championId: number,
+    views: AramBuildView[],
+    opts: InjectOptions
+  ): Promise<string[]> => {
     const me = lcs.summoner.me
     if (!me?.summonerId || !championId || !views.length) return []
     const championName = lcs.gameData.championName(championId)
@@ -45,7 +51,8 @@ export function useHaruItemSets() {
     const sets: LcuItemSet[] = []
     picked.forEach((view, i) => {
       const groups = buildItemGroups(view)
-      if (groups.length) groups[0] = { ...groups[0], title: `${groups[0].title} · ${opts.sourceLabel}` }
+      if (groups.length)
+        groups[0] = { ...groups[0], title: `${groups[0].title} · ${opts.sourceLabel}` }
       const set = buildHaruItemSet({
         championId,
         championName,
@@ -67,8 +74,26 @@ export function useHaruItemSets() {
       sets
     )
     await lc.httpClient.put(url, payload)
+    // 1.6.76：第一套出装发给对局内提示卡片（开局在泉水和阵亡时提示下一件买什么）
+    try {
+      const v = picked[0]
+      const ids = [v.shoes?.id, ...v.core.map((c) => c.id), ...v.late.slice(0, 2).map((l) => l.id)]
+        .filter((id): id is number => !!id)
+        .map((id) => normalizeItemForMap(id, opts.mapId))
+      const uniq = [...new Set(ids)]
+      void wm.gameHintWindow.setItemPlan({
+        championId,
+        label: labels[0],
+        items: uniq.map((id) => ({ id, name: lcs.gameData.items[id]?.name ?? `#${id}` }))
+      })
+    } catch {
+      // 提示卡片拿不到出装不影响装备页
+    }
     const titles = sets.map((s) => s.title)
-    log.info('haru-item-sets', `item sets written (map ${opts.mapId ?? 'any'}): ${titles.join(' | ')}`)
+    log.info(
+      'haru-item-sets',
+      `item sets written (map ${opts.mapId ?? 'any'}): ${titles.join(' | ')}`
+    )
     return titles
   }
 
