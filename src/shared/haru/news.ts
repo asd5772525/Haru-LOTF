@@ -191,7 +191,8 @@ const ACTIVITY_EXCLUDE =
 
 const FREE_WORDS =
   /免费|白嫖|领取|赠送|送出|免费送|登录(?:即|就)?(?:可|送|领)|签到|完成任务|做任务|任务.{0,6}(?:获得|领取)|开放领取|兑换(?:获得)?|累计.{0,6}(?:获得|领取)/
-const PAID_WORDS = /(?:购买|售价|付费|充值|点券购买|折扣|特惠|直购|礼包售价|召唤|抽取|开启.{0,4}召唤)/
+const PAID_WORDS =
+  /(?:购买|售价|付费|充值|点券购买|折扣|特惠|直购|礼包售价|召唤|抽取|开启.{0,4}召唤)/
 const REWARD_WORDS: [RegExp, string][] = [
   [/(?:永久)?皮肤(?!碎片)/, '皮肤'],
   [/皮肤碎片/, '皮肤碎片'],
@@ -255,7 +256,8 @@ const NAMED_ENTITIES: Record<string, string> = {
 export function decodeEntities(s: string) {
   return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, code: string) => {
     if (code[0] === '#') {
-      const n = code[1] === 'x' || code[1] === 'X' ? parseInt(code.slice(2), 16) : Number(code.slice(1))
+      const n =
+        code[1] === 'x' || code[1] === 'X' ? parseInt(code.slice(2), 16) : Number(code.slice(1))
       return Number.isFinite(n) ? String.fromCodePoint(n) : all
     }
     return NAMED_ENTITIES[code] ?? NAMED_ENTITIES[code.toLowerCase()] ?? all
@@ -538,7 +540,8 @@ export function extractActivityPeriod(
     const eh = m[9] ? Number(m[9]) : 23
     const emi = m[10] ? Number(m[10]) : m[9] ? 0 : 59
     if (!m[6] && (emo < smo || (emo === smo && ed < sd))) ey += 1
-    if (smo < 1 || smo > 12 || emo < 1 || emo > 12 || sd < 1 || sd > 31 || ed < 1 || ed > 31) continue
+    if (smo < 1 || smo > 12 || emo < 1 || emo > 12 || sd < 1 || sd > 31 || ed < 1 || ed > 31)
+      continue
     const startAt = toIso(sy, smo, sd, sh, smi)
     const endAt = toIso(ey, emo, ed, eh, emi)
     const endMs = Date.parse(endAt)

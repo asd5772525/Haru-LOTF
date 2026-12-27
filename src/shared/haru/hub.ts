@@ -11,7 +11,13 @@ interface HubGameLike {
   participants?: {
     participantId: number
     championId: number
-    stats?: { win?: boolean; kills?: number; deaths?: number; assists?: number }
+    stats?: {
+      win?: boolean
+      kills?: number
+      deaths?: number
+      assists?: number
+      totalDamageDealtToChampions?: number
+    }
   }[]
 }
 
@@ -23,6 +29,8 @@ export interface HubRecentGame {
   kills: number
   deaths: number
   assists: number
+  /** 1.6.67：对英雄伤害 */
+  damage: number
   at: number
 }
 
@@ -36,6 +44,8 @@ export interface HubRecord {
   streak: number
   /** 用得最多的英雄 */
   topChampion: { id: number; games: number; wins: number } | null
+  /** 1.6.67：场均对英雄伤害（取整） */
+  avgDamage: number
 }
 
 /** 本地战绩 → 最近 N 局摘要（新的在前；重开局 / 5 分钟内结束的不算） */
@@ -65,6 +75,7 @@ export function summarizeRecentGames(
       kills: me.stats?.kills ?? 0,
       deaths: me.stats?.deaths ?? 0,
       assists: me.stats?.assists ?? 0,
+      damage: me.stats?.totalDamageDealtToChampions ?? 0,
       at: g.gameCreation ?? 0
     })
     if (list.length >= n) break
@@ -94,7 +105,8 @@ export function summarizeRecentGames(
     total: list.length,
     kda: list.length ? Math.round((k / Math.max(1, d)) * 10) / 10 : 0,
     streak,
-    topChampion
+    topChampion,
+    avgDamage: list.length ? Math.round(list.reduce((t, g) => t + g.damage, 0) / list.length) : 0
   }
 }
 
@@ -192,4 +204,10 @@ export function quickQueues(
     if (id !== undefined) out.push({ key: p.key, label: p.label, queueId: id })
   }
   return out
+}
+
+/** 1.6.67：31234 → 31.2k */
+export function shortNumber(n: number) {
+  if (!Number.isFinite(n) || n <= 0) return '-'
+  return n >= 10000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n))
 }

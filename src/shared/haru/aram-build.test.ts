@@ -50,7 +50,9 @@ describe('aram-build', () => {
   it('returns null for empty sources', () => {
     expect(fromTencentBuild(null)).toBeNull()
     expect(fromTencentBuild({ shoes: [], cores: [], items: [], full: [] })).toBeNull()
-    expect(fromOpggBuild({ starter_items: [], boots: [], core_items: [], last_items: [] })).toBeNull()
+    expect(
+      fromOpggBuild({ starter_items: [], boots: [], core_items: [], last_items: [] })
+    ).toBeNull()
   })
 
   it('normalizes OP.GG build with combo stats', () => {
@@ -87,13 +89,21 @@ describe('aram-build', () => {
     const r = resolveBuildSource('tencent', { tencent: false, opgg: true })
     expect(r).toMatchObject({ source: 'opgg', fallback: true })
     expect(r.unavailable.tencent).toBe('暂无')
-    expect(resolveBuildSource('opgg', { tencent: true, opgg: false }, { opgg: true }).source).toBeNull()
+    expect(
+      resolveBuildSource('opgg', { tencent: true, opgg: false }, { opgg: true }).source
+    ).toBeNull()
     expect(resolveBuildSource('opgg', { tencent: false, opgg: false }).source).toBeNull()
   })
 
   it('builds item-set groups', () => {
     const groups = buildItemGroups(fromTencentBuild(tencent)!)
-    expect(groups.map((g) => g.title.split(' ')[0])).toEqual(['鞋（可换）', '核心三件', '后期可选（按胜率）', '核心', '完整六神'])
+    expect(groups.map((g) => g.title.split(' ')[0])).toEqual([
+      '鞋（可换）',
+      '核心三件',
+      '后期可选（按胜率）',
+      '核心',
+      '完整六神'
+    ])
     expect(groups[0].items).toEqual([3006, 3047, 3111])
   })
 
@@ -104,7 +114,12 @@ describe('aram-build', () => {
     expect(winRateClass(0.55)).toBe('good')
     expect(winRateClass(0.47)).toBe('bad')
     expect(winRateClass(null)).toBe('')
-    const rar: Record<number, string> = { 1: 'kGold', 2: 'kPrismatic', 3: 'kPrismatic', 4: 'kSilver' }
+    const rar: Record<number, string> = {
+      1: 'kGold',
+      2: 'kPrismatic',
+      3: 'kPrismatic',
+      4: 'kSilver'
+    }
     const g = augmentRecGroups(
       [
         { id: 2, tier: 1, pickRate: 0.3 },

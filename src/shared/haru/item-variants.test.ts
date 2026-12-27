@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildVariantViews, buildItemGroups } from './aram-build'
-import { buildVariants, classifyBuild, itemClassOf } from './item-variants'
 import { parseTencentAramBuild } from '../tencent/hextech-rank'
 import fx from './__fixtures__/build-variants-21.json'
+import { buildItemGroups, buildVariantViews } from './aram-build'
+import { buildVariants, classifyBuild, itemClassOf } from './item-variants'
 
 // 真实数据：厄运小姐（21），掌盟 2026-12-16、OP.GG aram 16.24；装备 tags 来自 Data Dragon 16.24.1
 const TAGS = fx.tags as Record<string, string[]>
@@ -17,7 +17,9 @@ describe('itemClassOf', () => {
     expect(itemClassOf(['SpellDamage', 'MagicPenetration'])).toBe('ap')
     expect(itemClassOf(['CriticalStrike', 'Damage'])).toBe('crit')
     expect(itemClassOf(['Damage', 'AttackSpeed', 'SpellDamage', 'OnHit'])).toBe('onhit') // 鬼索
-    expect(itemClassOf(['Damage', 'Active', 'NonbootsMovement', 'ArmorPenetration'])).toBe('lethality') // 幽梦
+    expect(itemClassOf(['Damage', 'Active', 'NonbootsMovement', 'ArmorPenetration'])).toBe(
+      'lethality'
+    ) // 幽梦
     expect(itemClassOf(['Health', 'Damage', 'AbilityHaste'])).toBe('bruiser')
     expect(itemClassOf(['Health', 'Armor'])).toBe('tank')
     expect(itemClassOf(['Damage', 'LifeSteal'])).toBe('ad')
@@ -27,9 +29,19 @@ describe('itemClassOf', () => {
   })
 
   it('classifies whole builds', () => {
-    expect(classifyBuild([2503, 6653, 4645], tagsOf)).toMatchObject({ kind: 'ap', antiTank: true, strength: 3 })
-    expect(classifyBuild([6676, 3031, 3036], tagsOf)).toMatchObject({ kind: 'crit', antiTank: true })
-    expect(classifyBuild([6676, 3031, 3072], tagsOf)).toMatchObject({ kind: 'crit', antiTank: false })
+    expect(classifyBuild([2503, 6653, 4645], tagsOf)).toMatchObject({
+      kind: 'ap',
+      antiTank: true,
+      strength: 3
+    })
+    expect(classifyBuild([6676, 3031, 3036], tagsOf)).toMatchObject({
+      kind: 'crit',
+      antiTank: true
+    })
+    expect(classifyBuild([6676, 3031, 3072], tagsOf)).toMatchObject({
+      kind: 'crit',
+      antiTank: false
+    })
     expect(classifyBuild([6676, 6696, 6694], tagsOf)?.kind).toBe('lethality')
     expect(classifyBuild([2503, 6653, 6676], tagsOf)?.kind).toBe('ap')
     expect(classifyBuild([], tagsOf)).toBeNull()
@@ -54,8 +66,14 @@ describe('buildVariants · 厄运小姐 掌盟', () => {
     const ad = views.find((v) => v.variant?.kind === 'crit')!
     expect(ap.core.map((i) => i.id)).toEqual([2503, 6653, 4645])
     // AP 套的后期可选里没有暴击装；AD 套里没有法强装
-    expect(ap.late.every((i) => tagsOf(i.id) && !tagsOf(i.id)!.includes('CriticalStrike'))).toBe(true)
-    expect(ad.late.every((i) => !tagsOf(i.id)?.includes('SpellDamage') || tagsOf(i.id)!.includes('OnHit'))).toBe(true)
+    expect(ap.late.every((i) => tagsOf(i.id) && !tagsOf(i.id)!.includes('CriticalStrike'))).toBe(
+      true
+    )
+    expect(
+      ad.late.every(
+        (i) => !tagsOf(i.id)?.includes('SpellDamage') || tagsOf(i.id)!.includes('OnHit')
+      )
+    ).toBe(true)
     // AP 套鞋优先六神里出现的法师之靴
     expect(ap.shoes?.id).toBe(3020)
     // 掌盟鞋子列表里没有狂战士胫甲，但 AD 六神里有 → 补进来并排第一

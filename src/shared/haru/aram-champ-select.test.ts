@@ -17,7 +17,9 @@ const session = (selfChamp: number, pickChamp = 0) => ({
     { cellId: 1, championId: 10 },
     { cellId: 2, championId: selfChamp }
   ],
-  actions: pickChamp ? [[{ actorCellId: 2, type: 'pick', championId: pickChamp, completed: true }]] : []
+  actions: pickChamp
+    ? [[{ actorCellId: 2, type: 'pick', championId: pickChamp, completed: true }]]
+    : []
 })
 
 describe('myChampSelectChampionId', () => {
@@ -68,8 +70,12 @@ describe('1.6.44 in-game: stay on 英雄出装 with my champion', () => {
     expect(gameflowMyChampionId(gd, { puuid: 'me' })).toBe(103)
     // playerChampionSelections 没有时走 teamOne / teamTwo（按 puuid 或 summonerId）
     expect(gameflowMyChampionId({ ...gd, playerChampionSelections: [] }, { puuid: 'me' })).toBe(103)
-    expect(gameflowMyChampionId({ ...gd, playerChampionSelections: [] }, { summonerId: 5 })).toBe(103)
-    expect(gameflowMyChampionId({ teamOne: [{ championId: 0, puuid: 'me' }] }, { puuid: 'me' })).toBeNull()
+    expect(gameflowMyChampionId({ ...gd, playerChampionSelections: [] }, { summonerId: 5 })).toBe(
+      103
+    )
+    expect(
+      gameflowMyChampionId({ teamOne: [{ championId: 0, puuid: 'me' }] }, { puuid: 'me' })
+    ).toBeNull()
     expect(gameflowMyChampionId(null, { puuid: 'me' })).toBeNull()
     expect(gameflowMyChampionId(gd, null)).toBeNull()
   })
@@ -89,7 +95,15 @@ describe('1.6.44 in-game: stay on 英雄出装 with my champion', () => {
     expect(inGameBuildChampion({ ...base, phase: 'InProgress' })).toBe(103)
     expect(inGameBuildChampion({ ...base, phase: 'Reconnect' })).toBe(103)
     // 选人中由选人面板管；结束后不干预
-    for (const ph of ['ChampSelect', 'WaitingForStats', 'PreEndOfGame', 'EndOfGame', 'Lobby', 'None', null])
+    for (const ph of [
+      'ChampSelect',
+      'WaitingForStats',
+      'PreEndOfGame',
+      'EndOfGame',
+      'Lobby',
+      'None',
+      null
+    ])
       expect(inGameBuildChampion({ ...base, phase: ph })).toBeNull()
     // 不是大乱斗页接管的模式（峡谷排位、斗魂竞技场等）
     expect(inGameBuildChampion({ ...base, buildMode: false, phase: 'InProgress' })).toBeNull()
@@ -97,15 +111,53 @@ describe('1.6.44 in-game: stay on 英雄出装 with my champion', () => {
 
   it('prefers the gameflow champion (final after swaps), falls back to the remembered one of the same game', () => {
     const last = { championId: 103, gameId: 777 }
-    expect(inGameBuildChampion({ phase: 'InProgress', buildMode: true, gameId: 777, gameflowChampionId: 86, last })).toBe(86)
-    // 上一局记下的英雄不用
-    expect(inGameBuildChampion({ phase: 'InProgress', buildMode: true, gameId: 888, gameflowChampionId: null, last })).toBeNull()
-    // gameId 不知道时照样用
-    expect(inGameBuildChampion({ phase: 'InProgress', buildMode: true, gameId: null, gameflowChampionId: null, last })).toBe(103)
     expect(
-      inGameBuildChampion({ phase: 'InProgress', buildMode: true, gameId: 1, gameflowChampionId: null, last: { championId: 103, gameId: null } })
+      inGameBuildChampion({
+        phase: 'InProgress',
+        buildMode: true,
+        gameId: 777,
+        gameflowChampionId: 86,
+        last
+      })
+    ).toBe(86)
+    // 上一局记下的英雄不用
+    expect(
+      inGameBuildChampion({
+        phase: 'InProgress',
+        buildMode: true,
+        gameId: 888,
+        gameflowChampionId: null,
+        last
+      })
+    ).toBeNull()
+    // gameId 不知道时照样用
+    expect(
+      inGameBuildChampion({
+        phase: 'InProgress',
+        buildMode: true,
+        gameId: null,
+        gameflowChampionId: null,
+        last
+      })
     ).toBe(103)
-    expect(inGameBuildChampion({ phase: 'InProgress', buildMode: true, gameId: 1, gameflowChampionId: null, last: null })).toBeNull()
+    expect(
+      inGameBuildChampion({
+        phase: 'InProgress',
+        buildMode: true,
+        gameId: 1,
+        gameflowChampionId: null,
+        last: { championId: 103, gameId: null }
+      })
+    ).toBe(103)
+    expect(
+      inGameBuildChampion({
+        phase: 'InProgress',
+        buildMode: true,
+        gameId: 1,
+        gameflowChampionId: null,
+        last: null
+      })
+    ).toBeNull()
   })
 
   it('hold key is per game + champion', () => {

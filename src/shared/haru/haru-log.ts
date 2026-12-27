@@ -8,6 +8,20 @@ export type HaruLogTag =
 
 export type HaruLogTone = 'ok' | 'info' | 'warn' | 'bad'
 
+/** 1.6.67：播报标签的中文名（播报按钮和指挥台共用） */
+export const HARU_LOG_TAG_LABEL: Record<HaruLogTag, string> = {
+  CONNECT: '连接',
+  QUEUE: '排队',
+  MATCH: '对局',
+  GAME: '游戏',
+  AUTO: '自动',
+  UPDATE: '更新',
+  VOICE: '语音',
+  INFO: '信息',
+  STATUS: '状态',
+  LOBBY: '房间'
+}
+
 export interface HaruLogEntry {
   /** 毫秒时间戳 */
   t: number

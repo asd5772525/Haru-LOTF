@@ -12,6 +12,7 @@ import {
   phaseFromEvent,
   pickReadyCheckPaths
 } from './tft-client'
+import { parseTftLogLine, phaseOfTftLobbyState } from './tft-client'
 
 describe('tft client local api', () => {
   it('parses lockfile', () => {
@@ -43,7 +44,10 @@ describe('tft client local api', () => {
   it('collects paths from /help in different shapes', () => {
     const help = {
       functions: {
-        GetTftMatchmakingV1ReadyCheck: { http_method: 'GET', url: '/tft-matchmaking/v1/ready-check' },
+        GetTftMatchmakingV1ReadyCheck: {
+          http_method: 'GET',
+          url: '/tft-matchmaking/v1/ready-check'
+        },
         PostTftMatchmakingV1ReadyCheckAccept: 'POST /tft-matchmaking/v1/ready-check/accept'
       },
       events: { OnJsonApiEvent_tft_gameflow_v1_gameflow_phase: '/tft-gameflow/v1/gameflow-phase' },
@@ -83,22 +87,29 @@ describe('tft client local api', () => {
   })
 })
 
-import { parseTftLogLine, phaseOfTftLobbyState } from './tft-client'
-
 describe('TFT standalone client log', () => {
   it('parses lobby states and party events', () => {
     expect(
-      parseTftLogLine('[2026.12.13-04.55.01:123][ 12]LogTFT: Entering LobbyState[ETFTLobbyState::Matchmaking]')
+      parseTftLogLine(
+        '[2026.12.13-04.55.01:123][ 12]LogTFT: Entering LobbyState[ETFTLobbyState::Matchmaking]'
+      )
     ).toEqual({ kind: 'lobby', state: 'Matchmaking' })
-    expect(parseTftLogLine('LogTFTParties: TFTPartiesService_0: Event[AFK_CHECK] received')).toEqual({
+    expect(
+      parseTftLogLine('LogTFTParties: TFTPartiesService_0: Event[AFK_CHECK] received')
+    ).toEqual({
       kind: 'party',
       name: 'AFK_CHECK'
     })
     // 1.6.31 的宽松规则已去掉：只认 Event[AFK_CHECK]
     expect(parseTftLogLine('LogTFTLobby: ReadyCheck started, 10s')).toBeNull()
-    expect(parseTftLogLine('LogTFT: SomeOtherService: Event[AFK_CHECK]')).toEqual({ kind: 'party', name: 'AFK_CHECK' })
+    expect(parseTftLogLine('LogTFT: SomeOtherService: Event[AFK_CHECK]')).toEqual({
+      kind: 'party',
+      name: 'AFK_CHECK'
+    })
     expect(parseTftLogLine('LogTFTLobby: AfkCheck accepted by player')).toBeNull()
-    expect(parseTftLogLine('LogNet: Joining game server at Host[1.2.3.4]')).toEqual({ kind: 'joining' })
+    expect(parseTftLogLine('LogNet: Joining game server at Host[1.2.3.4]')).toEqual({
+      kind: 'joining'
+    })
     expect(parseTftLogLine('LogExit: Exiting.')).toEqual({ kind: 'exit' })
     expect(parseTftLogLine('LogTemp: something else')).toBeNull()
   })

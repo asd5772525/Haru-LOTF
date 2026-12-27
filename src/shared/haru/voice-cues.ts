@@ -60,7 +60,11 @@ export function createCueQueue(
       const prev = last.get(cue)
       const gap = CUE_DEDUPE_BY_KIND[cue] ?? dedupeMs
       if (!opts.force && prev != null && t - prev < gap) return false
-      if (!opts.force && cue === 'connect' && (queue.length > 0 || (lastAny != null && t - lastAny < CONNECT_QUIET_MS)))
+      if (
+        !opts.force &&
+        cue === 'connect' &&
+        (queue.length > 0 || (lastAny != null && t - lastAny < CONNECT_QUIET_MS))
+      )
         return false
       // 已经在排队等着播的同一种提示不再重复加
       if (!opts.force && queue.slice(1).includes(cue)) return false
@@ -93,7 +97,8 @@ export function launchCues(
   const upgraded = !!lastRunVersion && lastRunVersion !== currentVersion
   if (opts.alreadyPlayedThisLaunch || !opts.praise) return { cues: [], upgraded }
   const now = opts.now ?? Date.now()
-  if (opts.lastGreetingAt != null && now - opts.lastGreetingAt < GREETING_MIN_GAP_MS) return { cues: [], upgraded }
+  if (opts.lastGreetingAt != null && now - opts.lastGreetingAt < GREETING_MIN_GAP_MS)
+    return { cues: [], upgraded }
   return { cues: ['praise'], upgraded }
 }
 
@@ -120,7 +125,11 @@ export function shouldAnnounceUpdate(
  * - 每次从 GREETING_LINES 里随机挑一条，不和上一次重复；
  * - 原版「哈鲁哥真帅」留作彩蛋，约 1/10 概率出现（也不会连续两次）。
  */
-export const GREETING_LINES = ['欢迎回来，召唤师。', '峡谷已就绪，随时出发。', '弈子已备好，等你入局。'] as const
+export const GREETING_LINES = [
+  '欢迎回来，召唤师。',
+  '峡谷已就绪，随时出发。',
+  '弈子已备好，等你入局。'
+] as const
 
 /** 两次启动问候之间的最小间隔：20 小时（一天最多一次） */
 export const GREETING_MIN_GAP_MS = 20 * 60 * 60_000
@@ -134,7 +143,8 @@ export const GREETING_EASTER_EGG_CHANCE = 0.1
  * last = 上次播的（null 表示没播过），random 注入便于测试。
  */
 export function pickGreeting(last: number | null, random: () => number = Math.random): number {
-  if (last !== GREETING_EASTER_EGG && random() < GREETING_EASTER_EGG_CHANCE) return GREETING_EASTER_EGG
+  if (last !== GREETING_EASTER_EGG && random() < GREETING_EASTER_EGG_CHANCE)
+    return GREETING_EASTER_EGG
   const n = GREETING_LINES.length
   const candidates = Array.from({ length: n }, (_, i) => i).filter((i) => i !== last)
   return candidates[Math.min(candidates.length - 1, Math.floor(random() * candidates.length))]
@@ -155,7 +165,10 @@ export const VOICE_LEVELS: { value: VoiceLevel; label: string; desc: string }[] 
   { value: 'chatty', label: '话多', desc: '启动问候每次打开都播' }
 ]
 
-export function voiceLevelAllows(level: VoiceLevel | string | null | undefined, cue: VoiceCue): boolean {
+export function voiceLevelAllows(
+  level: VoiceLevel | string | null | undefined,
+  cue: VoiceCue
+): boolean {
   if (level === 'quiet') return cue === 'accept' || cue === 'update'
   return true
 }

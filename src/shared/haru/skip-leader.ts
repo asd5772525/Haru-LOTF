@@ -13,7 +13,11 @@ export interface SkipLeaderMemory {
   transfers: number
 }
 
-export const newSkipLeaderMemory = (): SkipLeaderMemory => ({ partyId: null, lastLeaderId: null, transfers: 0 })
+export const newSkipLeaderMemory = (): SkipLeaderMemory => ({
+  partyId: null,
+  lastLeaderId: null,
+  transfers: 0
+})
 
 export const SKIP_LEADER_MAX_PER_PARTY = 1
 
@@ -22,14 +26,20 @@ export function decideSkipLeader(
   snap: { partyId: string; myId: number; leaderId: number | null; memberIds: number[] }
 ): { transfer: boolean; reason: string; mem: SkipLeaderMemory } {
   const m: SkipLeaderMemory =
-    mem.partyId === snap.partyId ? { ...mem } : { partyId: snap.partyId, lastLeaderId: null, transfers: 0 }
+    mem.partyId === snap.partyId
+      ? { ...mem }
+      : { partyId: snap.partyId, lastLeaderId: null, transfers: 0 }
   const prevLeader = m.lastLeaderId
   m.lastLeaderId = snap.leaderId
   if (snap.leaderId !== snap.myId) return { transfer: false, reason: 'not-leader', mem: m }
   if (prevLeader === snap.myId) {
     // 一直是我（比如还没人进来），等有人再转；不算新事件
   } else if (prevLeader !== null && snap.memberIds.includes(prevLeader)) {
-    return { transfer: false, reason: 'handed-to-me', mem: { ...m, transfers: SKIP_LEADER_MAX_PER_PARTY } }
+    return {
+      transfer: false,
+      reason: 'handed-to-me',
+      mem: { ...m, transfers: SKIP_LEADER_MAX_PER_PARTY }
+    }
   }
   if (m.transfers >= SKIP_LEADER_MAX_PER_PARTY) return { transfer: false, reason: 'limit', mem: m }
   const others = snap.memberIds.filter((id) => id !== snap.myId)

@@ -39,7 +39,7 @@
 </template>
 
 <script setup lang="ts">
-import { type HaruLogTag, formatLogTime } from '@shared/haru/haru-log'
+import { HARU_LOG_TAG_LABEL, formatLogTime } from '@shared/haru/haru-log'
 import { NPopover } from 'naive-ui'
 import { computed } from 'vue'
 
@@ -48,18 +48,7 @@ import { useHaruLog } from '@main-window/composables/haru-log'
 const { entries, unread, markSeen, clear } = useHaruLog()
 const reversed = computed(() => [...entries.value].reverse())
 
-const TAG_LABEL: Record<HaruLogTag, string> = {
-  CONNECT: '连接',
-  QUEUE: '排队',
-  MATCH: '对局',
-  GAME: '游戏',
-  AUTO: '自动',
-  UPDATE: '更新',
-  VOICE: '语音',
-  INFO: '信息',
-  STATUS: '状态',
-  LOBBY: '房间'
-}
+const TAG_LABEL = HARU_LOG_TAG_LABEL
 </script>
 
 <style scoped>

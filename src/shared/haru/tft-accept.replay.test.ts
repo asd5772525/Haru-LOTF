@@ -2,7 +2,12 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { TFT_ACCEPT_PATH, TftAcceptController, type TftHttpResult, normalizeSession } from './tft-accept'
+import {
+  TFT_ACCEPT_PATH,
+  TftAcceptController,
+  type TftHttpResult,
+  normalizeSession
+} from './tft-accept'
 import { TFT_AFK_READY_BODY, parseTftLogLine } from './tft-client'
 
 const EDGE = 'https://hn1-k8s-sgp.lol.qq.com:21019'
@@ -18,11 +23,13 @@ interface Harness {
   setEnabled: (v: boolean) => void
 }
 
-function make(opts: {
-  delay?: number
-  responses?: (TftHttpResult | Error)[]
-  session?: () => Promise<{ edge: string; token: string }>
-} = {}): Harness {
+function make(
+  opts: {
+    delay?: number
+    responses?: (TftHttpResult | Error)[]
+    session?: () => Promise<{ edge: string; token: string }>
+  } = {}
+): Harness {
   const posts: Harness['posts'] = []
   const logs: string[] = []
   let enabled = true
@@ -31,8 +38,7 @@ function make(opts: {
   const ctl = new TftAcceptController({
     isEnabled: () => enabled,
     delaySeconds: () => opts.delay ?? 1,
-    fetchSession:
-      opts.session ?? (async () => ({ edge: EDGE, token: `tok${++tokenN}` })),
+    fetchSession: opts.session ?? (async () => ({ edge: EDGE, token: `tok${++tokenN}` })),
     post: async (url, body, headers) => {
       posts.push({ url, body, headers })
       const r = responses.shift() ?? { status: 204, data: '' }
@@ -81,7 +87,9 @@ describe('云顶自动接受：日志回放', () => {
     expect(h.posts).toHaveLength(1)
     const p = h.posts[0]
     expect(p.url).toBe(`${EDGE}${TFT_ACCEPT_PATH}`)
-    expect(p.url).toBe('https://hn1-k8s-sgp.lol.qq.com:21019/team-builder-ledge/v3/indicateAfkReadiness')
+    expect(p.url).toBe(
+      'https://hn1-k8s-sgp.lol.qq.com:21019/team-builder-ledge/v3/indicateAfkReadiness'
+    )
     expect(p.body).toEqual(TFT_AFK_READY_BODY)
     expect(p.headers.Authorization).toMatch(/^Bearer tok\d+$/)
     h.feed(fixture.slice(idx))
@@ -151,7 +159,10 @@ describe('云顶自动接受：日志回放', () => {
   })
 
   it('玩家拒绝：服务器 4xx → 不再重试；客户端退出 → 取消排着的接受', async () => {
-    const h = make({ delay: 0, responses: [{ status: 400, data: { errorCode: 'AFK_CHECK_NOT_ACTIVE' } }] })
+    const h = make({
+      delay: 0,
+      responses: [{ status: 400, data: { errorCode: 'AFK_CHECK_NOT_ACTIVE' } }]
+    })
     h.feed([L.mm, L.afk])
     await vi.advanceTimersByTimeAsync(5000)
     expect(h.posts).toHaveLength(1)
@@ -176,7 +187,13 @@ describe('云顶自动接受：日志回放', () => {
   })
 
   it('401 → 重新取令牌重试；5xx / 网络错误 → 重试，最多 3 次', async () => {
-    const h = make({ delay: 0, responses: [{ status: 401, data: '' }, { status: 204, data: '' }] })
+    const h = make({
+      delay: 0,
+      responses: [
+        { status: 401, data: '' },
+        { status: 204, data: '' }
+      ]
+    })
     h.feed([L.afk])
     await vi.advanceTimersByTimeAsync(2000)
     expect(h.posts).toHaveLength(2)

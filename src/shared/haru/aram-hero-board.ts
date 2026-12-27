@@ -9,7 +9,6 @@
  * - 国服 / 全球：掌盟版本榜默认，OP.GG 对照，胜率差大标出来
  * - 样本少：登场率低于阈值时胜率打折显示（≈），不进「本版前五」
  */
-
 import type { TencentHextechRank } from '../tencent/hextech-rank'
 
 // ===== 数据来源 =====
@@ -64,7 +63,14 @@ export function buildBoardRows(
 ): { source: BoardSource; rows: BoardRow[] } {
   const o = opgg ?? []
   const t = tencent ?? []
-  const source: BoardSource = preferred === 'tencent' && t.length ? 'tencent' : o.length ? 'opgg' : t.length ? 'tencent' : preferred
+  const source: BoardSource =
+    preferred === 'tencent' && t.length
+      ? 'tencent'
+      : o.length
+        ? 'opgg'
+        : t.length
+          ? 'tencent'
+          : preferred
   const oById = new Map(o.map((c) => [c.id, c]))
   const tById = new Map(t.map((h) => [h.championId, h]))
   const rows: BoardRow[] = []
@@ -126,7 +132,9 @@ export function previousRankMap(
   prevList?: OpggLikeItem[] | null
 ): Map<number, number> | null {
   const cur = current ?? []
-  const fromField = cur.filter((c) => typeof c.average_stats?.tier_data?.rank_prev_patch === 'number')
+  const fromField = cur.filter(
+    (c) => typeof c.average_stats?.tier_data?.rank_prev_patch === 'number'
+  )
   if (fromField.length >= Math.max(5, cur.length * 0.5)) {
     const m = new Map<number, number>()
     for (const c of fromField) {
@@ -144,7 +152,10 @@ export function previousRankMap(
 }
 
 /** 版本列表（新的在前）里当前版本的上一个版本 */
-export function previousVersionOf(versions: string[], current: string | null | undefined): string | null {
+export function previousVersionOf(
+  versions: string[],
+  current: string | null | undefined
+): string | null {
   if (!current) return null
   const i = versions.indexOf(current)
   return i >= 0 && i + 1 < versions.length ? versions[i + 1] : null
@@ -164,7 +175,10 @@ export const CLASS_TAGS = [
 export type ClassTagKey = (typeof CLASS_TAGS)[number]['key']
 
 /** 客户端 roles（如 ['fighter','tank']）→ 中文标签，按客户端顺序，最多 2 个 */
-export function championClassTags(roles: string[] | null | undefined, max = 2): { key: ClassTagKey; label: string }[] {
+export function championClassTags(
+  roles: string[] | null | undefined,
+  max = 2
+): { key: ClassTagKey; label: string }[] {
   const out: { key: ClassTagKey; label: string }[] = []
   for (const r of roles ?? []) {
     const t = CLASS_TAGS.find((c) => c.key === String(r).toLowerCase())
@@ -222,9 +236,12 @@ export function summarizeMyAramRecord(
   const out = new Map<number, MyChampRecord>()
   const seen = new Set<number>()
   for (const g of games ?? []) {
-    if (!g || seen.has(g.gameId) || !ARAM_GAME_MODES.has(g.gameMode) || g.gameDuration < 300) continue
+    if (!g || seen.has(g.gameId) || !ARAM_GAME_MODES.has(g.gameMode) || g.gameDuration < 300)
+      continue
     seen.add(g.gameId)
-    const pid = puuid ? g.participantIdentities?.find((p) => p.player?.puuid === puuid)?.participantId : undefined
+    const pid = puuid
+      ? g.participantIdentities?.find((p) => p.player?.puuid === puuid)?.participantId
+      : undefined
     const me =
       (pid !== undefined ? g.participants?.find((p) => p.participantId === pid) : undefined) ??
       (g.participants?.length === 1 ? g.participants[0] : undefined)
@@ -246,7 +263,8 @@ export function champSelectPins(
 ): number[] {
   const out: number[] = []
   if (current && current > 0) out.push(current)
-  for (const b of bench ?? []) if (b?.championId > 0 && !out.includes(b.championId)) out.push(b.championId)
+  for (const b of bench ?? [])
+    if (b?.championId > 0 && !out.includes(b.championId)) out.push(b.championId)
   return out
 }
 
@@ -254,7 +272,9 @@ export function champSelectPins(
 export function pinRows<T extends { id: number }>(rows: T[], pins: number[]): T[] {
   if (!pins.length) return rows
   const order = new Map(pins.map((id, i) => [id, i]))
-  const top = rows.filter((r) => order.has(r.id)).sort((a, b) => order.get(a.id)! - order.get(b.id)!)
+  const top = rows
+    .filter((r) => order.has(r.id))
+    .sort((a, b) => order.get(a.id)! - order.get(b.id)!)
   return [...top, ...rows.filter((r) => !order.has(r.id))]
 }
 
@@ -264,10 +284,17 @@ export function pinRows<T extends { id: number }>(rows: T[], pins: number[]): T[
  * 登场率低于阈值算样本少。阈值 = max(floor, 全榜登场率中位数 × ratio)：
  * 两个来源的登场率口径不同，按中位数的比例判断比写死一个数稳。
  */
-export function lowSampleThreshold(pickRates: (number | null | undefined)[], ratio = 0.3, floor = 0.002): number {
-  const xs = pickRates.filter((x): x is number => typeof x === 'number' && x > 0).sort((a, b) => a - b)
+export function lowSampleThreshold(
+  pickRates: (number | null | undefined)[],
+  ratio = 0.3,
+  floor = 0.002
+): number {
+  const xs = pickRates
+    .filter((x): x is number => typeof x === 'number' && x > 0)
+    .sort((a, b) => a - b)
   if (!xs.length) return floor
-  const mid = xs.length % 2 ? xs[(xs.length - 1) / 2] : (xs[xs.length / 2 - 1] + xs[xs.length / 2]) / 2
+  const mid =
+    xs.length % 2 ? xs[(xs.length - 1) / 2] : (xs[xs.length / 2 - 1] + xs[xs.length / 2]) / 2
   return Math.max(floor, mid * ratio)
 }
 
@@ -276,7 +303,11 @@ export function isLowSample(pickRate: number | null | undefined, threshold: numb
 }
 
 /** 本版前五：去掉样本少的，按名次取前 n 个 */
-export function topPicks<T extends { rank: number; pickRate: number | null }>(rows: T[], threshold: number, n = 5): T[] {
+export function topPicks<T extends { rank: number; pickRate: number | null }>(
+  rows: T[],
+  threshold: number,
+  n = 5
+): T[] {
   return rows
     .filter((r) => r.rank > 0 && !isLowSample(r.pickRate, threshold))
     .toSorted((a, b) => a.rank - b.rank)

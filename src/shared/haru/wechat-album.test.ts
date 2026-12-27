@@ -19,7 +19,8 @@ const ref = { biz: 'MzkwMDQ5NjQ0NQ==', albumId: '3456789012345678901' }
 
 describe('wechat album', () => {
   it('parses album urls (also with &amp; and from pasted text)', () => {
-    const u = 'https://mp.weixin.qq.com/mp/appmsgalbum?__biz=MzkwMDQ5NjQ0NQ==&action=getalbum&album_id=3456789012345678901&scene=173#wechat_redirect'
+    const u =
+      'https://mp.weixin.qq.com/mp/appmsgalbum?__biz=MzkwMDQ5NjQ0NQ==&action=getalbum&album_id=3456789012345678901&scene=173#wechat_redirect'
     expect(parseAlbumUrl(u)).toEqual(ref)
     expect(parseAlbumUrl(u.replace(/&/g, '&amp;'))).toEqual(ref)
     expect(parseAlbumUrl('https://mp.weixin.qq.com/s/p_1kHS7P7cdWWNrMK6_0dA')).toBeNull()
@@ -50,10 +51,17 @@ describe('wechat album', () => {
       'https://mp.weixin.qq.com/s?__biz=MzkwMDQ5NjQ0NQ==&mid=2247500100&idx=2&sn=bbbb2222&chksm=2'
     )
     expect(a.articles[0].createdAt).toBe(1797501600_000)
-    expect(() => parseAlbumJson({ base_resp: { ret: -3, errmsg: 'no session' } }, ref)).toThrow('-3')
+    expect(() => parseAlbumJson({ base_resp: { ret: -3, errmsg: 'no session' } }, ref)).toThrow(
+      '-3'
+    )
     // 只有一篇时 article_list 是对象
     const single = parseAlbumJson(
-      { base_resp: { ret: 0 }, getalbum_resp: { article_list: { url: 'http://mp.weixin.qq.com/s/x', title: 't', create_time: '1' } } },
+      {
+        base_resp: { ret: 0 },
+        getalbum_resp: {
+          article_list: { url: 'http://mp.weixin.qq.com/s/x', title: 't', create_time: '1' }
+        }
+      },
       ref
     )
     expect(single.articles).toHaveLength(1)

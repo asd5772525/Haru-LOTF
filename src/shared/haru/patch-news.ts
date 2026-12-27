@@ -114,8 +114,16 @@ export function groupAramPatch(p: AramPatchNotes | null | undefined): NewsGroup[
   })
   if (p.items) buckets.items.push(...aramEntries(p.items, 'items'))
   const groups: NewsGroup[] = [
-    { key: 'hero', title: '英雄调整', subgroups: [{ key: 'all', title: '', entries: buckets.hero }] },
-    { key: 'hex', title: '海克斯 / 强化', subgroups: [{ key: 'all', title: '', entries: buckets.hex }] },
+    {
+      key: 'hero',
+      title: '英雄调整',
+      subgroups: [{ key: 'all', title: '', entries: buckets.hero }]
+    },
+    {
+      key: 'hex',
+      title: '海克斯 / 强化',
+      subgroups: [{ key: 'all', title: '', entries: buckets.hex }]
+    },
     {
       key: 'items',
       title: '装备',
@@ -163,7 +171,11 @@ export function groupTftPatch(
   })
   const heroSubs: NewsSubgroup[] = [...byCost.entries()]
     .sort((a, b) => (a[0] || 99) - (b[0] || 99))
-    .map(([cost, entries]) => ({ key: `cost${cost}`, title: cost ? COST_TITLE(cost) : '其它', entries }))
+    .map(([cost, entries]) => ({
+      key: `cost${cost}`,
+      title: cost ? COST_TITLE(cost) : '其它',
+      entries
+    }))
 
   const items: NewsEntry[] = []
   const system: NewsEntry[] = []

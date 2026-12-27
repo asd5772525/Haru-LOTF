@@ -18,10 +18,11 @@ const ITEMS = [
 
 describe('augment × item synergy', () => {
   it('extracts tags from augment descriptions incl. OnHit placeholders', () => {
-    expect(augmentTags('发射一根次级弩箭，造成效能削减的附带{{ Item_Keyword_OnHit }}。获得@AttackSpeed*100@%总攻击速度。')).toEqual([
-      'onhit',
-      'attackSpeed'
-    ])
+    expect(
+      augmentTags(
+        '发射一根次级弩箭，造成效能削减的附带{{ Item_Keyword_OnHit }}。获得@AttackSpeed*100@%总攻击速度。'
+      )
+    ).toEqual(['onhit', 'attackSpeed'])
   })
   it('finds items named in the description, longest first', () => {
     expect(namedItems('升级：无尽之刃。你的无尽之刃获得额外暴击', ITEMS)).toEqual([3031])

@@ -152,7 +152,9 @@ export function augmentItemSynergies(
   championItemIds: number[]
 ): AugmentSynergy[] {
   const byId = new Map(allItems.map((i) => [i.id, i]))
-  const pool = [...new Set(championItemIds)].map((id) => byId.get(id)).filter((i): i is SynergyItem => !!i)
+  const pool = [...new Set(championItemIds)]
+    .map((id) => byId.get(id))
+    .filter((i): i is SynergyItem => !!i)
   const SIGNATURE = new Set<SynergyTag>(['onhit', 'crit', 'shield', 'lethality'])
   return augments.map((a) => {
     const tags = augmentTags(a.desc)
@@ -199,7 +201,9 @@ export function pairAugmentsWithBuild(
   championItemIds: number[]
 ): Map<number, AugmentPairing> {
   const syn = augmentItemSynergies(augments, allItems, championItemIds)
-  const hot = new Map(upgradeAugmentsForChampion(syn, championItemIds).map((u) => [u.augmentId, u.itemIds]))
+  const hot = new Map(
+    upgradeAugmentsForChampion(syn, championItemIds).map((u) => [u.augmentId, u.itemIds])
+  )
   const out = new Map<number, AugmentPairing>()
   for (const s of syn) {
     const h = hot.get(s.augmentId)

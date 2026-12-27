@@ -3,7 +3,6 @@
  * 界面只按这一种结构画：鞋 › 核心三件 › 后期可选（按胜率），换鞋，其它组合。
  * 同一时间只显示一个来源（resolveBuildSource）。
  */
-
 import {
   type BuildVariant,
   type ItemClass,
@@ -135,7 +134,9 @@ export function fromOpggBuild(d: OpggBuildLike | null | undefined): AramBuildVie
     source: 'opgg',
     starter: starter0
       ? starter0.ids.map((id, i) =>
-          i === 0 ? { id, winRate: wr(starter0), pickRate: starter0.pick_rate } : { id, winRate: null, pickRate: null }
+          i === 0
+            ? { id, winRate: wr(starter0), pickRate: starter0.pick_rate }
+            : { id, winRate: null, pickRate: null }
         )
       : [],
     shoes: shoes[0] ?? null,
@@ -144,8 +145,12 @@ export function fromOpggBuild(d: OpggBuildLike | null | undefined): AramBuildVie
     coreStats: coreCombo ? { winRate: wr(coreCombo), pickRate: coreCombo.pick_rate } : null,
     late,
     combos: [
-      ...cores.slice(1, 4).map((c) => ({ ids: c.ids, winRate: wr(c), pickRate: c.pick_rate, tag: '核心' })),
-      ...starters.slice(1, 2).map((c) => ({ ids: c.ids, winRate: wr(c), pickRate: c.pick_rate, tag: '出门' }))
+      ...cores
+        .slice(1, 4)
+        .map((c) => ({ ids: c.ids, winRate: wr(c), pickRate: c.pick_rate, tag: '核心' })),
+      ...starters
+        .slice(1, 2)
+        .map((c) => ({ ids: c.ids, winRate: wr(c), pickRate: c.pick_rate, tag: '出门' }))
     ]
   }
 }
@@ -194,24 +199,36 @@ export function opggVariantInput(d: OpggBuildLike | null | undefined): VariantIn
     singles: (d.last_items ?? [])
       .filter((l) => l.ids.length === 1)
       .map((l) => ({ id: l.ids[0], winRate: wr(l), pickRate: l.pick_rate })),
-    shoes: (d.boots ?? []).filter((b) => b.ids.length).map((b) => ({ id: b.ids[0], winRate: wr(b), pickRate: b.pick_rate })),
+    shoes: (d.boots ?? [])
+      .filter((b) => b.ids.length)
+      .map((b) => ({ id: b.ids[0], winRate: wr(b), pickRate: b.pick_rate })),
     starters: (d.starter_items ?? []).map(combo)
   }
 }
 
 /** 一套流派 → 界面 / 装备页用的统一视图 */
-export function variantToView(v: BuildVariant, source: BuildSource, singles: VariantInput['singles'] = []): AramBuildView {
+export function variantToView(
+  v: BuildVariant,
+  source: BuildSource,
+  singles: VariantInput['singles'] = []
+): AramBuildView {
   const single = new Map(singles.map((i) => [i.id, i]))
   const cell = (id: number): BuildItem => {
     const s = single.get(id)
     return { id, winRate: s?.winRate ?? null, pickRate: s?.pickRate ?? null }
   }
-  const shoes: BuildItem[] = v.shoes.map((s) => ({ id: s.id, winRate: s.winRate, pickRate: s.pickRate }))
+  const shoes: BuildItem[] = v.shoes.map((s) => ({
+    id: s.id,
+    winRate: s.winRate,
+    pickRate: s.pickRate
+  }))
   return {
     source,
     starter: v.starter
       ? v.starter.ids.map((id, i) =>
-          i === 0 ? { id, winRate: v.starter!.winRate, pickRate: v.starter!.pickRate } : { id, winRate: null, pickRate: null }
+          i === 0
+            ? { id, winRate: v.starter!.winRate, pickRate: v.starter!.pickRate }
+            : { id, winRate: null, pickRate: null }
         )
       : [],
     shoes: shoes[0] ?? null,
@@ -231,16 +248,26 @@ export function variantToView(v: BuildVariant, source: BuildSource, singles: Var
 export function buildVariantViews(
   source: BuildSource,
   raw: TencentBuildLike | OpggBuildLike | null | undefined,
-  opts: { tagsOf: TagsOf; isBoots?: (id: number) => boolean; isFinished?: (id: number) => boolean; max?: number }
+  opts: {
+    tagsOf: TagsOf
+    isBoots?: (id: number) => boolean
+    isFinished?: (id: number) => boolean
+    max?: number
+  }
 ): AramBuildView[] {
   if (!raw) return []
-  const input = source === 'tencent' ? tencentVariantInput(raw as TencentBuildLike) : opggVariantInput(raw as OpggBuildLike)
-  const variants = input ? buildVariants(input, {
+  const input =
+    source === 'tencent'
+      ? tencentVariantInput(raw as TencentBuildLike)
+      : opggVariantInput(raw as OpggBuildLike)
+  const variants = input
+    ? buildVariants(input, {
         tagsOf: opts.tagsOf,
         isBoots: opts.isBoots,
         isFinished: opts.isFinished,
         max: opts.max
-      }) : []
+      })
+    : []
   if (variants.length) return variants.map((v) => variantToView(v, source, input!.singles))
   const single =
     source === 'tencent'
@@ -250,7 +277,10 @@ export function buildVariantViews(
 }
 
 /** 写入客户端装备页的分组 */
-export function buildItemGroups(view: AramBuildView, pct = (v: number) => `${(v * 100).toFixed(1)}%`) {
+export function buildItemGroups(
+  view: AramBuildView,
+  pct = (v: number) => `${(v * 100).toFixed(1)}%`
+) {
   const groups: { title: string; items: number[] }[] = []
   if (view.starter.length) groups.push({ title: '出门装', items: view.starter.map((i) => i.id) })
   if (view.shoes) {
@@ -262,7 +292,8 @@ export function buildItemGroups(view: AramBuildView, pct = (v: number) => `${(v 
       items: view.core.map((i) => i.id)
     })
   }
-  if (view.late.length) groups.push({ title: '后期可选（按胜率）', items: view.late.map((i) => i.id) })
+  if (view.late.length)
+    groups.push({ title: '后期可选（按胜率）', items: view.late.map((i) => i.id) })
   for (const c of view.combos.slice(0, 3)) {
     groups.push({ title: `${c.tag} · 胜率 ${pct(c.winRate)}`, items: c.ids })
   }
@@ -308,7 +339,8 @@ export interface AugmentRecGroup {
   rows: AugmentRecRow[]
 }
 
-const isRarity = (r: unknown): r is AugmentRarity => r === 'kPrismatic' || r === 'kGold' || r === 'kSilver'
+const isRarity = (r: unknown): r is AugmentRarity =>
+  r === 'kPrismatic' || r === 'kGold' || r === 'kSilver'
 
 /**
  * 1.6.45：掌盟海克斯排行 → 棱彩 / 黄金 / 白银 三组（总是三组，可能为空）。
@@ -326,7 +358,11 @@ export function augmentRecGroups(
   }[],
   rarityOf: (id: number) => string | null | undefined = () => null
 ): AugmentRecGroup[] {
-  const groups = AUGMENT_RARITY_TABS.map((t) => ({ rarity: t.key, label: t.label, rows: [] as (AugmentRecRow & { i: number })[] }))
+  const groups = AUGMENT_RARITY_TABS.map((t) => ({
+    rarity: t.key,
+    label: t.label,
+    rows: [] as (AugmentRecRow & { i: number })[]
+  }))
   augs.forEach((a, i) => {
     const r = isRarity(a.rarity) ? a.rarity : rarityOf(a.id)
     if (!isRarity(r)) return

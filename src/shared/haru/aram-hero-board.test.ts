@@ -21,7 +21,13 @@ import {
 
 const op = (id: number, rank: number, wr: number, pr: number, prev?: number | null) => ({
   id,
-  average_stats: { rank, tier: rank <= 2 ? 1 : 2, win_rate: wr, pick_rate: pr, tier_data: { rank_prev_patch: prev } }
+  average_stats: {
+    rank,
+    tier: rank <= 2 ? 1 : 2,
+    win_rate: wr,
+    pick_rate: pr,
+    tier_data: { rank_prev_patch: prev }
+  }
 })
 
 describe('1.6.60：英雄榜 国服 / 全球', () => {
@@ -87,7 +93,10 @@ describe('1.6.60：名次变化', () => {
 
 describe('1.6.60：定位 / 英雄池 / 战绩 / 选人', () => {
   it('定位标签', () => {
-    expect(championClassTags(['fighter', 'tank', 'mage']).map((t) => t.label)).toEqual(['战士', '坦克'])
+    expect(championClassTags(['fighter', 'tank', 'mage']).map((t) => t.label)).toEqual([
+      '战士',
+      '坦克'
+    ])
     expect(championClassTags(['unknown'])).toEqual([])
     expect(matchesClass(['Mage'], 'mage')).toBe(true)
     expect(matchesClass(['tank'], 'mage')).toBe(false)
@@ -111,7 +120,13 @@ describe('1.6.60：定位 / 英雄池 / 战绩 / 选人', () => {
       participants: [{ participantId: 1, championId: champ, stats: { win } }]
     })
     const m = summarizeMyAramRecord(
-      [g(1, 'ARAM', 10, true), g(1, 'ARAM', 10, true), g(2, 'KIWI', 10, false), g(3, 'CLASSIC', 10, true), g(4, 'ARAM', 11, true, 200)],
+      [
+        g(1, 'ARAM', 10, true),
+        g(1, 'ARAM', 10, true),
+        g(2, 'KIWI', 10, false),
+        g(3, 'CLASSIC', 10, true),
+        g(4, 'ARAM', 11, true, 200)
+      ],
       'me'
     )
     expect(m.get(10)).toEqual({ games: 2, wins: 1 })
@@ -154,9 +169,21 @@ describe('1.6.60：行内速览', () => {
         { id: 13, tier: 1, pickRate: 0, rank: 3, rarity: null },
         { id: 14, tier: 2, pickRate: 0, rank: 4, rarity: null }
       ],
-      build: { shoes: [], cores: [{ ids: [1, 2, 3, 4], pickRate: 0, winRate: 0 }], items: [], full: [] }
+      build: {
+        shoes: [],
+        cores: [{ ids: [1, 2, 3, 4], pickRate: 0, winRate: 0 }],
+        items: [],
+        full: []
+      }
     })
-    expect(v).toEqual({ augments: [{ id: 11, tier: 'S' }, { id: 12, tier: 'A' }, { id: 13, tier: 'A' }], items: [1, 2, 3] })
+    expect(v).toEqual({
+      augments: [
+        { id: 11, tier: 'S' },
+        { id: 12, tier: 'A' },
+        { id: 13, tier: 'A' }
+      ],
+      items: [1, 2, 3]
+    })
   })
   it('没有核心套时用非鞋单件；什么都没有为 null', () => {
     const v = quickViewOf(

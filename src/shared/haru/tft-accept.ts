@@ -145,7 +145,9 @@ export class TftAcceptController {
       return
     }
     if (shouldCancelTftAccept(ev)) {
-      this.cancel(ev.kind === 'exit' ? 'TFT client exited (LogExit)' : 'already joining game server')
+      this.cancel(
+        ev.kind === 'exit' ? 'TFT client exited (LogExit)' : 'already joining game server'
+      )
     }
   }
 
@@ -217,7 +219,8 @@ export class TftAcceptController {
         if (gen !== this._gen) return
         noSession = !sess
         if (!sess) {
-          this.lastAcceptResult = 'fail 英雄联盟客户端未连接或读不到会话令牌（接受云顶对局要用它的会话）'
+          this.lastAcceptResult =
+            'fail 英雄联盟客户端未连接或读不到会话令牌（接受云顶对局要用它的会话）'
           this._d.log(`TFT accept: attempt ${attempt} no session`)
           if (attempt < TFT_ACCEPT_ATTEMPTS) await this._sleep(400)
           continue
@@ -233,12 +236,16 @@ export class TftAcceptController {
           })
         } catch (e: any) {
           this.lastAcceptResult = `fail 网络错误 ${e?.code ?? ''} ${e?.message ?? e}`.trim()
-          this._d.log(`TFT accept: attempt ${attempt} POST ${hostOf(url)} network error: ${e?.code ?? ''} ${e?.message ?? e}`)
+          this._d.log(
+            `TFT accept: attempt ${attempt} POST ${hostOf(url)} network error: ${e?.code ?? ''} ${e?.message ?? e}`
+          )
           if (attempt < TFT_ACCEPT_ATTEMPTS) await this._sleep(400)
           continue
         }
         const body = shortBody(res.data)
-        this._d.log(`TFT accept: attempt ${attempt} POST ${hostOf(url)}${TFT_ACCEPT_PATH} -> ${res.status} ${body}`)
+        this._d.log(
+          `TFT accept: attempt ${attempt} POST ${hostOf(url)}${TFT_ACCEPT_PATH} -> ${res.status} ${body}`
+        )
         if (res.status >= 200 && res.status < 300) {
           this._lastOkAt = this._now()
           this.lastAcceptResult = `ok ${res.status} indicateAfkReadiness`
@@ -259,7 +266,11 @@ export class TftAcceptController {
       this._inFlight = false
       if (gen === this._gen) {
         try {
-          this._d.onResult?.({ ok, noSession: !ok && noSession, detail: this.lastAcceptResult ?? '' })
+          this._d.onResult?.({
+            ok,
+            noSession: !ok && noSession,
+            detail: this.lastAcceptResult ?? ''
+          })
         } catch {
           // 调用方的问题不影响接受
         }

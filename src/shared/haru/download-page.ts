@@ -25,5 +25,7 @@ export function normalizeDownloadPageUrl(raw: string | null | undefined): string
 
 /** 优先级：用户自定义 > 发布说明里写的 > 默认 */
 export function resolveDownloadPageUrl(custom?: string | null, notes?: string | null): string {
-  return normalizeDownloadPageUrl(custom) ?? parseDownloadPageFromNotes(notes) ?? HARU_DOWNLOAD_PAGE_URL
+  return (
+    normalizeDownloadPageUrl(custom) ?? parseDownloadPageFromNotes(notes) ?? HARU_DOWNLOAD_PAGE_URL
+  )
 }

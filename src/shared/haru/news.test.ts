@@ -16,6 +16,7 @@ import {
   sortActivities,
   summarize
 } from './news'
+import { detectFreebie, parseNewsList as parseNewsList2 } from './news'
 import { PATCH_2623_MAYHEM_HTML, PATCH_2624_HTML } from './news.fixtures'
 
 describe('news list', () => {
@@ -82,7 +83,9 @@ describe('patch page', () => {
     ])
     const hydra = augments.entries.find((e) => e.name === '终极九头蛇')!
     expect(hydra.lines).toHaveLength(2)
-    expect(hydra.lines[1]).toBe('被动伤害：80%攻击力+2%最大生命值物理伤害 → 60%攻击力+2%最大生命值物理伤害')
+    expect(hydra.lines[1]).toBe(
+      '被动伤害：80%攻击力+2%最大生命值物理伤害 → 60%攻击力+2%最大生命值物理伤害'
+    )
     const bugs = notes.groups.find((g) => g.title === 'BUG修复')!
     expect(bugs.entries).toHaveLength(0)
     expect(bugs.bullets.length).toBeGreaterThan(0)
@@ -127,15 +130,17 @@ describe('patch page', () => {
   })
 
   it('returns null when page has neither section', () => {
-    expect(parsePatchPage('<h3>英雄</h3>', { version: '1', docId: '1', url: '', publishedAt: '' })).toBe(
-      null
-    )
+    expect(
+      parsePatchPage('<h3>英雄</h3>', { version: '1', docId: '1', url: '', publishedAt: '' })
+    ).toBe(null)
   })
 })
 
 describe('activities', () => {
   it('extracts periods', () => {
-    expect(extractActivityPeriod('活动时间： 2026年12月11日——2026年12月31日 活动入口', 2026)).toEqual({
+    expect(
+      extractActivityPeriod('活动时间： 2026年12月11日——2026年12月31日 活动入口', 2026)
+    ).toEqual({
       startAt: '2026-12-11T00:00:00+08:00',
       endAt: '2026-12-31T23:59:00+08:00'
     })
@@ -159,10 +164,28 @@ describe('activities', () => {
   it('sorts by deadline, undated last, drops ended', () => {
     const base = { url: '', cover: null, startAt: null, summary: '' }
     const items: ActivityItem[] = [
-      { ...base, docId: 'a', title: 'a', publishedAt: '2026-12-01', endAt: '2026-12-31T23:59:00+08:00' },
+      {
+        ...base,
+        docId: 'a',
+        title: 'a',
+        publishedAt: '2026-12-01',
+        endAt: '2026-12-31T23:59:00+08:00'
+      },
       { ...base, docId: 'b', title: 'b', publishedAt: '2026-12-02', endAt: null },
-      { ...base, docId: 'c', title: 'c', publishedAt: '2026-12-03', endAt: '2026-12-20T23:59:00+08:00' },
-      { ...base, docId: 'd', title: 'd', publishedAt: '2026-11-01', endAt: '2026-11-23T09:59:00+08:00' },
+      {
+        ...base,
+        docId: 'c',
+        title: 'c',
+        publishedAt: '2026-12-03',
+        endAt: '2026-12-20T23:59:00+08:00'
+      },
+      {
+        ...base,
+        docId: 'd',
+        title: 'd',
+        publishedAt: '2026-11-01',
+        endAt: '2026-11-23T09:59:00+08:00'
+      },
       { ...base, docId: 'e', title: 'e', publishedAt: '2026-12-05', endAt: null }
     ]
     const now = Date.parse('2026-12-13T09:00:00+08:00')
@@ -170,28 +193,37 @@ describe('activities', () => {
   })
 
   it('summarizes and sniffs charset', () => {
-    expect(summarize('亲爱的召唤师：\n新一期璀璨臻彩召唤活动上线，至臻皮肤限时加入特等奖池。')).toBe(
-      '新一期璀璨臻彩召唤活动上线，至臻皮肤限时加入特等奖池。'
-    )
+    expect(
+      summarize('亲爱的召唤师：\n新一期璀璨臻彩召唤活动上线，至臻皮肤限时加入特等奖池。')
+    ).toBe('新一期璀璨臻彩召唤活动上线，至臻皮肤限时加入特等奖池。')
     expect(sniffCharset('<meta charset="utf-8">', 'https://lol.qq.com/act/x')).toBe('utf-8')
     expect(sniffCharset('', 'https://lol.qq.com/gicp/news/410/1.html')).toBe('gbk')
   })
 })
 
-import { detectFreebie, parseNewsList as parseNewsList2 } from './news'
-
 describe('detectFreebie', () => {
   it('marks free claimable rewards', () => {
-    expect(detectFreebie('BLG冠军纪念图标&表情开放领取', '活动期间登录游戏即可领取冠军图标与表情')).toEqual({
+    expect(
+      detectFreebie('BLG冠军纪念图标&表情开放领取', '活动期间登录游戏即可领取冠军图标与表情')
+    ).toEqual({
       rewards: ['图标', '表情']
     })
-    expect(detectFreebie('冰雪节活动', '完成任务可获得永久皮肤和宝箱')!.rewards).toEqual(['皮肤', '宝箱'])
+    expect(detectFreebie('冰雪节活动', '完成任务可获得永久皮肤和宝箱')!.rewards).toEqual([
+      '皮肤',
+      '宝箱'
+    ])
   })
   it('ignores paid gacha / discounts and plain news', () => {
     expect(detectFreebie('璀璨臻彩召唤活动上新', '召唤可获得皮肤，免费领取一次')).toBeNull()
     expect(detectFreebie('荣誉之路 限时开放', '对局获得荣誉点数')).toBeNull()
     expect(
-      parseNewsList2({ data: { items: [{ iDocID: '1', sTitle: 't', sCreated: '2026-12-11 10:00:00', sIMGNew: 'http://a/b.jpg' }] } })
+      parseNewsList2({
+        data: {
+          items: [
+            { iDocID: '1', sTitle: 't', sCreated: '2026-12-11 10:00:00', sIMGNew: 'http://a/b.jpg' }
+          ]
+        }
+      })
     ).toEqual([{ docId: '1', title: 't', time: '2026-12-11 10:00:00', cover: 'https://a/b.jpg' }])
   })
 })

@@ -6,6 +6,7 @@ import {
   modeLabel,
   onlineFriends,
   quickQueues,
+  shortNumber,
   summarizeRecentGames
 } from './hub'
 
@@ -95,5 +96,23 @@ describe('1.6.66 hub quick queues / availability', () => {
     expect(availabilityLabel('away')?.label).toBe('离开')
     expect(availabilityLabel('online')?.label).toBe('在线')
     expect(availabilityLabel('xx')).toBeNull()
+  })
+})
+
+describe('1.6.67 avgDamage / shortNumber', () => {
+  it('averages damage and formats', () => {
+    const mk = (id: number, dmg: number) => ({
+      gameId: id,
+      gameDuration: 900,
+      gameCreation: id,
+      participants: [
+        { participantId: 1, championId: 10, stats: { win: true, totalDamageDealtToChampions: dmg } }
+      ]
+    })
+    expect(summarizeRecentGames([mk(1, 30000), mk(2, 20000)], null).avgDamage).toBe(25000)
+    expect(summarizeRecentGames([], null).avgDamage).toBe(0)
+    expect(shortNumber(31234)).toBe('31.2k')
+    expect(shortNumber(8000)).toBe('8000')
+    expect(shortNumber(0)).toBe('-')
   })
 })

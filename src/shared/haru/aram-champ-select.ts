@@ -34,7 +34,9 @@ export function myChampSelectChampionId(
   if (currentChampion) return currentChampion
   const picks = (session.actions ?? [])
     .flat()
-    .filter((a) => a && a.actorCellId === session.localPlayerCellId && a.type === 'pick' && a.championId)
+    .filter(
+      (a) => a && a.actorCellId === session.localPlayerCellId && a.type === 'pick' && a.championId
+    )
   return picks.length ? picks[picks.length - 1].championId : null
 }
 
@@ -73,7 +75,11 @@ export function csOnChampion(
 }
 
 /** 用户点页签 */
-export function csOnManualTab(state: CsViewState, tab: CsTab, championId: number | null): CsViewState {
+export function csOnManualTab(
+  state: CsViewState,
+  tab: CsTab,
+  championId: number | null
+): CsViewState {
   return { tab, manualFor: tab === 'pick' ? championId || null : state.manualFor }
 }
 
@@ -93,7 +99,8 @@ export const IN_GAME_PHASES = new Set(['GameStart', 'InProgress', 'Reconnect'])
 
 export interface GameflowGameDataLike {
   gameId?: number | null
-  playerChampionSelections?: { championId: number; puuid?: string; summonerInternalName?: string }[] | null
+  playerChampionSelections?:
+    { championId: number; puuid?: string; summonerInternalName?: string }[] | null
   teamOne?: { championId: number; puuid?: string; summonerId?: number }[] | null
   teamTwo?: { championId: number; puuid?: string; summonerId?: number }[] | null
 }
@@ -111,7 +118,8 @@ export function gameflowMyChampionId(
   }
   const team = [...(gameData.teamOne ?? []), ...(gameData.teamTwo ?? [])]
   const self = team.find(
-    (p) => p && ((me.puuid && p.puuid === me.puuid) || (me.summonerId && p.summonerId === me.summonerId))
+    (p) =>
+      p && ((me.puuid && p.puuid === me.puuid) || (me.summonerId && p.summonerId === me.summonerId))
   )
   return self && valid(self.championId) ? self.championId : null
 }
@@ -152,4 +160,5 @@ export function inGameBuildChampion(opts: {
 }
 
 /** 每局每个英雄只切一次的键 */
-export const inGameHoldKey = (gameId: number | null | undefined, championId: number) => `${gameId ?? ''}|${championId}`
+export const inGameHoldKey = (gameId: number | null | undefined, championId: number) =>
+  `${gameId ?? ''}|${championId}`

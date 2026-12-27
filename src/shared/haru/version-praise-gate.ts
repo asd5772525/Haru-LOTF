@@ -13,12 +13,19 @@ export function isEvenVersion(version: string | null | undefined): boolean {
   return Number(m[3]) % 2 === 0
 }
 
-export function needsVersionPraise(version: string | null | undefined, passedVersion: string | null): boolean {
+export function needsVersionPraise(
+  version: string | null | undefined,
+  passedVersion: string | null
+): boolean {
   return isEvenVersion(version) && passedVersion !== String(version).trim()
 }
 
 /** 忽略空格（含全角）和大小写，其余一字不差 */
 export function versionPraiseMatches(input: string): boolean {
-  const norm = (s: string) => s.normalize('NFKC').replace(/[\s\u3000]+/g, '').toLowerCase()
+  const norm = (s: string) =>
+    s
+      .normalize('NFKC')
+      .replace(/[\s\u3000]+/g, '')
+      .toLowerCase()
   return norm(input) === norm(VERSION_PRAISE_PHRASE)
 }

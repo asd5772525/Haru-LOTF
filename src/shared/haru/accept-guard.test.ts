@@ -6,15 +6,23 @@ import { parseTftLogLine } from './tft-client'
 describe('shouldAutoAcceptLcu', () => {
   it('确认框弹出、还没回应 → 接受', () => {
     expect(shouldAutoAcceptLcu('ReadyCheck', null)).toBe(true)
-    expect(shouldAutoAcceptLcu('Matchmaking', { state: 'InProgress', playerResponse: 'None' })).toBe(true)
+    expect(
+      shouldAutoAcceptLcu('Matchmaking', { state: 'InProgress', playerResponse: 'None' })
+    ).toBe(true)
   })
   it('玩家已拒绝 / 已接受 → 不接受（阶段还停在 ReadyCheck 也一样）', () => {
-    expect(shouldAutoAcceptLcu('ReadyCheck', { state: 'InProgress', playerResponse: 'Declined' })).toBe(false)
-    expect(shouldAutoAcceptLcu('ReadyCheck', { state: 'InProgress', playerResponse: 'Accepted' })).toBe(false)
+    expect(
+      shouldAutoAcceptLcu('ReadyCheck', { state: 'InProgress', playerResponse: 'Declined' })
+    ).toBe(false)
+    expect(
+      shouldAutoAcceptLcu('ReadyCheck', { state: 'InProgress', playerResponse: 'Accepted' })
+    ).toBe(false)
   })
   it('不在确认框 → 不接受', () => {
     expect(shouldAutoAcceptLcu('Lobby', null)).toBe(false)
-    expect(shouldAutoAcceptLcu('Matchmaking', { state: 'Invalid', playerResponse: 'None' })).toBe(false)
+    expect(shouldAutoAcceptLcu('Matchmaking', { state: 'Invalid', playerResponse: 'None' })).toBe(
+      false
+    )
     expect(shouldAutoAcceptLcu(null, undefined)).toBe(false)
   })
 })
@@ -38,8 +46,14 @@ describe('shouldCancelTftAccept', () => {
     expect(shouldCancelTftAccept(ev('Entering LobbyState[ETFTLobbyState::Frontend]'))).toBe(false)
     expect(shouldCancelTftAccept(ev('Entering LobbyState[ETFTLobbyState::SoloMode]'))).toBe(false)
     expect(shouldCancelTftAccept(ev('Entering LobbyState[ETFTLobbyState::SocialMode]'))).toBe(false)
-    expect(shouldCancelTftAccept(ev('Entering LobbyState[ETFTLobbyState::Matchmaking]'))).toBe(false)
-    expect(shouldCancelTftAccept(ev('TFTPartiesService_0: Event[PARTY_MEMBER_LEFT] received'))).toBe(false)
-    expect(shouldCancelTftAccept(ev('TFTPartiesService_0: Event[MATCHMAKING] received'))).toBe(false)
+    expect(shouldCancelTftAccept(ev('Entering LobbyState[ETFTLobbyState::Matchmaking]'))).toBe(
+      false
+    )
+    expect(
+      shouldCancelTftAccept(ev('TFTPartiesService_0: Event[PARTY_MEMBER_LEFT] received'))
+    ).toBe(false)
+    expect(shouldCancelTftAccept(ev('TFTPartiesService_0: Event[MATCHMAKING] received'))).toBe(
+      false
+    )
   })
 })

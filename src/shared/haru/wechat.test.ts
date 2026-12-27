@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  wechatPublishTime,
   findWechatUrl,
   isWechatArticleUrl,
   isWechatBlockedPage,
@@ -9,6 +8,7 @@ import {
   parseWechatArticle,
   unwrapWechatUrl,
   wechatArticleKey,
+  wechatPublishTime,
   wechatTierGroups
 } from './wechat'
 
@@ -45,7 +45,9 @@ describe('wechat article', () => {
     expect(a.author).toBe('兔顶之弈')
     expect(a.code).toBe('0240041142d4014124193e93fb42a42cTFTSet19')
     expect(a.mobileCode).toBe('MTA5OTYyOTQyNDgxNzc4MTExNzk2MjY0NjI0MzQ1')
-    expect(a.imageUrls).toEqual(['https://mmbiz.qpic.cn/sz_mmbiz_jpg/AAA/0?wx_fmt=jpeg&from=appmsg'])
+    expect(a.imageUrls).toEqual([
+      'https://mmbiz.qpic.cn/sz_mmbiz_jpg/AAA/0?wx_fmt=jpeg&from=appmsg'
+    ])
     expect(a.links).toEqual([
       'https://mp.weixin.qq.com/s?__biz=MjM5==&mid=1&idx=2&sn=df85&scene=21'
     ])
@@ -95,9 +97,12 @@ describe('wechat collection tiers', () => {
   })
 
   it('falls back to banner images, first group is S', () => {
-    const banner = '<img data-ratio="0.0648" data-w="2004" data-src="https://mmbiz.qpic.cn/b/640?wx_fmt=png" />'
+    const banner =
+      '<img data-ratio="0.0648" data-w="2004" data-src="https://mmbiz.qpic.cn/b/640?wx_fmt=png" />'
     const a = parseWechatArticle(
-      page(`${banner}${link('a1', '爵士天使')}${link('a2', '编舞铁男')}${banner}${link('b1', '永恩阿狸')}`),
+      page(
+        `${banner}${link('a1', '爵士天使')}${link('a2', '编舞铁男')}${banner}${link('b1', '永恩阿狸')}`
+      ),
       'https://mp.weixin.qq.com/s/idx'
     )
     const g = wechatTierGroups(a)

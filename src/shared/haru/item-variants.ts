@@ -74,7 +74,15 @@ export function classifyBuild(
   ids: readonly number[],
   tagsOf: TagsOf
 ): { kind: ItemClass; antiTank: boolean; strength: number } | null {
-  const count: Record<ItemClass, number> = { ap: 0, crit: 0, onhit: 0, lethality: 0, bruiser: 0, tank: 0, ad: 0 }
+  const count: Record<ItemClass, number> = {
+    ap: 0,
+    crit: 0,
+    onhit: 0,
+    lethality: 0,
+    bruiser: 0,
+    tank: 0,
+    ad: 0
+  }
   let n = 0
   let antiTank = false
   for (const id of ids) {
@@ -151,7 +159,8 @@ export interface VariantOptions {
   lateLimit?: number
 }
 
-const overlap = (a: readonly number[], b: readonly number[]) => a.filter((x) => b.includes(x)).length
+const overlap = (a: readonly number[], b: readonly number[]) =>
+  a.filter((x) => b.includes(x)).length
 
 const SHOE_HINT: Record<ItemClass, string[]> = {
   ap: ['MagicPenetration', 'CooldownReduction', 'AbilityHaste'],
@@ -168,10 +177,18 @@ export function buildVariants(input: VariantInput, opts: VariantOptions): BuildV
   const minShare = opts.minShare ?? 0.08
   const lateLimit = opts.lateLimit ?? 6
   const isBoots = (id: number) =>
-    !!opts.isBoots?.(id) || !!opts.tagsOf(id)?.includes('Boots') || input.shoes.some((s) => s.id === id)
+    !!opts.isBoots?.(id) ||
+    !!opts.tagsOf(id)?.includes('Boots') ||
+    input.shoes.some((s) => s.id === id)
 
   // 1. 分类 + 合并近似的核心
-  type G = { kind: ItemClass; antiTank: boolean; core: VariantCombo; alts: VariantCombo[]; pop: number }
+  type G = {
+    kind: ItemClass
+    antiTank: boolean
+    core: VariantCombo
+    alts: VariantCombo[]
+    pop: number
+  }
   const groups: G[] = []
   for (const raw of input.cores) {
     const ids = raw.ids.filter((id) => !isBoots(id))
@@ -190,7 +207,13 @@ export function buildVariants(input: VariantInput, opts: VariantOptions): BuildV
       same.pop += combo.pickRate
       continue
     }
-    groups.push({ kind: cls.kind, antiTank: cls.antiTank, core: combo, alts: [], pop: combo.pickRate })
+    groups.push({
+      kind: cls.kind,
+      antiTank: cls.antiTank,
+      core: combo,
+      alts: [],
+      pop: combo.pickRate
+    })
   }
   if (!groups.length) return []
 
@@ -210,12 +233,17 @@ export function buildVariants(input: VariantInput, opts: VariantOptions): BuildV
       label += g.antiTank && !firstAnti ? ' · 对坦' : ` ${n}`
     }
 
-    const fulls = (input.fulls ?? []).filter((f) => overlap(f.ids, g.core.ids) >= Math.min(2, g.core.ids.length))
+    const fulls = (input.fulls ?? []).filter(
+      (f) => overlap(f.ids, g.core.ids) >= Math.min(2, g.core.ids.length)
+    )
     // 鞋：六神里出现过的优先，其次按属性匹配，最后按出场
     const fullShoes = new Map<number, number>()
-    for (const f of fulls) for (const id of f.ids.filter(isBoots)) fullShoes.set(id, (fullShoes.get(id) ?? 0) + f.pickRate)
+    for (const f of fulls)
+      for (const id of f.ids.filter(isBoots))
+        fullShoes.set(id, (fullShoes.get(id) ?? 0) + f.pickRate)
     const hint = SHOE_HINT[g.kind]
-    const hintOf = (s: VariantPick) => ((opts.tagsOf(s.id) ?? []).some((t) => hint.includes(t)) ? 1 : 0)
+    const hintOf = (s: VariantPick) =>
+      (opts.tagsOf(s.id) ?? []).some((t) => hint.includes(t)) ? 1 : 0
     const shoeList: VariantPick[] = [
       ...input.shoes,
       ...[...fullShoes.keys()]
@@ -238,7 +266,9 @@ export function buildVariants(input: VariantInput, opts: VariantOptions): BuildV
     const used = new Set(g.core.ids)
     const fromFull = new Set(fulls.flatMap((f) => f.ids))
     const late = input.singles
-      .filter((p) => !used.has(p.id) && !isBoots(p.id) && (!opts.isFinished || opts.isFinished(p.id)))
+      .filter(
+        (p) => !used.has(p.id) && !isBoots(p.id) && (!opts.isFinished || opts.isFinished(p.id))
+      )
       .filter((p) => fromFull.has(p.id) || isCompatible(g.kind, itemClassOf(opts.tagsOf(p.id))))
       // 别的流派的「核心装」（比如 AD 套里的兰德里）不要
       .filter((p) => itemClassOf(opts.tagsOf(p.id)) !== null || fromFull.has(p.id))

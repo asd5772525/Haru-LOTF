@@ -2,7 +2,6 @@
  * 公众号阵容文章导入：从 mp.weixin.qq.com 文章里取标题、作者、阵容码和正文图片。
  * 纯解析函数放这里（可单测）；下载在主进程 haru-news。
  */
-
 import { decodeEntities, htmlToText } from './news'
 import { type WechatAlbumRef, findArticleAlbums } from './wechat-album'
 
@@ -41,7 +40,9 @@ export interface WechatTierGroup {
 export function isWechatArticleUrl(url: string) {
   try {
     const u = new URL(url.trim())
-    return u.protocol === 'https:' && u.hostname === 'mp.weixin.qq.com' && u.pathname.startsWith('/s')
+    return (
+      u.protocol === 'https:' && u.hostname === 'mp.weixin.qq.com' && u.pathname.startsWith('/s')
+    )
   } catch {
     return false
   }
@@ -84,7 +85,11 @@ function jsString(html: string, name: string) {
     new RegExp(`var ${name} = '([\\s\\S]*?)'(?:\\.html\\(\\w*\\))?;`).exec(html) ??
     new RegExp(`var ${name} = htmlDecode\\("([\\s\\S]*?)"\\);`).exec(html) ??
     new RegExp(`var ${name} = "([\\s\\S]*?)";`).exec(html)
-  return m ? decodeEntities(m[1].replace(/\\x([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))).trim() : ''
+  return m
+    ? decodeEntities(
+        m[1].replace(/\\x([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
+      ).trim()
+    : ''
 }
 
 function contentSection(html: string) {
@@ -161,8 +166,7 @@ export function parseWechatArticle(html: string, url: string): WechatArticle {
   // 按顺序走一遍正文：文字标题（云顶S级：/ A+级）和细长分隔图（图里写着 S级、A级）都会开始新的一档
   let tier = ''
   let banners = 0
-  const re =
-    /<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>|(<img\b[^>]*>)|<[^>]+>|([^<]+)/gi
+  const re = /<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>|(<img\b[^>]*>)|<[^>]+>|([^<]+)/gi
   for (const m of section.matchAll(re)) {
     if (m[3]) {
       const ratio = Number(/data-ratio="([\d.]+)"/.exec(m[3])?.[1] ?? 1)
@@ -178,7 +182,9 @@ export function parseWechatArticle(html: string, url: string): WechatArticle {
       continue
     }
     if (!m[1]) continue
-    const href = decodeEntities(m[1]).replace(/#.*$/, '').replace(/^http:/, 'https:')
+    const href = decodeEntities(m[1])
+      .replace(/#.*$/, '')
+      .replace(/^http:/, 'https:')
     if (!/^https:\/\/mp\.weixin\.qq\.com\/s[/?]/.test(href)) continue
     const key = wechatArticleKey(href)
     if (seenSn.has(key) || href === url) continue

@@ -55,7 +55,9 @@ export function parseAlbumUrl(raw: string): WechatAlbumRef | null {
 
 /** 从粘贴的一段文字里找合集地址 */
 export function findWechatAlbumUrl(text: string) {
-  for (const m of text.matchAll(/https?:\/\/mp\.weixin\.qq\.com\/mp\/appmsgalbum\?[^\s"'<>，。]*/g)) {
+  for (const m of text.matchAll(
+    /https?:\/\/mp\.weixin\.qq\.com\/mp\/appmsgalbum\?[^\s"'<>，。]*/g
+  )) {
     const ref = parseAlbumUrl(m[0])
     if (ref) return albumPageUrl(ref)
   }
@@ -98,23 +100,34 @@ const decode = (s: string) =>
 
 /** 文章地址统一成 https、去掉 #rd */
 export function normalizeArticleUrl(url: string) {
-  return decode(url).replace(/^http:\/\//, 'https://').replace(/#.*$/, '')
+  return decode(url)
+    .replace(/^http:\/\//, 'https://')
+    .replace(/#.*$/, '')
 }
 
 /**
  * 解析 getalbum 的 JSON。ret != 0 或结构不对时抛错；
  * 微信返回验证页（不是 JSON）时由调用方判断（isWechatBlockedPage）。
  */
-export function parseAlbumJson(data: any, ref: Pick<WechatAlbumRef, 'biz' | 'albumId'>): WechatAlbum {
+export function parseAlbumJson(
+  data: any,
+  ref: Pick<WechatAlbumRef, 'biz' | 'albumId'>
+): WechatAlbum {
   const ret = Number(data?.base_resp?.ret ?? data?.ret ?? -1)
   if (ret !== 0) {
-    throw new Error(`微信合集接口返回 ${ret}${data?.base_resp?.errmsg ? `（${data.base_resp.errmsg}）` : ''}`)
+    throw new Error(
+      `微信合集接口返回 ${ret}${data?.base_resp?.errmsg ? `（${data.base_resp.errmsg}）` : ''}`
+    )
   }
   const resp = data?.getalbum_resp ?? {}
   const info = resp.base_info ?? {}
   const rawList = resp.article_list
   // 只有一篇时微信会返回对象而不是数组
-  const list: any[] = Array.isArray(rawList) ? rawList : rawList && typeof rawList === 'object' ? [rawList] : []
+  const list: any[] = Array.isArray(rawList)
+    ? rawList
+    : rawList && typeof rawList === 'object'
+      ? [rawList]
+      : []
   const articles = list
     .filter((a) => a?.url)
     .map((a) => {

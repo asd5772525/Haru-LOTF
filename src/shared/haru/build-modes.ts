@@ -27,18 +27,49 @@ export const BUILD_MODES: Record<string, BuildModeSpec> = {
   KIWI: { gameMode: 'KIWI', label: '海克斯大乱斗', kind: 'aram', mapId: 12, opggMode: 'aram' },
   URF: { gameMode: 'URF', label: '无限火力', kind: 'special', mapId: 11, opggMode: 'urf' },
   ARURF: { gameMode: 'ARURF', label: '随机无限火力', kind: 'special', mapId: 11, opggMode: 'urf' },
-  ONEFORALL: { gameMode: 'ONEFORALL', label: '克隆大作战', kind: 'special', mapId: 11, opggMode: null },
-  NEXUSBLITZ: { gameMode: 'NEXUSBLITZ', label: '极限闪击', kind: 'special', mapId: 21, opggMode: 'nexus_blitz' },
+  ONEFORALL: {
+    gameMode: 'ONEFORALL',
+    label: '克隆大作战',
+    kind: 'special',
+    mapId: 11,
+    opggMode: null
+  },
+  NEXUSBLITZ: {
+    gameMode: 'NEXUSBLITZ',
+    label: '极限闪击',
+    kind: 'special',
+    mapId: 21,
+    opggMode: 'nexus_blitz'
+  },
   ULTBOOK: { gameMode: 'ULTBOOK', label: '终极魔典', kind: 'special', mapId: 11, opggMode: null },
   ARSR: { gameMode: 'ARSR', label: '峡谷大乱斗', kind: 'special', mapId: 11, opggMode: null },
-  DOOMBOTSTEEMO: { gameMode: 'DOOMBOTSTEEMO', label: '末日人机', kind: 'special', mapId: 11, opggMode: null },
+  DOOMBOTSTEEMO: {
+    gameMode: 'DOOMBOTSTEEMO',
+    label: '末日人机',
+    kind: 'special',
+    mapId: 11,
+    opggMode: null
+  },
   RUBY: { gameMode: 'RUBY', label: '末日人机', kind: 'special', mapId: 11, opggMode: null },
-  FIRSTBLOOD: { gameMode: 'FIRSTBLOOD', label: '雪球大作战', kind: 'special', mapId: 12, opggMode: null },
+  FIRSTBLOOD: {
+    gameMode: 'FIRSTBLOOD',
+    label: '雪球大作战',
+    kind: 'special',
+    mapId: 12,
+    opggMode: null
+  },
   KINGPORO: { gameMode: 'KINGPORO', label: '魄罗王', kind: 'special', mapId: 12, opggMode: null }
 }
 
 /** 明确不做的模式（装备体系不兼容或不是 LoL 对局） */
-export const UNSUPPORTED_BUILD_MODES = new Set(['CHERRY', 'STRAWBERRY', 'TFT', 'CLASSIC', 'PRACTICETOOL', 'TUTORIAL'])
+export const UNSUPPORTED_BUILD_MODES = new Set([
+  'CHERRY',
+  'STRAWBERRY',
+  'TFT',
+  'CLASSIC',
+  'PRACTICETOOL',
+  'TUTORIAL'
+])
 
 /** 无限火力的队列里有一部分是「随机英雄」的 ARURF，但 gameMode 都是 URF */
 const ARURF_QUEUES = new Set([900, 1010, 1011, 1012])

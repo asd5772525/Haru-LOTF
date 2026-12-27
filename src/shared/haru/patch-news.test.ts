@@ -35,7 +35,10 @@ describe('tft patch extras + grouping', () => {
     expect(ax).toMatchObject({ section: '强化符文', dir: 'buff' })
     expect(tft.extras!.find((x) => x.name === '千刀万剐')!.dir).toBe('nerf')
     expect(tft.extras!.find((x) => x.name === '巨星能量')!.note).toContain('暂时停用')
-    expect(tft.extras!.find((x) => x.name === '坚定之心生命值')).toMatchObject({ section: '装备', dir: 'buff' })
+    expect(tft.extras!.find((x) => x.name === '坚定之心生命值')).toMatchObject({
+      section: '装备',
+      dir: 'buff'
+    })
     expect(tft.extras!.find((x) => x.name === '开场奇遇')!.lines[0]).toContain('开场奇遇的一致性')
     const garen = tft.extras!.find((x) => x.name === '3星4费盖伦')!
     expect(garen.lines).toHaveLength(2)
@@ -45,7 +48,13 @@ describe('tft patch extras + grouping', () => {
     const g = groupTftPatch(tft)
     expect(g.map((x) => x.title)).toEqual(['英雄', '羁绊', '装备 / 强化', '系统'])
     const hero = g[0]
-    expect(hero.subgroups.map((s) => s.title)).toEqual(['1 费', '2 费', '3 费', '4 费', '5 费及以上'])
+    expect(hero.subgroups.map((s) => s.title)).toEqual([
+      '1 费',
+      '2 费',
+      '3 费',
+      '4 费',
+      '5 费及以上'
+    ])
     expect(hero.subgroups[0].entries.map((e) => e.name)).toContain('莉莉娅')
     expect(hero.subgroups[0].entries[0].chessName).toBeTruthy()
     expect(g[1].subgroups[0].entries.find((e) => e.name === '法师')!.dir).toBe('buff')
@@ -69,7 +78,9 @@ describe('tft patch extras + grouping', () => {
     expect(c.buff).toBeGreaterThan(10)
     expect(c.nerf).toBeGreaterThan(5)
     const buffs = filterNewsGroups(g, { dir: 'buff' })
-    expect(buffs.every((x) => x.subgroups.every((s) => s.entries.every((e) => e.dir === 'buff')))).toBe(true)
+    expect(
+      buffs.every((x) => x.subgroups.every((s) => s.entries.every((e) => e.dir === 'buff')))
+    ).toBe(true)
     expect(groupCount(buffs[0])).toBe(dirCounts([g[0]]).buff)
     const s = filterNewsGroups(g, { q: '纳什之牙' })
     expect(s.map((x) => x.key)).toEqual(['items'])
@@ -85,20 +96,34 @@ describe('tft patch extras + grouping', () => {
 
 describe('aram grouping', () => {
   it('26.24: 海克斯/强化, 装备, 其他', () => {
-    const notes = parsePatchPage(PATCH_2624_HTML, { version: '26.24', docId: '3', url: 'u', publishedAt: '2026-12-09' })!
+    const notes = parsePatchPage(PATCH_2624_HTML, {
+      version: '26.24',
+      docId: '3',
+      url: 'u',
+      publishedAt: '2026-12-09'
+    })!
     const g = groupAramPatch(notes)
     const keys = g.map((x) => x.key)
     expect(keys).toContain('hex')
     expect(keys).toContain('items')
     expect(keys).toContain('other')
     const items = g.find((x) => x.key === 'items')!
-    expect(items.subgroups[0].entries[0]).toMatchObject({ name: '冰脉护手', dir: 'buff', summary: '技能急速：15 → 20' })
+    expect(items.subgroups[0].entries[0]).toMatchObject({
+      name: '冰脉护手',
+      dir: 'buff',
+      summary: '技能急速：15 → 20'
+    })
     // BUG修复（只有列表）进「其他」，带小标签
     const other = g.find((x) => x.key === 'other')!
     expect(other.subgroups[0].entries.some((e) => e.sub === 'BUG修复')).toBe(true)
   })
   it('26.23: 英雄调整 with buff/nerf chips', () => {
-    const notes = parsePatchPage(PATCH_2623_MAYHEM_HTML, { version: '26.23', docId: '2', url: 'u', publishedAt: '2026-11-18' })!
+    const notes = parsePatchPage(PATCH_2623_MAYHEM_HTML, {
+      version: '26.23',
+      docId: '2',
+      url: 'u',
+      publishedAt: '2026-11-18'
+    })!
     const g = groupAramPatch(notes)
     expect(g[0].title).toBe('英雄调整')
     const dirs = new Set(g[0].subgroups[0].entries.map((e) => e.dir))

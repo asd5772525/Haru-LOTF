@@ -1,374 +1,363 @@
 <template>
-  <!-- 1.6.66：指挥台 v2。布局：顶部指挥条（身份 / 在线状态 / 开关）→ 三栏（战绩 · 核心 · 播报好友）→ 情报 + 系统 → 滚动数据条 -->
+  <!-- 1.6.67：指挥台 v3「海克斯沉浸式」：女英雄臻彩原画轮换铺底 + 金色金属边框 + 水晶核心 -->
   <div class="deck">
     <div class="deck__bg" aria-hidden="true">
-      <div class="deck__grid" />
-      <div class="deck__scan" />
+      <div
+        v-for="(u, i) in bgLayers"
+        :key="i"
+        class="deck__art"
+        :class="{ 'is-front': bgFront === i && u }"
+        :style="u ? { backgroundImage: `url(${u})` } : undefined"
+      />
+      <div class="deck__shade" />
     </div>
 
-    <!-- ===== 指挥条 ===== -->
-    <header class="bar hud">
-      <div class="bar__id">
-        <div class="bar__avatar">
-          <LcuImage v-if="me" :src="profileIconUri(me.profileIconId)" class="bar__icon" />
-          <span v-else class="bar__icon bar__icon--empty">?</span>
-          <i class="bar__led" :class="`is-${availability?.tone ?? 'off'}`" />
+    <!-- ===== 顶部：身份 / 状态 / 开关 ===== -->
+    <header class="top">
+      <div class="who">
+        <div class="who__avatar">
+          <LcuImage v-if="me" :src="profileIconUri(me.profileIconId)" class="who__icon" />
+          <span v-else class="who__icon who__icon--empty" />
+          <span v-if="me" class="who__lv">{{ me.summonerLevel }}</span>
         </div>
-        <div class="bar__who">
-          <b>
-            <StreamerModeMaskedText v-if="me">{{ me.gameName }}</StreamerModeMaskedText>
-            <template v-else>未连接</template>
-          </b>
-          <small v-if="me">LV.{{ me.summonerLevel }} · #{{ me.tagLine }}</small>
-          <small v-else>等候召唤师</small>
-        </div>
-        <!-- 在线状态 -->
-        <div v-if="lcs.isConnected" ref="statusEl" class="bar__status">
-          <button
-            class="chip-btn"
-            :class="`is-${availability?.tone ?? 'off'}`"
-            @click="statusOpen = !statusOpen"
-          >
-            <i class="dot" />{{ availability?.label ?? '状态' }}
-            <svg viewBox="0 0 10 10" width="8" height="8">
-              <path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.4" />
-            </svg>
-          </button>
-          <div v-if="statusOpen" class="pop">
-            <div class="pop__title">// 在线状态</div>
+        <div class="who__body">
+          <div class="who__name">
+            <template v-if="me">
+              <StreamerModeMaskedText>{{ me.gameName }}</StreamerModeMaskedText>
+              <small>#{{ me.tagLine }}</small>
+            </template>
+            <template v-else>等候召唤师</template>
+          </div>
+          <div v-if="lcs.isConnected" ref="statusEl" class="who__status">
             <button
-              v-for="a in HUB_AVAILABILITY"
-              :key="a.value"
-              class="pop__item"
-              :class="{ 'is-on': lcs.chat.me?.availability === a.value }"
-              @click="setAvailability(a.value)"
+              class="avail"
+              :class="`is-${availability?.tone ?? 'off'}`"
+              @click="statusOpen = !statusOpen"
             >
-              <i class="dot" :class="`is-${a.tone}`" />{{ a.label }}
+              <i class="dot" />{{ availability?.label ?? '状态' }} ▾
             </button>
-            <div class="pop__title">// 签名</div>
-            <div class="pop__msg">
-              <input
-                v-model="statusMsg"
-                maxlength="60"
-                placeholder="写点什么，好友能看到"
-                @keydown.enter="saveStatusMsg"
-              />
-              <button @click="saveStatusMsg">保存</button>
+            <button class="sig" @click="statusOpen = !statusOpen">
+              {{ lcs.chat.me?.statusMessage ? `「${lcs.chat.me.statusMessage}」` : '写个签名' }} ✎
+            </button>
+            <div v-if="statusOpen" class="pop">
+              <div class="pop__title">在线状态</div>
+              <button
+                v-for="a in HUB_AVAILABILITY"
+                :key="a.value"
+                class="pop__item"
+                :class="{ 'is-on': lcs.chat.me?.availability === a.value }"
+                @click="setAvailability(a.value)"
+              >
+                <i class="dot" :class="`is-${a.tone}`" />{{ a.label }}
+              </button>
+              <div class="pop__title">签名</div>
+              <div class="pop__msg">
+                <input
+                  v-model="statusMsg"
+                  maxlength="60"
+                  placeholder="好友能看到"
+                  @keydown.enter="saveStatusMsg"
+                />
+                <button @click="saveStatusMsg">保存</button>
+              </div>
             </div>
           </div>
+          <div v-else class="who__hint">点左上角 HARU 启动 WeGame</div>
         </div>
       </div>
 
-      <div class="bar__title">
-        <span class="glitch" data-text="HARU // COMMAND DECK">HARU // COMMAND DECK</span>
-        <small
-          >{{ clockDate }} · <b>{{ clock }}</b></small
-        >
-      </div>
-
-      <div class="bar__toggles">
-        <button
-          class="tog"
-          :class="{ 'is-on': ags.settings.autoAcceptEnabled }"
-          @click="toggleAccept"
-        >
-          <i />自动接受
-        </button>
-        <button class="tog" :class="{ 'is-on': !ass.temporarilyDisabled }" @click="toggleSelect">
-          <i />自动选人
-        </button>
-        <button class="tog" :class="{ 'is-on': as.settings.streamerMode }" @click="toggleStreamer">
-          <i />主播模式
-        </button>
+      <div class="top__right">
+        <div class="toggles">
+          <button
+            class="tg"
+            :class="{ 'is-on': ags.settings.autoAcceptEnabled }"
+            @click="toggleAccept"
+          >
+            <span class="tg__t" />自动接受
+          </button>
+          <button class="tg" :class="{ 'is-on': !ass.temporarilyDisabled }" @click="toggleSelect">
+            <span class="tg__t" />自动选人
+          </button>
+          <button class="tg" :class="{ 'is-on': as.settings.streamerMode }" @click="toggleStreamer">
+            <span class="tg__t" />主播模式
+          </button>
+        </div>
+        <div class="sysline">
+          <span>{{ clockDate }} {{ clock }}</span>
+          <span>v{{ as.version }}</span>
+          <span :class="update.cls">{{ update.text }}</span>
+          <button class="sysline__voice" @click="cycleVoice">语音 · {{ voiceLabel }}</button>
+        </div>
       </div>
     </header>
 
-    <div class="deck__main">
-      <!-- ===== 左：战绩 ===== -->
-      <section class="panel hud rec">
-        <header class="panel__head">
-          <em>01</em>COMBAT RECORD<small>近 {{ record.total || 20 }} 场</small>
-        </header>
-        <template v-if="record.total">
-          <div class="rec__top">
-            <div class="ring">
-              <svg viewBox="0 0 100 100">
-                <circle cx="50" cy="50" r="42" class="ring__bg" />
-                <circle cx="50" cy="50" r="42" class="ring__ticks" />
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="42"
-                  class="ring__fg"
-                  :class="winRate >= 0.5 ? 'good' : 'bad'"
-                  :stroke-dasharray="`${(winRate * 264).toFixed(1)} 264`"
-                />
-              </svg>
-              <div class="ring__txt">
-                <b :class="winRate >= 0.5 ? 'good' : 'bad'"
-                  >{{ Math.round(winRate * 100) }}<i>%</i></b
-                >
-                <small>WIN RATE</small>
-              </div>
-            </div>
-            <dl class="stats">
-              <div>
-                <dt>战绩</dt>
-                <dd>{{ record.wins }}<i>W</i> {{ record.total - record.wins }}<i>L</i></dd>
-              </div>
-              <div>
-                <dt>KDA</dt>
-                <dd>{{ record.kda.toFixed(1) }}</dd>
-              </div>
-              <div>
-                <dt>状态</dt>
-                <dd :class="record.streak > 0 ? 'gold' : record.streak < 0 ? 'bad' : ''">
-                  {{ streakText }}
-                </dd>
-              </div>
-            </dl>
-          </div>
-          <div class="rec__label">最近 10 场</div>
-          <div class="rec__tiles">
-            <div
-              v-for="g in record.games.slice(0, 10)"
-              :key="g.gameId"
-              class="tile"
-              :class="g.win ? 'w' : 'l'"
-              :title="`${champName(g.championId)} · ${modeLabel(g.mode)} · ${g.kills}/${g.deaths}/${g.assists}`"
+    <div class="main">
+      <!-- ===== 左：原画标题 + 战绩 ===== -->
+      <div class="col col--left">
+        <div class="title">
+          <template v-if="artTitle">
+            <small
+              >{{ artTitle.series
+              }}<template v-if="artTitle.chroma"> · {{ artTitle.chroma }}</template></small
             >
-              <ChampionIcon class="tile__img" :champion-id="g.championId" />
-              <span>{{ g.kills }}/{{ g.deaths }}/{{ g.assists }}</span>
-            </div>
-          </div>
-          <div v-if="record.topChampion" class="rec__main">
-            <ChampionIcon class="rec__main-img" :champion-id="record.topChampion.id" />
-            <div>
-              <small>近期本命</small>
-              <b>{{ champName(record.topChampion.id) }}</b>
-            </div>
-            <span
-              >{{ record.topChampion.games }} 场 ·
-              {{ pct(record.topChampion.wins / record.topChampion.games) }}</span
-            >
-          </div>
-          <button class="link" @click="goMyHistory">完整战绩 →</button>
-        </template>
-        <p v-else class="empty">
-          {{
-            lcs.isConnected
-              ? recordLoading
-                ? 'LOADING…'
-                : '最近没有对局记录'
-              : 'NO SIGNAL · 连上客户端后显示'
-          }}
-        </p>
-      </section>
+            <b>{{ artTitle.champ }}</b>
+            <span>臻彩原画 · 每 30 秒轮换</span>
+          </template>
+          <template v-else>
+            <small>HARU COMMAND</small>
+            <b>指挥台</b>
+          </template>
+        </div>
 
-      <!-- ===== 中：核心 ===== -->
-      <section class="core" :class="`is-${status.tone}`">
-        <div class="core__stage">
-          <div class="core__radar" />
-          <svg class="core__ring" viewBox="0 0 400 400" aria-hidden="true">
+        <section class="frame">
+          <div class="frame__in">
+            <header class="hd">
+              战绩 · 近 {{ record.total || 20 }} 场<button class="hd__link" @click="goMyHistory">
+                完整战绩 ›
+              </button>
+            </header>
+            <template v-if="record.total">
+              <div class="rec">
+                <div
+                  class="wr"
+                  :style="{ '--p': `${(winRate * 360).toFixed(0)}deg` }"
+                  :class="winRate >= 0.5 ? 'good' : 'bad'"
+                >
+                  <div class="wr__in">
+                    <b>{{ Math.round(winRate * 100) }}<i>%</i></b>
+                    <small>WIN RATE</small>
+                  </div>
+                </div>
+                <dl class="rec__stats">
+                  <div>
+                    <dt>战绩</dt>
+                    <dd>{{ record.wins }}<i> 胜 </i>{{ record.total - record.wins }}<i> 负</i></dd>
+                  </div>
+                  <div>
+                    <dt>KDA</dt>
+                    <dd>{{ record.kda.toFixed(1) }}</dd>
+                  </div>
+                  <div>
+                    <dt>状态</dt>
+                    <dd :class="record.streak > 0 ? 'gold' : record.streak < 0 ? 'bad' : ''">
+                      {{ streakText }}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>场均伤害</dt>
+                    <dd>{{ shortNumber(record.avgDamage) }}</dd>
+                  </div>
+                </dl>
+              </div>
+              <div class="sub">最近 10 场</div>
+              <div class="tiles">
+                <div
+                  v-for="g in record.games.slice(0, 10)"
+                  :key="g.gameId"
+                  class="tile"
+                  :class="g.win ? 'w' : 'l'"
+                  :title="`${champName(g.championId)} · ${modeLabel(g.mode)} · ${g.kills}/${g.deaths}/${g.assists}`"
+                >
+                  <ChampionIcon class="tile__img" :champion-id="g.championId" />
+                </div>
+              </div>
+              <div v-if="record.topChampion" class="main-champ">
+                <ChampionIcon class="main-champ__img" :champion-id="record.topChampion.id" />
+                <span
+                  >近期本命 <b>{{ champName(record.topChampion.id) }}</b></span
+                >
+                <em
+                  >{{ record.topChampion.games }} 场 ·
+                  {{ pct(record.topChampion.wins / record.topChampion.games) }}</em
+                >
+              </div>
+            </template>
+            <p v-else class="empty">
+              {{
+                lcs.isConnected
+                  ? recordLoading
+                    ? '读取中…'
+                    : '最近没有对局记录'
+                  : '连上客户端后显示'
+              }}
+            </p>
+          </div>
+        </section>
+      </div>
+
+      <!-- ===== 中：水晶核心 ===== -->
+      <div class="col col--core">
+        <div class="core" :class="`is-${status.tone}`">
+          <svg class="core__svg" viewBox="0 0 400 400" aria-hidden="true">
             <defs>
-              <linearGradient id="hubArc" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#3fd0c2" />
-                <stop offset="1" stop-color="#5cc8ff" />
+              <linearGradient id="hxGold" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#f0e6d2" />
+                <stop offset="0.35" stop-color="#c8aa6e" />
+                <stop offset="0.6" stop-color="#785a28" />
+                <stop offset="1" stop-color="#c8aa6e" />
               </linearGradient>
+              <radialGradient id="hxGem" cx="50%" cy="45%" r="55%">
+                <stop offset="0" stop-color="#cdfafa" stop-opacity="0.45" />
+                <stop offset="0.35" stop-color="#0ac8b9" stop-opacity="0.22" />
+                <stop offset="0.8" stop-color="#003c50" stop-opacity="0.9" />
+                <stop offset="1" stop-color="#010a13" stop-opacity="0.95" />
+              </radialGradient>
             </defs>
-            <circle cx="200" cy="200" r="194" class="c-dots" />
-            <circle cx="200" cy="200" r="178" class="c-thin" />
+            <circle cx="200" cy="200" r="186" class="r-ticks" />
+            <circle cx="200" cy="200" r="172" class="r-track" />
             <circle
               cx="200"
               cy="200"
-              r="178"
-              class="c-progress"
-              :stroke-dasharray="`${(status.progress * 1118).toFixed(1)} 1118`"
+              r="172"
+              class="r-prog"
+              :stroke-dasharray="`${(status.progress * 1080.7).toFixed(1)} 1080.7`"
             />
-            <circle cx="200" cy="200" r="160" class="c-ticks" />
-            <circle cx="200" cy="200" r="160" class="c-spin" stroke-dasharray="120 885" />
-            <circle cx="200" cy="200" r="140" class="c-gold" stroke-dasharray="40 18" />
-            <circle cx="200" cy="200" r="122" class="c-inner" />
-            <g class="c-cross">
-              <line x1="200" y1="0" x2="200" y2="22" />
-              <line x1="200" y1="378" x2="200" y2="400" />
-              <line x1="0" y1="200" x2="22" y2="200" />
-              <line x1="378" y1="200" x2="400" y2="200" />
+            <circle cx="200" cy="200" r="158" class="r-gold" />
+            <circle cx="200" cy="200" r="150" class="r-gold-thin" />
+            <circle cx="200" cy="200" r="120" class="r-gem" />
+            <circle cx="200" cy="200" r="120" class="r-gem-edge" />
+            <polygon points="200,118 262,154 262,246 200,282 138,246 138,154" class="r-hex" />
+            <g class="r-dia">
+              <rect x="193" y="35" width="14" height="14" transform="rotate(45 200 42)" />
+              <rect x="193" y="351" width="14" height="14" transform="rotate(45 200 358)" />
+              <rect x="35" y="193" width="14" height="14" transform="rotate(45 42 200)" />
+              <rect x="351" y="193" width="14" height="14" transform="rotate(45 358 200)" />
             </g>
           </svg>
-          <div class="core__body">
-            <small class="core__label">STATUS · 当前阶段</small>
-            <b class="core__text">{{ status.title }}</b>
-            <span v-if="status.timer" class="core__timer">{{ status.timer }}</span>
-            <span v-if="status.sub" class="core__sub">{{ status.sub }}</span>
+          <div class="core__shine" />
+          <div class="core__txt">
+            <small>{{ status.label }}</small>
+            <b :class="{ 'is-timer': !!status.timer }">{{ status.timer || status.title }}</b>
+            <span v-if="status.sub">{{ status.sub }}</span>
           </div>
-          <span class="core__tag core__tag--tl" :class="{ ok: lcs.isConnected }"
-            >LCU · {{ lcs.isConnected ? 'LINK' : 'STANDBY' }}</span
-          >
-          <span class="core__tag core__tag--tr" :class="{ ok: tftActive }"
-            >TFT · {{ tftActive ? 'LINK' : 'IDLE' }}</span
-          >
         </div>
-
-        <!-- 情境操作 -->
-        <div class="core__actions">
-          <template v-if="phase === 'None' && lcs.isConnected">
-            <div class="act-title">// 快速开房</div>
-            <div class="act-grid">
-              <button
-                v-for="q in quick"
-                :key="q.key"
-                class="act"
-                :disabled="busy"
-                @click="createLobby(q.queueId, q.label)"
-              >
-                {{ q.label }}
-              </button>
-            </div>
-          </template>
-          <template v-else-if="phase === 'Lobby'">
-            <div class="act-grid act-grid--2">
-              <button class="act act--primary" :disabled="busy" @click="startSearch">
-                开始匹配
-              </button>
-              <button class="act" :disabled="busy" @click="leaveLobby">解散房间</button>
-            </div>
-          </template>
-          <template v-else-if="phase === 'Matchmaking'">
-            <div class="act-grid act-grid--1">
-              <button class="act act--warn" :disabled="busy" @click="cancelSearch">取消匹配</button>
-            </div>
-          </template>
-          <template v-else-if="phase === 'ChampSelect'">
-            <div class="act-grid act-grid--2">
-              <button v-if="myChamp" class="act act--primary" @click="openChampion(myChamp)">
-                {{ champName(myChamp) }} 出装
-              </button>
-              <button class="act" @click="router.replace({ name: 'ongoing-game' })">
-                双方战绩
-              </button>
-            </div>
-          </template>
-          <template v-else-if="['GameStart', 'InProgress', 'Reconnect'].includes(phase)">
-            <div class="act-grid act-grid--1">
-              <button class="act act--primary" @click="router.replace({ name: 'ongoing-game' })">
-                查看当前对局
-              </button>
-            </div>
-          </template>
-          <template v-else-if="tftActive">
-            <div class="act-grid act-grid--1">
-              <button class="act act--primary" @click="router.replace({ name: 'tft' })">
-                打开云顶阵容
-              </button>
-            </div>
-          </template>
-        </div>
-      </section>
-
-      <!-- ===== 右：播报 + 好友 ===== -->
-      <div class="deck__right">
-        <section class="panel hud log">
-          <header class="panel__head">
-            <em>03</em>HARU LOG<small class="live"><i />LIVE</small>
-          </header>
-          <div class="log__list">
-            <p v-for="(e, i) in logTail" :key="e.t + ':' + i">
-              <time>{{ formatLogTime(e.t) }}</time>
-              <span class="tag" :class="`is-${e.tone}`">{{ e.tag }}</span>
-              <span class="txt">{{ e.text }}</span>
-            </p>
-            <p class="log__idle">
-              <time>{{ clock }}</time
-              ><span class="txt teal">待命</span><i class="cursor" />
-            </p>
-          </div>
-        </section>
-
-        <section class="panel hud fr">
-          <header class="panel__head">
-            <em>04</em>FRIENDS<small>{{ friends.length ? `${friends.length} ONLINE` : '' }}</small>
-          </header>
-          <ul v-if="friends.length" class="fr__list">
-            <li v-for="f in friends" :key="f.puuid">
-              <i
-                class="dot"
-                :class="
-                  f.statusText === '游戏中'
-                    ? 'is-warn'
-                    : f.statusText === '离开'
-                      ? 'is-off'
-                      : 'is-ok'
-                "
-              />
-              <span class="fr__name"
-                ><StreamerModeMaskedText>{{ f.gameName }}</StreamerModeMaskedText></span
-              >
-              <b :class="{ gold: f.statusText === '游戏中' }">{{ f.statusText }}</b>
-            </li>
-          </ul>
-          <p v-else class="empty">{{ lcs.isConnected ? '没有在线好友' : 'NO SIGNAL' }}</p>
-        </section>
-      </div>
-    </div>
-
-    <!-- ===== 底：情报 + 系统 ===== -->
-    <div class="deck__bottom">
-      <section class="panel hud intel">
-        <header class="panel__head">
-          <em>05</em>INTEL · 本版大乱斗 TOP 5<small>{{
-            heroRank?.patch ? `国服 ${heroRank.patch}` : ''
-          }}</small>
-        </header>
-        <div v-if="top.length" class="intel__grid">
-          <button v-for="(c, i) in top" :key="c.id" class="card" @click="openChampion(c.id)">
-            <span class="card__no">0{{ i + 1 }}</span>
-            <ChampionIcon class="card__img" :champion-id="c.id" />
-            <span class="card__txt">
-              <b>{{ champName(c.id) }}</b>
-              <small>WR {{ pct(c.winRate) }}</small>
-            </span>
-            <span class="card__bar"><i :style="{ width: barWidth(c.winRate) }" /></span>
+        <div class="core__act">
+          <button v-if="phase === 'Lobby'" class="hx hx--big" :disabled="busy" @click="startSearch">
+            开始匹配
+          </button>
+          <button v-if="phase === 'Lobby'" class="hx" :disabled="busy" @click="leaveLobby">
+            解散房间
+          </button>
+          <button
+            v-else-if="phase === 'Matchmaking'"
+            class="hx hx--big hx--red"
+            :disabled="busy"
+            @click="cancelSearch"
+          >
+            取消匹配
+          </button>
+          <button
+            v-else-if="phase === 'ChampSelect' && myChamp"
+            class="hx hx--big"
+            @click="openChampion(myChamp)"
+          >
+            {{ champName(myChamp) }} 出装
+          </button>
+          <button
+            v-else-if="['GameStart', 'InProgress', 'Reconnect', 'ChampSelect'].includes(phase)"
+            class="hx hx--big"
+            @click="router.replace({ name: 'ongoing-game' })"
+          >
+            查看当前对局
+          </button>
+          <button v-else-if="tftActive" class="hx hx--big" @click="router.replace({ name: 'tft' })">
+            打开云顶阵容
           </button>
         </div>
-        <p v-else class="empty">SYNCING · 读取国服榜单中…</p>
-      </section>
+      </div>
 
-      <section class="panel hud sys">
-        <header class="panel__head">
-          <em>06</em>SYSTEM<small>v{{ as.version }}</small>
-        </header>
-        <dl class="sys__list">
-          <div>
-            <dt>在线更新</dt>
-            <dd :class="update.cls">{{ update.text }}</dd>
+      <!-- ===== 右：播报 + 好友 ===== -->
+      <div class="col col--right">
+        <section class="frame frame--grow">
+          <div class="frame__in">
+            <header class="hd">
+              HARU 播报<span class="hd__live"><i />LIVE</span>
+            </header>
+            <div class="log">
+              <p v-for="(e, i) in logTail" :key="e.t + ':' + i">
+                <time>{{ formatLogTime(e.t) }}</time>
+                <span class="log__tag" :class="`is-${e.tone}`">{{
+                  TAG_LABEL[e.tag] ?? e.tag
+                }}</span>
+                <span class="log__txt">{{ e.text }}</span>
+              </p>
+              <p>
+                <time>{{ clock }}</time
+                ><span class="log__tag is-ok">待命</span><i class="cursor" />
+              </p>
+            </div>
           </div>
-          <div v-if="update.progress !== null" class="sys__bar">
-            <i :style="{ width: `${update.progress}%` }" />
+        </section>
+        <section class="frame">
+          <div class="frame__in">
+            <header class="hd">好友 · {{ friends.length }} 在线</header>
+            <ul v-if="friends.length" class="fr">
+              <li v-for="f in friends" :key="f.puuid">
+                <i
+                  class="dot"
+                  :class="
+                    f.statusText === '游戏中'
+                      ? 'is-warn'
+                      : f.statusText === '离开'
+                        ? 'is-off'
+                        : 'is-ok'
+                  "
+                />
+                <LcuImage v-if="f.icon" :src="profileIconUri(f.icon)" class="fr__icon" />
+                <span class="fr__name"
+                  ><StreamerModeMaskedText>{{ f.gameName }}</StreamerModeMaskedText></span
+                >
+                <b :class="{ gold: f.statusText === '游戏中', dim: f.statusText === '离开' }">{{
+                  f.statusText
+                }}</b>
+              </li>
+            </ul>
+            <p v-else class="empty">{{ lcs.isConnected ? '没有在线好友' : '—' }}</p>
           </div>
-          <div>
-            <dt>大乱斗数据</dt>
-            <dd class="teal">{{ heroRank?.patch ? `SYNC ${heroRank.patch}` : '…' }}</dd>
-          </div>
-          <div>
-            <dt>语音播报</dt>
-            <dd>
-              <button class="mini" @click="cycleVoice">{{ voiceLabel }}</button>
-            </dd>
-          </div>
-        </dl>
-      </section>
+        </section>
+      </div>
     </div>
 
-    <!-- ===== 滚动数据条 ===== -->
-    <footer class="ticker">
-      <span class="ticker__tag">FEED</span>
-      <div class="ticker__track">
-        <div class="ticker__move">
-          <span v-for="(t, i) in [...tickerItems, ...tickerItems]" :key="i">{{ t }}</span>
+    <!-- ===== 底部：快速开房 + 本版前三 ===== -->
+    <div class="bottom">
+      <section>
+        <header class="hd hd--bare">
+          快速开房<small v-if="lcs.isConnected && phase !== 'None'">在主界面时可用</small>
+        </header>
+        <div class="quick">
+          <button
+            v-for="(q, i) in quick"
+            :key="q.key"
+            class="hx"
+            :class="{ 'hx--gold': i === 0 }"
+            :disabled="busy || phase !== 'None'"
+            @click="createLobby(q.queueId, q.label)"
+          >
+            {{ q.label }}
+          </button>
+          <p v-if="!quick.length" class="empty">
+            {{ lcs.isConnected ? '读取队列中…' : '连上客户端后可用' }}
+          </p>
         </div>
-      </div>
-    </footer>
+      </section>
+      <section>
+        <header class="hd hd--bare">
+          本版大乱斗 TOP 3<small>{{ heroRank?.patch ? `国服 ${heroRank.patch}` : '' }}</small>
+        </header>
+        <div class="intel">
+          <button v-for="(c, i) in top" :key="c.id" class="card" @click="openChampion(c.id)">
+            <LcuImage :src="splashUrl(c.id)" class="card__img" />
+            <em>0{{ i + 1 }}</em>
+            <div class="card__txt">
+              <b>{{ champName(c.id) }}</b>
+              <span>胜率 {{ pct(c.winRate) }}</span>
+            </div>
+            <i class="card__bar" :style="{ width: barWidth(c.winRate) }" />
+          </button>
+          <p v-if="!top.length" class="empty">读取国服榜单中…</p>
+        </div>
+      </section>
+    </div>
   </div>
 </template>
 
@@ -389,7 +378,7 @@ import { profileIconUri } from '@renderer-shared/shards/league-client/game-data-
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { useSelfUpdateStore } from '@renderer-shared/shards/self-update/store'
 import { buildBoardRows, lowSampleThreshold, topPicks } from '@shared/haru/aram-hero-board'
-import { formatLogTime } from '@shared/haru/haru-log'
+import { HARU_LOG_TAG_LABEL as TAG_LABEL, formatLogTime } from '@shared/haru/haru-log'
 import {
   HUB_AVAILABILITY,
   type HubRecord,
@@ -397,9 +386,11 @@ import {
   modeLabel,
   onlineFriends,
   quickQueues,
+  shortNumber,
   summarizeRecentGames
 } from '@shared/haru/hub'
 import { VOICE_LEVELS } from '@shared/haru/voice-cues'
+import { type PrestigeArt, shuffleArts } from '@shared/haru/prestige-arts'
 import type { AramHeroRank } from '@shared/tencent/aram-hero-rank'
 import { TENCENT_DATA_NAMESPACE } from '@shared/tencent/hextech-rank'
 import type { AvailabilityType } from '@shared/http-api-axios-helper/league-client/chat'
@@ -537,14 +528,31 @@ const status = computed(() => {
       const est = lcs.matchmaking.search.estimatedQueueTime ?? 0
       timer = mmss(t)
       progress = est > 0 ? Math.min(1, t / est) : 0.25
+      const sub = est > 0 ? `${queue}${queue ? ' · ' : ''}预计 ${mmss(est)}` : queue
+      return { tone: 'live', label: '正在寻找对局', title: '匹配中', timer, sub, progress }
     }
-    return { tone: 'live', title: LCU_PHASE_TEXT[p] ?? p, timer, sub: queue, progress }
+    return {
+      tone: 'live',
+      label: '当前阶段',
+      title: LCU_PHASE_TEXT[p] ?? p,
+      timer,
+      sub: queue,
+      progress
+    }
   }
   if (tftActive.value)
-    return { tone: 'live', title: '云顶', timer: '', sub: '云顶客户端已打开', progress: 1 }
+    return {
+      tone: 'live',
+      label: '当前阶段',
+      title: '云顶',
+      timer: '',
+      sub: '云顶客户端已打开',
+      progress: 1
+    }
   if (p === 'None')
     return {
       tone: 'idle',
+      label: '当前阶段',
       title: '待命',
       timer: '',
       sub: '在主界面 · 选个模式开房',
@@ -552,9 +560,10 @@ const status = computed(() => {
     }
   return {
     tone: 'off',
+    label: 'STANDBY',
     title: '待命',
     timer: '',
-    sub: '等候召唤师 · 点左上角 HARU 启动 WeGame',
+    sub: '等候召唤师',
     progress: 0
   }
 })
@@ -608,7 +617,7 @@ const cancelSearch = () => guard(() => lc.api.lobby.deleteSearchMatch(), '取消
 const leaveLobby = () => guard(() => lc.api.lobby.deleteLobby(), '解散房间失败')
 
 // ===== 播报 =====
-const logTail = computed(() => entries.value.slice(-9))
+const logTail = computed(() => entries.value.slice(-6))
 
 // ===== 系统 =====
 const update = computed(() => {
@@ -636,6 +645,7 @@ type FriendRow = {
   puuid: string
   gameName: string
   availability: string
+  icon?: number
   lol?: { gameStatus?: string } | null
 }
 const rawFriends = shallowRef<FriendRow[]>([])
@@ -659,7 +669,7 @@ watch(
   },
   { immediate: true }
 )
-const friends = computed(() => onlineFriends(rawFriends.value, 7))
+const friends = computed(() => onlineFriends(rawFriends.value, 5))
 
 // ===== 情报（国服榜，主进程有缓存） =====
 const heroRank = shallowRef<AramHeroRank | null>(null)
@@ -671,7 +681,7 @@ void ipc
   .catch(() => {})
 const top = computed(() => {
   const rows = buildBoardRows('tencent', [], heroRank.value?.heroes ?? []).rows
-  return topPicks(rows, lowSampleThreshold(rows.map((r) => r.pickRate)), 5)
+  return topPicks(rows, lowSampleThreshold(rows.map((r) => r.pickRate)), 3)
 })
 const barWidth = (wr: number | null | undefined) =>
   typeof wr === 'number'
@@ -680,42 +690,83 @@ const barWidth = (wr: number | null | undefined) =>
 const openChampion = (id: number) =>
   void router.replace({ name: 'aram', query: { champion: String(id) } })
 
-// ===== 滚动数据条 =====
-const tickerItems = computed(() => {
-  const out: string[] = []
-  out.push(`SYS · HARU v${as.version}`)
-  out.push(`LCU · ${lcs.isConnected ? 'LINK OK' : 'STANDBY'}`)
-  if (record.value.total)
-    out.push(`RECORD · 近 ${record.value.total} 场胜率 ${Math.round(winRate.value * 100)}%`)
-  if (top.value[0])
-    out.push(`INTEL · 本版第一 ${champName(top.value[0].id)} ${pct(top.value[0].winRate)}`)
-  if (heroRank.value?.patch) out.push(`DATA · 大乱斗数据 ${heroRank.value.patch}`)
-  if (friends.value.length) out.push(`FRIENDS · ${friends.value.length} 人在线`)
-  for (const e of entries.value.slice(-4)) out.push(`${e.tag} · ${e.text}`)
-  return out
+// ===== 1.6.67：背景臻彩轮换（只用女英雄臻彩，官方臻彩藏品原画） =====
+const arts = shallowRef<PrestigeArt[]>([])
+const bgLayers = ref<[string, string]>(['', ''])
+const bgFront = ref(0)
+const artIdx = ref(-1)
+const currentArt = shallowRef<PrestigeArt | null>(null)
+void ipc
+  .call<PrestigeArt[]>(TENCENT_DATA_NAMESPACE, 'getPrestigeArts')
+  .then((list) => {
+    if (list?.length) {
+      arts.value = shuffleArts(list)
+      void nextArt()
+    }
+  })
+  .catch(() => {})
+const preload = (url: string) =>
+  new Promise<boolean>((resolve) => {
+    const img = new Image()
+    img.onload = () => resolve(img.naturalWidth > 600)
+    img.onerror = () => resolve(false)
+    img.src = url
+  })
+const nextArt = async () => {
+  const list = arts.value
+  if (!list.length) return
+  // 最多试 5 张（个别老臻彩没有横版原画）
+  for (let k = 0; k < 5; k++) {
+    artIdx.value = (artIdx.value + 1) % list.length
+    const art = list[artIdx.value]
+    if (await preload(art.url)) {
+      const back = bgFront.value === 0 ? 1 : 0
+      const layers = [...bgLayers.value] as [string, string]
+      layers[back] = art.url
+      bgLayers.value = layers
+      bgFront.value = back
+      currentArt.value = art
+      return
+    }
+  }
+}
+useIntervalFn(() => void nextArt(), 30_000)
+const artTitle = computed(() => {
+  const a = currentArt.value
+  if (!a) return null
+  const parts = a.name.split(/\s+/).filter(Boolean)
+  const champ = lcs.gameData.champions[a.heroId]?.name ?? parts[1] ?? ''
+  const series = parts[0] ?? ''
+  const chroma = parts.slice(2).join(' ')
+  return { champ, series, chroma, heroId: a.heroId }
 })
+const splashUrl = (id: number) => `/lol-game-data/assets/v1/champion-splashes/${id}/${id}000.jpg`
 </script>
-
 <style scoped>
 .deck {
-  --c-teal: #3fd0c2;
-  --c-blue: #5cc8ff;
-  --c-gold: #d4af37;
-  --c-gold-2: #e9cf7f;
-  --c-red: #ff5d6c;
-  --c-line: rgba(92, 200, 255, 0.18);
-  --c-dim: rgba(205, 220, 235, 0.55);
+  --gold-1: #f0e6d2;
+  --gold-2: #c8aa6e;
+  --gold-3: #785a28;
+  --gold-4: #463714;
+  --hex: #0ac8b9;
+  --hex-l: #cdfafa;
+  --hex-d: #005a82;
+  --red: #e84057;
+  --grey: #a09b8c;
+  --grey-d: #5b5a56;
+  --ink: #010a13;
+  --serif: 'Source Han Serif SC', 'Noto Serif CJK SC', 'SimSun', serif;
   --mono: Consolas, 'Cascadia Mono', 'Microsoft YaHei', monospace;
   position: relative;
   height: 100%;
   overflow: hidden auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 14px 18px 0;
+  gap: 16px;
+  padding: 18px 26px 20px;
   box-sizing: border-box;
-  color: #dbe6f0;
-  background: radial-gradient(ellipse at 50% 30%, #0b1e2c 0%, #060b12 60%, #03060a 100%);
+  color: var(--gold-1);
+  background: var(--ink);
   font-family: 'Microsoft YaHei', system-ui, sans-serif;
 }
 .deck > *:not(.deck__bg) {
@@ -723,303 +774,380 @@ const tickerItems = computed(() => {
   z-index: 1;
 }
 
-/* ---- 背景：透视网格 + 扫描线 ---- */
+/* ---- 背景：臻彩原画交叉淡入 + 暗角 ---- */
 .deck__bg {
   position: absolute;
   inset: 0;
-  pointer-events: none;
   overflow: hidden;
+  pointer-events: none;
 }
-.deck__grid {
+.deck__art {
   position: absolute;
-  left: -50%;
-  right: -50%;
-  bottom: -10%;
-  height: 60%;
-  background:
-    linear-gradient(rgba(63, 208, 194, 0.16) 1px, transparent 1px) 0 0 / 60px 60px,
-    linear-gradient(90deg, rgba(63, 208, 194, 0.16) 1px, transparent 1px) 0 0 / 60px 60px;
-  transform: perspective(400px) rotateX(62deg);
-  transform-origin: 50% 0;
-  mask-image: linear-gradient(to top, #000 10%, transparent 90%);
-  animation: deck-grid 6s linear infinite;
+  inset: -2%;
+  background: center 22% / cover no-repeat;
+  opacity: 0;
+  transform: scale(1.04);
+  transition:
+    opacity 1.6s ease,
+    transform 30s linear;
 }
-@keyframes deck-grid {
-  to {
-    background-position:
-      0 60px,
-      0 0;
-  }
+.deck__art.is-front {
+  opacity: 1;
+  transform: scale(1.1);
 }
-.deck__scan {
+.deck__shade {
   position: absolute;
   inset: 0;
-  background: repeating-linear-gradient(
-    0deg,
-    rgba(255, 255, 255, 0.025) 0 1px,
-    transparent 1px 3px
-  );
-}
-.deck__scan::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 120px;
-  background: linear-gradient(transparent, rgba(92, 200, 255, 0.06), transparent);
-  animation: deck-sweep 7s linear infinite;
-}
-@keyframes deck-sweep {
-  from {
-    top: -120px;
-  }
-  to {
-    top: 100%;
-  }
+  background:
+    linear-gradient(
+      90deg,
+      rgba(1, 10, 19, 0.95) 0%,
+      rgba(1, 10, 19, 0.72) 30%,
+      rgba(1, 10, 19, 0.12) 58%,
+      rgba(1, 10, 19, 0.6) 100%
+    ),
+    linear-gradient(0deg, rgba(1, 10, 19, 0.97) 0%, rgba(1, 10, 19, 0.35) 34%, transparent 60%),
+    radial-gradient(ellipse at 50% 120%, rgba(10, 200, 185, 0.12), transparent 60%);
 }
 
-/* ---- HUD 角标（四角 L 形发光线） ---- */
-.hud {
+/* ---- 通用 ---- */
+.gold {
+  color: var(--gold-2);
+}
+.bad {
+  color: var(--red);
+}
+.good,
+.teal {
+  color: var(--hex);
+}
+.dim {
+  color: var(--grey-d) !important;
+}
+.empty {
+  margin: 10px 0;
+  font-size: 12px;
+  color: var(--grey);
+}
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--grey-d);
+}
+.dot.is-ok,
+.is-ok > .dot {
+  background: var(--hex);
+  box-shadow: 0 0 6px var(--hex);
+}
+.dot.is-warn,
+.is-warn > .dot {
+  background: var(--gold-2);
+  box-shadow: 0 0 6px var(--gold-2);
+}
+.dot.is-bad,
+.is-bad > .dot {
+  background: var(--red);
+}
+.dot.is-dim {
+  background: #4aa3df;
+}
+
+/* 金属边框面板 */
+.frame {
   position: relative;
-  border: 1px solid var(--c-line);
-  background: linear-gradient(180deg, rgba(12, 32, 48, 0.62), rgba(5, 12, 20, 0.72));
-  backdrop-filter: blur(2px);
+  padding: 2px;
+  background: linear-gradient(
+    180deg,
+    var(--gold-2),
+    var(--gold-3) 40%,
+    var(--gold-4) 62%,
+    var(--gold-2)
+  );
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.65);
+  min-width: 0;
 }
-.hud::before,
-.hud::after {
+.frame__in {
+  position: relative;
+  height: 100%;
+  padding: 0 16px 14px;
+  background: linear-gradient(180deg, rgba(9, 20, 28, 0.9), rgba(1, 10, 19, 0.93));
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.85),
+    inset 0 0 30px rgba(0, 0, 0, 0.55);
+  box-sizing: border-box;
+}
+.frame__in::before {
   content: '';
   position: absolute;
-  width: 14px;
-  height: 14px;
+  inset: 0;
   pointer-events: none;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.06), transparent 32%);
 }
-.hud::before {
-  top: -1px;
-  left: -1px;
-  border-top: 2px solid var(--c-teal);
-  border-left: 2px solid var(--c-teal);
-  box-shadow: -2px -2px 8px -2px rgba(63, 208, 194, 0.7);
+.frame--grow {
+  flex: 1;
+  min-height: 0;
 }
-.hud::after {
-  right: -1px;
-  bottom: -1px;
-  border-right: 2px solid var(--c-teal);
-  border-bottom: 2px solid var(--c-teal);
-  box-shadow: 2px 2px 8px -2px rgba(63, 208, 194, 0.7);
-}
-
-/* ---- 指挥条 ---- */
-.bar {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 16px;
-  padding: 10px 16px;
-}
-.bar__id {
+.hd {
   display: flex;
   align-items: center;
   gap: 10px;
+  margin: 0 -16px 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid rgba(200, 170, 110, 0.25);
+  font-size: 12px;
+  letter-spacing: 3px;
+  color: var(--gold-2);
+}
+.hd::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  border: 1px solid var(--gold-2);
+  background: var(--hex);
+  box-shadow: 0 0 8px var(--hex);
+}
+.hd small {
+  margin-left: auto;
+  letter-spacing: 1px;
+  color: var(--grey);
+}
+.hd--bare {
+  margin: 0 0 12px;
+  padding: 0 0 8px;
+}
+.hd__link {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--grey);
+  font-size: 12px;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+.hd__link:hover {
+  color: var(--gold-1);
+}
+.hd__live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--hex);
+}
+.hd__live i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--hex);
+  animation: deck-blink 1.4s infinite;
+}
+
+/* 海克斯按钮 */
+.hx {
+  height: 40px;
+  padding: 0 18px;
+  border: 2px solid transparent;
+  border-image: linear-gradient(180deg, var(--hex), var(--hex-d)) 1;
+  background: linear-gradient(180deg, #1e2328, #0f1519);
+  color: var(--hex-l);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  cursor: pointer;
+  box-shadow:
+    inset 0 0 12px rgba(10, 200, 185, 0.18),
+    0 0 10px rgba(10, 200, 185, 0.12);
+  transition:
+    box-shadow 0.2s,
+    color 0.2s,
+    background 0.2s;
+}
+.hx:hover:not(:disabled) {
+  color: #fff;
+  background: linear-gradient(180deg, #213238, #0f1e22);
+  box-shadow:
+    inset 0 0 18px rgba(10, 200, 185, 0.35),
+    0 0 18px rgba(10, 200, 185, 0.35);
+}
+.hx:disabled {
+  filter: grayscale(0.8);
+  opacity: 0.45;
+  cursor: default;
+}
+.hx--gold {
+  border-image: linear-gradient(180deg, var(--gold-1), var(--gold-2) 40%, var(--gold-3)) 1;
+  color: var(--gold-1);
+  box-shadow:
+    inset 0 0 14px rgba(200, 170, 110, 0.25),
+    0 0 14px rgba(200, 170, 110, 0.18);
+}
+.hx--gold:hover:not(:disabled) {
+  box-shadow:
+    inset 0 0 20px rgba(200, 170, 110, 0.4),
+    0 0 20px rgba(200, 170, 110, 0.35);
+}
+.hx--big {
+  height: 52px;
+  padding: 0 40px;
+  font-size: 17px;
+  letter-spacing: 5px;
+  background: linear-gradient(180deg, #1e3a3f, #0a1d22);
+  text-shadow: 0 0 10px var(--hex);
+}
+.hx--red {
+  border-image: linear-gradient(180deg, var(--red), #5a0f1a) 1;
+  background: linear-gradient(180deg, #3a1418, #1a0a0c);
+  color: #ffd6d6;
+  text-shadow: 0 0 10px var(--red);
+  box-shadow: inset 0 0 14px rgba(232, 64, 87, 0.25);
+}
+
+/* ---- 顶部 ---- */
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   min-width: 0;
 }
-.bar__avatar {
+.who__avatar {
   position: relative;
   flex-shrink: 0;
-}
-.bar__icon {
-  display: block;
-  width: 38px;
-  height: 38px;
-  border: 1px solid rgba(212, 175, 55, 0.7);
-  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
-}
-.bar__icon--empty {
-  display: grid;
-  place-items: center;
-  color: var(--c-dim);
-  background: rgba(255, 255, 255, 0.04);
-}
-.bar__led {
-  position: absolute;
-  right: -3px;
-  bottom: -3px;
-  width: 9px;
-  height: 9px;
+  width: 60px;
+  height: 60px;
+  padding: 3px;
   border-radius: 50%;
-  border: 2px solid #060b12;
-  background: #555;
+  background: conic-gradient(
+    var(--gold-1),
+    var(--gold-3),
+    var(--gold-2),
+    var(--gold-4),
+    var(--gold-1)
+  );
+  box-shadow: 0 4px 12px #000;
 }
-.bar__who {
-  display: flex;
-  flex-direction: column;
+.who__icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.who__icon--empty {
+  background: #1e2328;
+}
+.who__lv {
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  transform: translateX(-50%);
+  padding: 0 6px;
+  border: 1px solid var(--gold-3);
+  background: var(--ink);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.who__body {
   min-width: 0;
 }
-.bar__who b {
-  font-size: 14px;
+.who__name {
+  font-family: var(--serif);
+  font-size: 21px;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.bar__who small {
-  font-family: var(--mono);
-  font-size: 11px;
-  color: var(--c-dim);
-}
-.bar__status {
-  position: relative;
+.who__name small {
   margin-left: 6px;
-}
-.bar__title {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-.bar__title small {
   font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 2px;
-  color: var(--c-dim);
-}
-.bar__title small b {
-  color: var(--c-teal);
+  font-size: 13px;
   font-weight: 400;
+  color: var(--gold-2);
 }
-.glitch {
+.who__hint {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--grey);
+}
+.who__status {
   position: relative;
-  font-family: var(--mono);
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 5px;
-  color: #eaf6ff;
-  text-shadow: 0 0 10px rgba(92, 200, 255, 0.6);
-}
-.glitch::before,
-.glitch::after {
-  content: attr(data-text);
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  opacity: 0.7;
-}
-.glitch::before {
-  color: var(--c-teal);
-  clip-path: inset(0 0 60% 0);
-  animation: deck-glitch 5s steps(1) infinite;
-}
-.glitch::after {
-  color: var(--c-red);
-  clip-path: inset(55% 0 0 0);
-  animation: deck-glitch 5s steps(1) infinite reverse;
-}
-@keyframes deck-glitch {
-  0%,
-  92%,
-  100% {
-    transform: none;
-  }
-  93% {
-    transform: translate(-2px, 0);
-  }
-  95% {
-    transform: translate(2px, 0);
-  }
-  97% {
-    transform: translate(-1px, 0);
-  }
-}
-.bar__toggles {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
   gap: 8px;
+  margin-top: 4px;
 }
-.tog {
+.avail {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
+  height: 22px;
   padding: 0 10px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--c-dim);
-  font-size: 12px;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-.tog i {
-  width: 7px;
-  height: 7px;
-  background: #4b5563;
-  transform: rotate(45deg);
-}
-.tog.is-on {
-  border-color: rgba(63, 208, 194, 0.55);
-  background: rgba(63, 208, 194, 0.1);
-  color: #dffbf7;
-  box-shadow: inset 0 0 10px rgba(63, 208, 194, 0.15);
-}
-.tog.is-on i {
-  background: var(--c-teal);
-  box-shadow: 0 0 6px var(--c-teal);
-}
-
-.chip-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 24px;
-  padding: 0 10px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(255, 255, 255, 0.04);
-  color: #dbe6f0;
+  border: 1px solid rgba(10, 200, 185, 0.7);
+  background: rgba(10, 200, 185, 0.08);
+  color: var(--hex-l);
   font-size: 12px;
   cursor: pointer;
 }
-.dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #6b7280;
-  flex-shrink: 0;
+.avail.is-warn {
+  border-color: rgba(200, 170, 110, 0.7);
+  background: rgba(200, 170, 110, 0.08);
+  color: var(--gold-1);
 }
-.is-ok .dot,
-.dot.is-ok,
-.bar__led.is-ok {
-  background: var(--c-teal);
-  box-shadow: 0 0 6px var(--c-teal);
+.avail.is-bad {
+  border-color: rgba(232, 64, 87, 0.7);
+  background: rgba(232, 64, 87, 0.08);
+  color: #ffd6d6;
 }
-.is-warn .dot,
-.dot.is-warn,
-.bar__led.is-warn {
-  background: var(--c-gold);
-  box-shadow: 0 0 6px var(--c-gold);
+.avail.is-off,
+.avail.is-dim {
+  border-color: rgba(160, 155, 140, 0.5);
+  background: rgba(160, 155, 140, 0.06);
+  color: var(--grey);
 }
-.is-bad .dot,
-.dot.is-bad,
-.bar__led.is-bad {
-  background: var(--c-red);
+.sig {
+  max-width: 260px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--grey);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
 }
-.dot.is-dim,
-.bar__led.is-dim {
-  background: var(--c-blue);
+.sig:hover {
+  color: var(--gold-1);
 }
 .pop {
   position: absolute;
-  z-index: 20;
-  top: calc(100% + 6px);
+  z-index: 30;
+  top: calc(100% + 8px);
   left: 0;
-  width: 220px;
+  width: 230px;
   padding: 6px;
-  border: 1px solid rgba(63, 208, 194, 0.4);
-  background: rgba(5, 12, 20, 0.97);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+  border: 1px solid var(--gold-3);
+  background: rgba(1, 10, 19, 0.98);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.7);
 }
 .pop__title {
   padding: 6px 8px 3px;
-  font-family: var(--mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 2px;
-  color: rgba(92, 200, 255, 0.7);
+  color: var(--gold-2);
 }
 .pop__item {
   display: flex;
@@ -1030,15 +1158,15 @@ const tickerItems = computed(() => {
   border: 0;
   border-left: 2px solid transparent;
   background: transparent;
-  color: #dbe6f0;
+  color: var(--gold-1);
   font-size: 12px;
   text-align: left;
   cursor: pointer;
 }
 .pop__item:hover,
 .pop__item.is-on {
-  border-left-color: var(--c-teal);
-  background: rgba(63, 208, 194, 0.1);
+  border-left-color: var(--hex);
+  background: rgba(10, 200, 185, 0.1);
 }
 .pop__msg {
   display: flex;
@@ -1048,521 +1176,422 @@ const tickerItems = computed(() => {
 .pop__msg input {
   flex: 1;
   min-width: 0;
-  height: 26px;
+  height: 28px;
   padding: 0 8px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(255, 255, 255, 0.04);
-  color: #fff;
+  border: 1px solid var(--gold-4);
+  background: #0a141c;
+  color: var(--gold-1);
   font-size: 12px;
   outline: 0;
 }
 .pop__msg input:focus {
-  border-color: rgba(63, 208, 194, 0.6);
+  border-color: var(--hex);
 }
-.pop__msg button,
-.mini {
-  height: 26px;
+.pop__msg button {
+  height: 28px;
   padding: 0 10px;
-  border: 1px solid rgba(212, 175, 55, 0.55);
-  background: rgba(212, 175, 55, 0.12);
-  color: var(--c-gold-2);
+  border: 1px solid var(--gold-2);
+  background: rgba(200, 170, 110, 0.12);
+  color: var(--gold-1);
   font-size: 12px;
   cursor: pointer;
 }
-.mini {
-  height: 22px;
-}
-
-/* ---- 主体三栏 ---- */
-.deck__main {
-  display: grid;
-  grid-template-columns: minmax(260px, 1fr) minmax(360px, 1.3fr) minmax(260px, 1fr);
-  gap: 12px;
-  flex: 1;
-  min-height: 0;
-}
-.deck__right {
+.top__right {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-.panel {
-  padding: 12px 14px;
-  min-width: 0;
-}
-.panel__head {
-  display: flex;
-  align-items: baseline;
+  align-items: flex-end;
   gap: 8px;
-  margin-bottom: 10px;
-  padding-bottom: 7px;
-  border-bottom: 1px solid rgba(92, 200, 255, 0.12);
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 3px;
-  color: var(--c-blue);
 }
-.panel__head em {
-  font-style: normal;
-  padding: 0 5px;
-  background: rgba(212, 175, 55, 0.15);
-  color: var(--c-gold);
-  letter-spacing: 1px;
+.toggles {
+  display: flex;
+  gap: 18px;
 }
-.panel__head small {
-  margin-left: auto;
-  letter-spacing: 1px;
-  color: var(--c-dim);
-}
-.live {
+.tg {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  color: var(--c-teal) !important;
-}
-.live i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--c-teal);
-  animation: deck-blink 1.2s infinite;
-}
-.empty {
-  margin: 10px 0;
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 1px;
-  color: var(--c-dim);
-}
-.link {
-  margin-top: 8px;
+  gap: 8px;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--c-blue);
+  color: var(--grey);
   font-size: 12px;
   cursor: pointer;
 }
-.link:hover {
-  color: #fff;
+.tg__t {
+  position: relative;
+  width: 38px;
+  height: 20px;
+  border: 1px solid var(--gold-3);
+  border-radius: 10px;
+  background: linear-gradient(180deg, var(--ink), #1e2328);
+  box-shadow: inset 0 2px 4px #000;
+  transition: all 0.2s;
 }
-.good,
-.teal {
-  color: var(--c-teal);
+.tg__t::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, var(--gold-1), var(--gold-3));
+  transition: all 0.2s;
 }
-.bad {
-  color: var(--c-red);
+.tg.is-on {
+  color: var(--gold-1);
 }
-.gold {
-  color: var(--c-gold-2);
+.tg.is-on .tg__t {
+  border-color: var(--hex);
+  background: linear-gradient(180deg, #005a5a, #0a3a3f);
+}
+.tg.is-on .tg__t::after {
+  left: 20px;
+  background: radial-gradient(circle at 40% 35%, var(--hex-l), var(--hex));
+  box-shadow: 0 0 8px var(--hex);
+}
+.sysline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--grey);
+  text-shadow: 0 1px 3px #000;
+}
+.sysline__voice {
+  padding: 1px 8px;
+  border: 1px solid var(--gold-4);
+  background: rgba(1, 10, 19, 0.6);
+  color: var(--gold-2);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+/* ---- 主体 ---- */
+.main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(330px, 400px) minmax(300px, 1fr) minmax(300px, 372px);
+  gap: 22px;
+}
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.col--core {
+  align-items: center;
+  justify-content: center;
+}
+
+.title {
+  display: flex;
+  flex-direction: column;
+  min-height: 132px;
+  justify-content: flex-end;
+}
+.title small {
+  font-size: 12px;
+  letter-spacing: 4px;
+  color: var(--gold-2);
+  text-shadow: 0 2px 6px #000;
+}
+.title b {
+  font-family: var(--serif);
+  font-size: 60px;
+  font-weight: 900;
+  line-height: 1.08;
+  letter-spacing: 4px;
+  color: var(--gold-1);
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.85);
+}
+.title span {
+  font-size: 12px;
+  letter-spacing: 3px;
+  color: var(--grey);
 }
 
 /* 战绩 */
-.rec__top {
+.rec {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 18px;
 }
-.ring {
+.wr {
+  --p: 0deg;
   position: relative;
-  width: 104px;
-  height: 104px;
   flex-shrink: 0;
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+  background: conic-gradient(var(--hex) 0 var(--p), #1e2328 var(--p));
+  box-shadow: 0 0 18px rgba(10, 200, 185, 0.22);
 }
-.ring svg {
+.wr.bad {
+  background: conic-gradient(var(--red) 0 var(--p), #1e2328 var(--p));
+  box-shadow: 0 0 18px rgba(232, 64, 87, 0.2);
+}
+.wr__in {
+  position: absolute;
+  inset: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #0a2a30, var(--ink));
+  box-shadow: inset 0 0 0 2px var(--gold-3);
+}
+.wr__in b {
+  font-family: var(--serif);
+  font-size: 30px;
+  color: var(--hex-l);
+  text-shadow: 0 0 10px var(--hex);
+}
+.wr.bad .wr__in b {
+  color: #ffd6d6;
+  text-shadow: 0 0 10px var(--red);
+}
+.wr__in b i {
+  font-style: normal;
+  font-size: 14px;
+}
+.wr__in small {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--grey);
+}
+.rec__stats {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 8px;
+  margin: 0;
+}
+.rec__stats dt {
+  font-size: 11px;
+  color: var(--grey);
+}
+.rec__stats dd {
+  margin: 2px 0 0;
+  font-family: var(--serif);
+  font-size: 21px;
+  white-space: nowrap;
+}
+.rec__stats dd i {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--gold-2);
+}
+.sub {
+  margin: 14px 0 6px;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--gold-2);
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 5px;
+}
+.tile {
+  position: relative;
+  border: 1px solid var(--gold-3);
+}
+.tile__img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.tile.l .tile__img {
+  filter: grayscale(0.85) brightness(0.55);
+}
+.tile::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 2px;
+}
+.tile.w::after {
+  background: var(--hex);
+  box-shadow: 0 0 6px var(--hex);
+}
+.tile.l::after {
+  background: var(--red);
+}
+.main-champ {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 7px 10px;
+  border: 1px solid var(--gold-4);
+  background: linear-gradient(90deg, rgba(200, 170, 110, 0.12), transparent);
+  font-size: 12px;
+  color: var(--grey);
+}
+.main-champ__img {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--gold-3);
+}
+.main-champ b {
+  margin-left: 4px;
+  color: var(--gold-1);
+}
+.main-champ em {
+  margin-left: auto;
+  font-style: normal;
+  font-family: var(--mono);
+}
+
+/* 水晶核心 */
+.core {
+  position: relative;
+  width: min(100%, 360px);
+  aspect-ratio: 1;
+}
+.core__svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  transform: rotate(-90deg);
+  overflow: visible;
 }
-.ring circle {
+.core__svg circle,
+.core__svg polygon {
   fill: none;
 }
-.ring__bg {
-  stroke: rgba(255, 255, 255, 0.06);
-  stroke-width: 8;
+.r-ticks {
+  stroke: rgba(240, 230, 210, 0.5);
+  stroke-width: 7;
+  stroke-dasharray: 1.5 14.1;
 }
-.ring__ticks {
-  stroke: rgba(92, 200, 255, 0.25);
+.r-track {
+  stroke: rgba(10, 200, 185, 0.12);
+  stroke-width: 5;
+}
+.r-prog {
+  stroke: var(--hex);
+  stroke-width: 5;
+  transform: rotate(-90deg);
+  transform-origin: 200px 200px;
+  filter: drop-shadow(0 0 6px var(--hex));
+  transition: stroke-dasharray 0.8s;
+}
+.r-gold {
+  stroke: url(#hxGold);
   stroke-width: 14;
-  stroke-dasharray: 1 7.25;
-  opacity: 0.6;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.8));
 }
-.ring__fg {
-  stroke-width: 8;
-  stroke-linecap: butt;
-  transition: stroke-dasharray 0.6s;
+.r-gold-thin {
+  stroke: rgba(70, 55, 20, 0.9);
+  stroke-width: 2;
 }
-.ring__fg.good {
-  stroke: var(--c-teal);
-  filter: drop-shadow(0 0 5px rgba(63, 208, 194, 0.8));
+.r-gem {
+  fill: url(#hxGem) !important;
+  filter: drop-shadow(0 0 30px rgba(10, 200, 185, 0.35));
 }
-.ring__fg.bad {
-  stroke: var(--c-red);
-  filter: drop-shadow(0 0 5px rgba(255, 93, 108, 0.7));
+.r-gem-edge {
+  stroke: rgba(200, 170, 110, 0.55);
+  stroke-width: 1.5;
 }
-.ring__txt {
+.r-hex {
+  stroke: rgba(205, 250, 250, 0.22);
+  stroke-width: 1.5;
+  fill: rgba(10, 200, 185, 0.05) !important;
+  transform-origin: 200px 200px;
+  animation: deck-spin 40s linear infinite;
+}
+.r-dia rect {
+  fill: url(#hxGold);
+  filter: drop-shadow(0 0 5px rgba(240, 230, 210, 0.6));
+}
+.is-off .r-gem {
+  filter: none;
+  opacity: 0.7;
+}
+.core__shine {
+  position: absolute;
+  inset: 20%;
+  border-radius: 50%;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.18), transparent 38%);
+  pointer-events: none;
+}
+.core__txt {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-}
-.ring__txt b {
-  font-family: var(--mono);
-  font-size: 28px;
-  line-height: 1;
-}
-.ring__txt b i {
-  font-style: normal;
-  font-size: 13px;
-}
-.ring__txt small {
-  margin-top: 3px;
-  font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 2px;
-  color: var(--c-dim);
-}
-.stats {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-}
-.stats div {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  padding-bottom: 6px;
-  border-bottom: 1px dashed rgba(255, 255, 255, 0.07);
-}
-.stats dt {
-  font-size: 12px;
-  color: var(--c-dim);
-}
-.stats dd {
-  margin: 0;
-  font-family: var(--mono);
-  font-size: 15px;
-  font-weight: 700;
-}
-.stats dd i {
-  font-style: normal;
-  font-size: 10px;
-  color: var(--c-dim);
-  margin: 0 3px 0 1px;
-}
-.rec__label {
-  margin: 12px 0 6px;
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 2px;
-  color: var(--c-dim);
-}
-.rec__tiles {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-}
-.tile {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding-bottom: 3px;
-  border-bottom: 2px solid;
-}
-.tile.w {
-  border-color: var(--c-teal);
-}
-.tile.l {
-  border-color: var(--c-red);
-}
-.tile__img {
-  width: 100%;
-  max-width: 42px;
-  aspect-ratio: 1;
-  height: auto;
-  border-radius: 3px;
-}
-.tile.l .tile__img {
-  filter: saturate(0.45) brightness(0.8);
-}
-.tile span {
-  font-family: var(--mono);
-  font-size: 10px;
-  color: var(--c-dim);
-  white-space: nowrap;
-}
-.rec__main {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 12px;
-  padding: 8px 10px;
-  border: 1px solid rgba(212, 175, 55, 0.3);
-  background: linear-gradient(90deg, rgba(212, 175, 55, 0.1), transparent);
-}
-.rec__main-img {
-  width: 34px;
-  height: 34px;
-  border-radius: 4px;
-}
-.rec__main div {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.rec__main small {
-  font-size: 10px;
-  color: var(--c-dim);
-}
-.rec__main b {
-  font-size: 13px;
-  color: var(--c-gold-2);
-}
-.rec__main > span {
-  margin-left: auto;
-  font-family: var(--mono);
-  font-size: 12px;
-  color: var(--c-dim);
-}
-
-/* 核心 */
-.core {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
-}
-.core__stage {
-  position: relative;
-  width: min(100%, 380px);
-  aspect-ratio: 1;
-  display: grid;
-  place-items: center;
-}
-.core__radar {
-  position: absolute;
-  inset: 18%;
-  border-radius: 50%;
-  background: conic-gradient(
-    from 0deg,
-    rgba(63, 208, 194, 0.35),
-    transparent 70deg,
-    transparent 360deg
-  );
-  mask-image: radial-gradient(circle, transparent 38%, #000 40%);
-  animation: deck-spin 4s linear infinite;
-  opacity: 0.55;
-}
-.is-off .core__radar {
-  opacity: 0.12;
-  animation-duration: 12s;
-}
-.core__ring {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.core__ring circle,
-.core__ring line {
-  fill: none;
-}
-.c-dots {
-  stroke: rgba(92, 200, 255, 0.3);
-  stroke-dasharray: 1 6;
-}
-.c-thin {
-  stroke: rgba(92, 200, 255, 0.15);
-  stroke-width: 6;
-}
-.c-progress {
-  stroke: url(#hubArc);
-  stroke-width: 6;
-  transform: rotate(-90deg);
-  transform-origin: 200px 200px;
-  filter: drop-shadow(0 0 6px rgba(63, 208, 194, 0.8));
-  transition: stroke-dasharray 0.8s;
-}
-.c-ticks {
-  stroke: rgba(92, 200, 255, 0.35);
-  stroke-width: 12;
-  stroke-dasharray: 1.5 6.9;
-}
-.c-spin {
-  stroke: var(--c-teal);
-  stroke-width: 12;
-  opacity: 0.55;
-  transform-origin: 200px 200px;
-  animation: deck-spin 8s linear infinite;
-}
-.c-gold {
-  stroke: rgba(212, 175, 55, 0.5);
-  stroke-width: 2;
-  transform-origin: 200px 200px;
-  animation: deck-spin 20s linear infinite reverse;
-}
-.c-inner {
-  stroke: rgba(92, 200, 255, 0.2);
-  fill: rgba(5, 15, 25, 0.6) !important;
-}
-.c-cross line {
-  stroke: var(--c-blue);
-  stroke-width: 2;
-}
-@keyframes deck-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.core__body {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  max-width: 220px;
+  gap: 4px;
   text-align: center;
 }
-.core__label {
-  font-family: var(--mono);
-  font-size: 10px;
+.core__txt small {
+  font-size: 11px;
   letter-spacing: 4px;
-  color: rgba(92, 200, 255, 0.75);
+  color: var(--grey);
 }
-.core__text {
+.core__txt b {
+  font-family: var(--serif);
   font-size: 40px;
-  letter-spacing: 8px;
-  color: #f4f9ff;
-  text-shadow:
-    0 0 12px rgba(92, 200, 255, 0.6),
-    0 0 30px rgba(63, 208, 194, 0.3);
+  font-weight: 900;
+  letter-spacing: 6px;
+  color: var(--gold-1);
+  text-shadow: 0 0 18px rgba(10, 200, 185, 0.65);
 }
-.core__timer {
-  font-family: var(--mono);
-  font-size: 26px;
-  color: var(--c-teal);
-  text-shadow: 0 0 10px rgba(63, 208, 194, 0.7);
+.core__txt b.is-timer {
+  font-size: 46px;
 }
-.core__sub {
-  padding: 3px 10px;
-  border-top: 1px solid rgba(212, 175, 55, 0.35);
-  border-bottom: 1px solid rgba(212, 175, 55, 0.35);
+.core__txt span {
+  max-width: 200px;
   font-size: 12px;
-  color: var(--c-gold-2);
+  color: var(--hex-l);
 }
-.core__tag {
-  position: absolute;
-  top: 4px;
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 2px;
-  color: var(--c-dim);
-}
-.core__tag.ok {
-  color: var(--c-gold);
-}
-.core__tag--tl {
-  left: 0;
-}
-.core__tag--tr {
-  right: 0;
-}
-.core__actions {
-  width: 100%;
-  max-width: 420px;
-  margin-top: 6px;
-}
-.act-title {
-  margin-bottom: 6px;
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 2px;
-  color: rgba(92, 200, 255, 0.7);
-  text-align: center;
-}
-.act-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: 6px;
-}
-.act-grid--1 {
-  grid-template-columns: 1fr;
-}
-.act-grid--2 {
-  grid-template-columns: 1fr 1fr;
-}
-.act {
-  height: 32px;
-  border: 1px solid rgba(92, 200, 255, 0.3);
-  background: rgba(92, 200, 255, 0.06);
-  color: #dbe6f0;
-  font-size: 12px;
-  cursor: pointer;
-  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
-  transition: all 0.15s;
-}
-.act:hover:not(:disabled) {
-  border-color: var(--c-teal);
-  background: rgba(63, 208, 194, 0.15);
-  color: #fff;
-}
-.act:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.act--primary {
-  border-color: rgba(63, 208, 194, 0.6);
-  background: linear-gradient(90deg, rgba(63, 208, 194, 0.25), rgba(92, 200, 255, 0.12));
-  color: #eafffb;
-  font-weight: 700;
-}
-.act--warn {
-  border-color: rgba(255, 93, 108, 0.5);
-  background: rgba(255, 93, 108, 0.1);
+.core__act {
+  display: flex;
+  gap: 10px;
+  min-height: 52px;
 }
 
 /* 播报 */
 .log {
-  flex: 1;
-  min-height: 0;
-}
-.log__list {
   font-family: var(--mono);
-  font-size: 12px;
-  line-height: 1.85;
+  font-size: 12.5px;
+  line-height: 2;
 }
-.log__list p {
+.log p {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   margin: 0;
   min-width: 0;
 }
-.log__list time {
+.log time {
   flex-shrink: 0;
-  color: rgba(92, 200, 255, 0.45);
+  color: var(--grey-d);
 }
-.tag {
+.log__tag {
   flex-shrink: 0;
-  min-width: 52px;
-  color: #8a94a6;
+  color: var(--grey);
 }
-.tag.is-ok {
-  color: var(--c-teal);
+.log__tag.is-ok {
+  color: var(--hex);
 }
-.tag.is-warn {
-  color: var(--c-gold);
+.log__tag.is-warn {
+  color: var(--gold-2);
 }
-.tag.is-bad {
-  color: var(--c-red);
+.log__tag.is-bad {
+  color: var(--red);
 }
-.log__list .txt {
+.log__txt {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1571,29 +1600,33 @@ const tickerItems = computed(() => {
 .cursor {
   width: 7px;
   height: 13px;
-  margin-top: 5px;
-  background: var(--c-teal);
+  margin-top: 7px;
+  background: var(--hex);
+  box-shadow: 0 0 6px var(--hex);
   animation: deck-blink 1s steps(2) infinite;
-}
-@keyframes deck-blink {
-  50% {
-    opacity: 0;
-  }
 }
 
 /* 好友 */
-.fr__list {
+.fr {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 13px;
 }
-.fr__list li {
+.fr li {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 0;
-  border-bottom: 1px dashed rgba(255, 255, 255, 0.05);
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(200, 170, 110, 0.12);
+  font-size: 13px;
+}
+.fr li:last-child {
+  border-bottom: 0;
+}
+.fr__icon {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--gold-3);
 }
 .fr__name {
   flex: 1;
@@ -1602,201 +1635,133 @@ const tickerItems = computed(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.fr__list b {
+.fr b {
   font-size: 12px;
-  font-weight: 500;
-  color: var(--c-teal);
+  font-weight: 400;
+  color: var(--hex);
 }
-.fr__list b.gold {
-  color: var(--c-gold-2);
+.fr b.gold {
+  color: var(--gold-2);
 }
 
-/* 底部 */
-.deck__bottom {
+/* ---- 底部 ---- */
+.bottom {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(220px, 1fr);
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 22px;
 }
-.intel__grid {
+.quick {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.intel {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
 }
 .card {
   position: relative;
-  display: grid;
-  grid-template-columns: 40px 1fr;
-  row-gap: 8px;
-  column-gap: 8px;
-  padding: 9px 10px;
-  border: 1px solid rgba(92, 200, 255, 0.18);
-  background: rgba(10, 28, 44, 0.55);
+  height: 96px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--gold-4);
+  background: #0a141c;
   color: inherit;
   text-align: left;
   cursor: pointer;
-  overflow: hidden;
-  transition: all 0.15s;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.card:hover {
+  border-color: var(--gold-2);
+  box-shadow: 0 0 16px rgba(200, 170, 110, 0.25);
+}
+.card__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 22%;
+  filter: brightness(0.72);
+  transition: transform 0.6s;
+}
+.card:hover .card__img {
+  transform: scale(1.06);
 }
 .card::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    110deg,
-    transparent 40%,
-    rgba(255, 255, 255, 0.08) 50%,
-    transparent 60%
-  );
-  transform: translateX(-100%);
-  transition: transform 0.5s;
+  background: linear-gradient(0deg, rgba(1, 10, 19, 0.95), transparent 70%);
 }
-.card:hover {
-  border-color: rgba(212, 175, 55, 0.65);
-  box-shadow: 0 0 14px rgba(212, 175, 55, 0.15);
-}
-.card:hover::after {
-  transform: translateX(100%);
-}
-.card__no {
+.card em {
   position: absolute;
-  top: 4px;
+  z-index: 1;
+  top: 2px;
   right: 8px;
-  font-family: var(--mono);
-  font-size: 18px;
-  color: rgba(212, 175, 55, 0.35);
-}
-.card__img {
-  width: 40px;
-  height: 40px;
-  border: 1px solid rgba(212, 175, 55, 0.5);
-  border-radius: 4px;
+  font-style: normal;
+  font-family: var(--serif);
+  font-size: 26px;
+  color: rgba(240, 230, 210, 0.78);
+  text-shadow: 0 2px 4px #000;
 }
 .card__txt {
+  position: absolute;
+  z-index: 1;
+  left: 10px;
+  bottom: 9px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  min-width: 0;
 }
 .card__txt b {
-  font-size: 13px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 15px;
 }
-.card__txt small {
-  font-family: var(--mono);
-  font-size: 11px;
-  color: var(--c-teal);
+.card__txt span {
+  font-size: 12px;
+  color: var(--hex);
 }
 .card__bar {
-  grid-column: 1 / -1;
-  height: 3px;
-  background: rgba(255, 255, 255, 0.07);
-}
-.card__bar i {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, var(--c-gold), var(--c-gold-2));
-  box-shadow: 0 0 6px rgba(212, 175, 55, 0.6);
-}
-.sys__list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-}
-.sys__list > div {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-}
-.sys__list dt {
-  color: var(--c-dim);
-}
-.sys__list dd {
-  margin: 0;
-  font-family: var(--mono);
-}
-.sys__bar {
-  height: 5px;
-  background: repeating-linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.07) 0 12px,
-    transparent 12px 15px
-  ) !important;
-}
-.sys__bar i {
-  display: block;
-  height: 100%;
-  background: repeating-linear-gradient(90deg, var(--c-teal) 0 12px, transparent 12px 15px);
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--gold-3), var(--gold-1));
 }
 
-/* 滚动数据条 */
-.ticker {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 28px;
-  margin: 0 -18px;
-  padding: 0 18px;
-  border-top: 1px solid rgba(92, 200, 255, 0.15);
-  background: rgba(3, 8, 14, 0.85);
-  font-family: var(--mono);
-  font-size: 11px;
-  flex-shrink: 0;
-}
-.ticker__tag {
-  padding: 1px 6px;
-  background: var(--c-teal);
-  color: #031012;
-  font-weight: 700;
-  letter-spacing: 2px;
-}
-.ticker__track {
-  flex: 1;
-  overflow: hidden;
-  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
-}
-.ticker__move {
-  display: inline-flex;
-  gap: 40px;
-  white-space: nowrap;
-  color: var(--c-dim);
-  animation: deck-ticker 40s linear infinite;
-}
-.ticker__move span::before {
-  content: '◆ ';
-  color: var(--c-gold);
-}
-@keyframes deck-ticker {
+@keyframes deck-spin {
   to {
-    transform: translateX(-50%);
+    transform: rotate(360deg);
+  }
+}
+@keyframes deck-blink {
+  50% {
+    opacity: 0;
   }
 }
 
-@media (max-width: 1150px) {
-  .deck__main {
-    grid-template-columns: 1fr 1fr;
+@media (max-width: 1180px) {
+  .main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
-  .core {
+  .col--core {
     grid-column: 1 / -1;
     order: -1;
   }
-  .core__stage {
-    width: min(100%, 320px);
+  .core {
+    width: min(100%, 300px);
   }
-  .bar {
-    grid-template-columns: 1fr auto;
+  .title {
+    min-height: 0;
   }
-  .bar__title {
-    display: none;
+  .title b {
+    font-size: 40px;
   }
-  .deck__bottom {
+  .bottom {
     grid-template-columns: 1fr;
-  }
-  .intel__grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1804,6 +1769,7 @@ const tickerItems = computed(() => {
   .deck *::before,
   .deck *::after {
     animation: none !important;
+    transition: none !important;
   }
 }
 </style>

@@ -37,11 +37,16 @@ export function stepChimeGate(
   const minOffline = opts.minOfflineMs ?? CHIME_MIN_OFFLINE_MS
   if (connected === gate.connected) return { gate, play: false }
   if (!connected) return { gate: { ...gate, connected: false, lastDropAt: now }, play: false }
-  const briefDrop = gate.lastDropAt != null && now - gate.lastDropAt < minOffline && gate.lastPlayedAt != null
+  const briefDrop =
+    gate.lastDropAt != null && now - gate.lastDropAt < minOffline && gate.lastPlayedAt != null
   const tooSoon = gate.lastPlayedAt != null && now - gate.lastPlayedAt < minGap
   const play = !briefDrop && !tooSoon
   return {
-    gate: { connected: true, lastDropAt: gate.lastDropAt, lastPlayedAt: play ? now : gate.lastPlayedAt },
+    gate: {
+      connected: true,
+      lastDropAt: gate.lastDropAt,
+      lastPlayedAt: play ? now : gate.lastPlayedAt
+    },
     play
   }
 }

@@ -1,18 +1,11 @@
 import { IAkariShardInitDispose, Shard } from '@shared/akari-shard'
+import { PRESTIGE_LIST_URL, type PrestigeArt, parsePrestigeList } from '@shared/haru/prestige-arts'
 import {
   type AramHeroRank,
   TENCENT_ARAM_HERO_RANK_URL,
   parseAramHeroRank,
   recentStatDates
 } from '@shared/tencent/aram-hero-rank'
-import {
-  TENCENT_DATA_NAMESPACE,
-  TENCENT_HEXTECH_RANK_URL,
-  type TencentHextechRank,
-  HEXTECH_PARSE_VERSION,
-  mergeHexAugments,
-  parseTencentHextechRank
-} from '@shared/tencent/hextech-rank'
 import {
   HEX_HERO_AUGMENTS_URL,
   HEX_HERO_RANK_URL,
@@ -21,6 +14,14 @@ import {
   parseHexHeroRank,
   parseVersionNames
 } from '@shared/tencent/hex-station'
+import {
+  HEXTECH_PARSE_VERSION,
+  TENCENT_DATA_NAMESPACE,
+  TENCENT_HEXTECH_RANK_URL,
+  type TencentHextechRank,
+  mergeHexAugments,
+  parseTencentHextechRank
+} from '@shared/tencent/hextech-rank'
 import { app } from 'electron'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -110,13 +111,20 @@ export class TencentDataMain implements IAkariShardInitDispose {
     )
     await this._tftMeta.init()
     const meta = this._tftMeta
-    this._ipc.onCall(TencentDataMain.id, 'getTftMeta', (_, force?: boolean) => meta.getMeta(!!force))
+    this._ipc.onCall(TencentDataMain.id, 'getTftMeta', (_, force?: boolean) =>
+      meta.getMeta(!!force)
+    )
     this._ipc.onCall(TencentDataMain.id, 'peekTftMeta', () => meta.peekMeta())
-    this._ipc.onCall(TencentDataMain.id, 'getTftMetaDetail', (_, key: string, params: Record<string, string>) =>
-      meta.getDetail(String(key), params ?? {})
+    this._ipc.onCall(
+      TencentDataMain.id,
+      'getTftMetaDetail',
+      (_, key: string, params: Record<string, string>) => meta.getDetail(String(key), params ?? {})
     )
     this._ipc.onCall(TencentDataMain.id, 'getTftAugmentRank', (_, tier: string, force?: boolean) =>
-      meta.getAugmentRank((['0', '1', '255'].includes(tier) ? tier : '0') as '0' | '1' | '255', !!force)
+      meta.getAugmentRank(
+        (['0', '1', '255'].includes(tier) ? tier : '0') as '0' | '1' | '255',
+        !!force
+      )
     )
     this._ipc.onCall(TencentDataMain.id, 'checkTftVersion', () => meta.checkVersion())
 
@@ -124,6 +132,35 @@ export class TencentDataMain implements IAkariShardInitDispose {
       this.getHextechAugmentRank(championId)
     )
     this._ipc.onCall(TencentDataMain.id, 'getAramHeroRank', () => this.getAramHeroRank())
+    this._ipc.onCall(TencentDataMain.id, 'getPrestigeArts', () => this.getPrestigeArts())
+  }
+
+  // 1.6.67：指挥台背景用的女英雄臻彩原画列表（官方臻彩藏品 CMS），内存缓存 12 小时
+  private _prestige: { at: number; list: PrestigeArt[] } | null = null
+  private _prestigePending: Promise<PrestigeArt[]> | null = null
+
+  getPrestigeArts(): Promise<PrestigeArt[]> {
+    if (this._prestige && Date.now() - this._prestige.at < 12 * 3600_000) {
+      return Promise.resolve(this._prestige.list)
+    }
+    if (this._prestigePending) return this._prestigePending
+    this._prestigePending = (async () => {
+      try {
+        const { data } = await this._http.get(PRESTIGE_LIST_URL, {
+          timeout: 15000,
+          responseType: 'text'
+        })
+        const list = parsePrestigeList(typeof data === 'string' ? data : '')
+        if (list.length) this._prestige = { at: Date.now(), list }
+        return list.length ? list : (this._prestige?.list ?? [])
+      } catch (e) {
+        this._logger.warn('读取臻彩列表失败', e)
+        return this._prestige?.list ?? []
+      } finally {
+        this._prestigePending = null
+      }
+    })()
+    return this._prestigePending
   }
 
   /** 海克斯大乱斗英雄排行（国服），用于选人时标注推荐/不推荐 */
@@ -144,14 +181,20 @@ export class TencentDataMain implements IAkariShardInitDispose {
   private _hexPatchPending: Promise<string | null> | null = null
 
   private _resolveHexPatch(): Promise<string | null> {
-    if (this._hexPatch && Date.now() - this._hexPatch.at < (this._hexPatch.patch ? 6 * 3600e3 : 10 * 60e3)) {
+    if (
+      this._hexPatch &&
+      Date.now() - this._hexPatch.at < (this._hexPatch.patch ? 6 * 3600e3 : 10 * 60e3)
+    ) {
       return Promise.resolve(this._hexPatch.patch)
     }
     if (!this._hexPatchPending) {
       this._hexPatchPending = (async () => {
         let patch: string | null = null
         try {
-          const { data } = await this._http.get(ZM_VERSION_LIST_URL, { timeout: 10000, responseType: 'json' })
+          const { data } = await this._http.get(ZM_VERSION_LIST_URL, {
+            timeout: 10000,
+            responseType: 'json'
+          })
           for (const name of parseVersionNames(data).slice(0, 3)) {
             const { data: rank } = await this._http.get(HEX_HERO_RANK_URL(name), {
               timeout: 10000,
@@ -176,7 +219,10 @@ export class TencentDataMain implements IAkariShardInitDispose {
     return this._hexPatchPending
   }
 
-  private _hexHeroRank: { patch: string; value: NonNullable<ReturnType<typeof parseHexHeroRank>> } | null = null
+  private _hexHeroRank: {
+    patch: string
+    value: NonNullable<ReturnType<typeof parseHexHeroRank>>
+  } | null = null
 
   /** 1.6.57：先用掌盟版本英雄榜（按版本、带胜率），拿不到再走日榜 */
   private async _loadHexHeroRank(): Promise<AramHeroRank | null> {
@@ -185,7 +231,10 @@ export class TencentDataMain implements IAkariShardInitDispose {
     let value = this._hexHeroRank?.patch === patch ? this._hexHeroRank.value : null
     if (!value) {
       try {
-        const { data } = await this._http.get(HEX_HERO_RANK_URL(patch), { timeout: 15000, responseType: 'json' })
+        const { data } = await this._http.get(HEX_HERO_RANK_URL(patch), {
+          timeout: 15000,
+          responseType: 'json'
+        })
         value = parseHexHeroRank(data)
         if (value) this._hexHeroRank = { patch, value }
       } catch (error) {
@@ -254,7 +303,12 @@ export class TencentDataMain implements IAkariShardInitDispose {
           }),
         this._loadHexHeroAugments(championId)
       ])
-      const parsed = mergeHexAugments(base && base.augments.length ? base : null, hex?.value ?? null, championId, hex?.patch)
+      const parsed = mergeHexAugments(
+        base && base.augments.length ? base : null,
+        hex?.value ?? null,
+        championId,
+        hex?.patch
+      )
       if (parsed && parsed.augments.length) {
         this._cache.set(championId, { at: Date.now(), value: parsed })
         this._scheduleSave()

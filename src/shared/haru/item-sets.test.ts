@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  buildHaruItemSet,
   HARU_SORTRANK_BASE,
+  buildHaruItemSet,
   clampItemSetLimit,
   haruAssociatedMaps,
   haruItemSetSortrank,
@@ -19,7 +19,12 @@ describe('haru item sets', () => {
   ]
 
   it('builds one set for the champion, dedupes items, drops empty groups', () => {
-    const s = buildHaruItemSet({ championId: 103, championName: '阿狸', groups, sourceLabel: '国服大乱斗' })!
+    const s = buildHaruItemSet({
+      championId: 103,
+      championName: '阿狸',
+      groups,
+      sourceLabel: '国服大乱斗'
+    })!
     expect(s.title).toBe('[Haru] 阿狸 · 国服大乱斗')
     expect(s.uid).toBe('haru-103')
     expect(s.associatedChampions).toEqual([103])
@@ -32,9 +37,16 @@ describe('haru item sets', () => {
   })
 
   it('maps item ids and returns null when nothing to write', () => {
-    const s = buildHaruItemSet({ championId: 1, championName: 'x', groups: [{ title: 'a', items: [1] }], mapItem: (i) => i + 1000 })!
+    const s = buildHaruItemSet({
+      championId: 1,
+      championName: 'x',
+      groups: [{ title: 'a', items: [1] }],
+      mapItem: (i) => i + 1000
+    })!
     expect(s.blocks[0].items[0].id).toBe('1001')
-    expect(buildHaruItemSet({ championId: 1, championName: 'x', groups: [{ title: 'a', items: [] }] })).toBeNull()
+    expect(
+      buildHaruItemSet({ championId: 1, championName: 'x', groups: [{ title: 'a', items: [] }] })
+    ).toBeNull()
     expect(buildHaruItemSet({ championId: 0, championName: 'x', groups })).toBeNull()
   })
 
@@ -43,8 +55,14 @@ describe('haru item sets', () => {
     const oldHaru = { uid: 'x', title: '[Haru] 盖伦', blocks: [] } as any
     const oldHaru2 = { uid: 'haru-86', title: '改了名字', blocks: [] } as any
     const set = buildHaruItemSet({ championId: 103, championName: '阿狸', groups })!
-    const merged = mergeHaruItemSets({ accountId: 7, itemSets: [user, oldHaru, oldHaru2], timestamp: 1 }, [set], 99)
-    expect(merged.itemSets.map((s) => s.title).filter((t) => !t.startsWith('[Haru]'))).toEqual(['我的亚索'])
+    const merged = mergeHaruItemSets(
+      { accountId: 7, itemSets: [user, oldHaru, oldHaru2], timestamp: 1 },
+      [set],
+      99
+    )
+    expect(merged.itemSets.map((s) => s.title).filter((t) => !t.startsWith('[Haru]'))).toEqual([
+      '我的亚索'
+    ])
     expect(isHaruItemSet(user)).toBe(false)
     expect(isHaruItemSet(oldHaru2)).toBe(true)
   })
@@ -88,7 +106,14 @@ describe('haru item sets', () => {
     expect(s.sortrank).toBe(HARU_SORTRANK_BASE)
     // 按客户端规则（降序）排，第一套在最前，用户自己的页（sortrank 0）在后
     const sets = [0, 1, 2].map((i) =>
-      buildHaruItemSet({ championId: 1, championName: 'x', groups, sourceLabel: `v${i}`, uidSuffix: String(i + 1), sortrank: haruItemSetSortrank(i) })!
+      buildHaruItemSet({
+        championId: 1,
+        championName: 'x',
+        groups,
+        sourceLabel: `v${i}`,
+        uidSuffix: String(i + 1),
+        sortrank: haruItemSetSortrank(i)
+      })!
     )
     const all = [{ title: 'mine', sortrank: 0 }, ...sets.slice().reverse()]
     expect(all.sort((a, b) => b.sortrank - a.sortrank).map((x) => x.title)).toEqual([
