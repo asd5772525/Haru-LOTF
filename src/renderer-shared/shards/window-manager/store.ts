@@ -161,7 +161,7 @@ export const useGameHintWindowStore = defineStore(
   () => {
     const settings = shallowReactive({
       enabled: true,
-      opacity: 1,
+      opacity: 0.9,
       pinned: true,
       showThreat: true,
       showAntiHeal: true,

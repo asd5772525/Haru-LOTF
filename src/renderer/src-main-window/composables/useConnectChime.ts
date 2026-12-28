@@ -3,12 +3,14 @@ import connectSoundUrl from '@renderer-shared/assets/sound/haru-connect.ogg'
 import greet1Url from '@renderer-shared/assets/sound/haru-greet-1.ogg'
 import greet2Url from '@renderer-shared/assets/sound/haru-greet-2.ogg'
 import greet3Url from '@renderer-shared/assets/sound/haru-greet-3.ogg'
+import praise2SoundUrl from '@renderer-shared/assets/sound/haru-praise-2.ogg'
 import praiseSoundUrl from '@renderer-shared/assets/sound/haru-praise.ogg'
 import updateSoundUrl from '@renderer-shared/assets/sound/haru-update-available.ogg'
 import { type ChimeGate, newChimeGate, stepChimeGate } from '@shared/haru/connect-chime'
+import { VOICE_SUBTITLES } from '@shared/haru/haru-log'
 import {
-  type VoiceCue,
   GREETING_EASTER_EGG,
+  type VoiceCue,
   createCueQueue,
   isAutoAcceptSuccess,
   launchCues,
@@ -16,11 +18,9 @@ import {
   shouldAnnounceUpdate,
   voiceLevelAllows
 } from '@shared/haru/voice-cues'
-import { VOICE_SUBTITLES } from '@shared/haru/haru-log'
 import { watch } from 'vue'
 
 import { pushLog } from './haru-log'
-
 import {
   acceptSoundEnabled,
   announcedUpdateVersion,
@@ -43,6 +43,11 @@ const GREETING_URLS = [greet1Url, greet2Url, greet3Url]
 const LAST_GREETING_AT_KEY = 'haru-last-greeting-at'
 const LAST_GREETING_KEY = 'haru-last-greeting'
 
+/** 1.6.78：「哈鲁哥真帅」重录成两条女声（活泼 / 御姐），随机播一条 */
+const PRAISE_URLS = [praiseSoundUrl, praise2SoundUrl]
+const praiseUrl = () =>
+  PRAISE_URLS[Math.floor(Math.random() * PRAISE_URLS.length)] ?? praiseSoundUrl
+
 function nextGreetingUrl() {
   let last: number | null = null
   try {
@@ -53,7 +58,7 @@ function nextGreetingUrl() {
   try {
     localStorage.setItem(LAST_GREETING_KEY, String(pick))
   } catch {}
-  return pick === GREETING_EASTER_EGG ? praiseSoundUrl : (GREETING_URLS[pick] ?? praiseSoundUrl)
+  return pick === GREETING_EASTER_EGG ? praiseUrl() : (GREETING_URLS[pick] ?? praiseUrl())
 }
 
 function urlOf(cue: VoiceCue) {
@@ -163,7 +168,8 @@ export function useVoiceCues(sources: {
   )
 
   watch(sources.readyCheckResponse, (next, prev) => {
-    if (acceptSoundEnabled.value && isAutoAcceptSuccess(prev, next, sources.autoAcceptEnabled())) playCue('accept')
+    if (acceptSoundEnabled.value && isAutoAcceptSuccess(prev, next, sources.autoAcceptEnabled()))
+      playCue('accept')
   })
 
   watch(

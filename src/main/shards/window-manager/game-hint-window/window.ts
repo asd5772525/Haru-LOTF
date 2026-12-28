@@ -22,8 +22,8 @@ export class AkariGameHintWindow extends BaseAkariWindow<
   static readonly NAMESPACE_SUFFIX = 'game-hint-window'
   static readonly HTML_ENTRY = 'game-hint-window.html'
   static readonly TITLE = 'Haru Hint'
-  static readonly WIDTH = 300
-  static readonly HEIGHT = 196
+  static readonly WIDTH = 360
+  static readonly HEIGHT = 176
   /** 阵亡期间 1 秒一次（倒计时要准），活着时 3 秒一次（只为发现阵亡） */
   static readonly POLL_DEAD_MS = 1000
   static readonly POLL_ALIVE_MS = 3000
@@ -90,7 +90,8 @@ export class AkariGameHintWindow extends BaseAkariWindow<
       const { WIDTH, HEIGHT } = AkariGameHintWindow
       const wa = screen.getPrimaryDisplay().workArea
       let x = Math.round(wa.x + wa.width - WIDTH - 24)
-      let y = Math.round(wa.y + wa.height - HEIGHT - Math.min(340, wa.height * 0.32))
+      // 1.6.77：默认贴右边缘、在右上角计分/时间下面，不压小地图、不挡画面中间
+      let y = Math.round(wa.y + Math.max(70, wa.height * 0.08))
       // 1.6.75：用拖动后保存的位置（屏幕变了、跑到屏幕外就回默认位置）
       const { posX, posY } = this.settings
       if (posX !== null && posY !== null) {
@@ -277,24 +278,29 @@ export class AkariGameHintWindow extends BaseAkariWindow<
       const [x, y] = w.getPosition()
       w.setPosition(Math.round(x + dx), Math.round(y + dy))
     })
-    this._ipc.onCall(this._namespace, 'resetPosition', () => {
-      void this._settingService.set('posX', null)
-      void this._settingService.set('posY', null)
-      this.settings.posX = null
-      this.settings.posY = null
-      this._applyOverlay()
-    })
 
     this._ipc.onCall(this._namespace, 'preview', () => {
       if (this.state.arranging) return
       if (this._previewTimer) clearTimeout(this._previewTimer)
       this.createWindow()
-      this.state.setHint({ ...GAME_HINT_PREVIEW, respawnAt: Date.now() + 14000 }, true)
+      this.state.setHint({ ...GAME_HINT_PREVIEW }, true)
       this._previewTimer = setTimeout(() => {
         this._previewTimer = null
         this.state.setHint(null)
       }, AkariGameHintWindow.PREVIEW_MS)
     })
+  }
+
+  /**
+   * 1.6.77：基类已经注册了 resetPosition 的 IPC（会调用这个方法），
+   * 1.6.75/1.6.76 又注册一次导致启动报「already exists」，改成覆盖方法
+   */
+  override resetPosition() {
+    void this._settingService.set('posX', null)
+    void this._settingService.set('posY', null)
+    this.settings.posX = null
+    this.settings.posY = null
+    this._applyOverlay()
   }
 
   override async onInit() {

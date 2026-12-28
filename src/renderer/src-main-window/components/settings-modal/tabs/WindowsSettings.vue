@@ -1,7 +1,9 @@
 <template>
   <div class="flex flex-col gap-6">
     <h4 class="settings-group-title">大厅助手</h4>
-    <SettingsSection footer="大厅 / 选人时贴在客户端旁边的小窗（替补席胜率、皮肤设置器）。和云顶的「置顶小窗」不是一个窗口，后者在「云顶」页签。">
+    <SettingsSection
+      footer="大厅 / 选人时贴在客户端旁边的小窗（替补席胜率、皮肤设置器）。和云顶的「置顶小窗」不是一个窗口，后者在「云顶」页签。"
+    >
       <SettingsRow data-sid="win.auxEnabled" label="启用大厅助手小窗" :label-width="400">
         <template #labelDescription>
           <div>{{ t('settings.multiWindow.auxWindow.enabled.description') }}</div>
@@ -86,7 +88,10 @@
     >
       <SettingsRow data-sid="win.gameHint" label="启用对局内提示" :label-width="400">
         <template #labelDescription>
-          <div>阵亡时显示一张卡片（默认在右下角小地图上方，可点「调整位置」拖动；样式跟随指挥台的城邦）：复活倒计时、金币、人头比，可选显示对面最肥的人、对面重伤件数、刚才发生的大事</div>
+          <div>
+            开局 75
+            秒内和阵亡时显示一张小卡片（默认贴屏幕右边缘、右上角计分下面，不压小地图；可点「调整位置」拖动；样式跟随指挥台的城邦）：这局导入的出装图标、对面最肥的人、对面重伤件数、刚才发生的大事
+          </div>
         </template>
         <div class="flex items-center gap-2">
           <NSwitch
@@ -94,29 +99,68 @@
             :value="ghws.settings.enabled"
             @update:value="(val) => wm.gameHintWindow.setEnabled(val)"
           />
-          <NButton size="tiny" secondary :disabled="!ghws.settings.enabled" @click="wm.gameHintWindow.preview()">
+          <NButton
+            size="tiny"
+            secondary
+            :disabled="!ghws.settings.enabled"
+            @click="wm.gameHintWindow.preview()"
+          >
             预览 6 秒
           </NButton>
           <!-- 1.6.75：卡片可以拖到任意位置 -->
-          <NButton size="tiny" secondary :disabled="!ghws.settings.enabled" @click="wm.gameHintWindow.arrange(true)">
+          <NButton
+            size="tiny"
+            secondary
+            :disabled="!ghws.settings.enabled"
+            @click="wm.gameHintWindow.arrange(true)"
+          >
             调整位置
           </NButton>
         </div>
       </SettingsRow>
+      <!-- 1.6.77 -->
+      <SettingsRow data-sid="win.gameHintOpacity" label="卡片透明度" :label-width="400">
+        <NSlider
+          style="width: 200px"
+          :min="0.3"
+          :max="1"
+          :step="0.05"
+          :disabled="!ghws.settings.enabled"
+          :format-tooltip="(v: number) => `${Math.round(v * 100)}%`"
+          :value="ghws.settings.opacity"
+          @update:value="(v: number) => wm.gameHintWindow.setOpacity(v)"
+        />
+      </SettingsRow>
       <SettingsRow data-sid="win.gameHintRows" label="卡片显示内容" :label-width="400">
         <div class="flex flex-wrap items-center gap-3 text-xs">
           <label class="flex items-center gap-1">
-            <NSwitch size="small" :value="ghws.settings.showThreat" @update:value="(v) => wm.gameHintWindow.setShowThreat(v)" />对面最肥
+            <NSwitch
+              size="small"
+              :value="ghws.settings.showThreat"
+              @update:value="(v) => wm.gameHintWindow.setShowThreat(v)"
+            />对面最肥
           </label>
           <label class="flex items-center gap-1">
-            <NSwitch size="small" :value="ghws.settings.showAntiHeal" @update:value="(v) => wm.gameHintWindow.setShowAntiHeal(v)" />对面重伤
+            <NSwitch
+              size="small"
+              :value="ghws.settings.showAntiHeal"
+              @update:value="(v) => wm.gameHintWindow.setShowAntiHeal(v)"
+            />对面重伤
           </label>
           <label class="flex items-center gap-1">
-            <NSwitch size="small" :value="ghws.settings.showEvent" @update:value="(v) => wm.gameHintWindow.setShowEvent(v)" />刚才大事
+            <NSwitch
+              size="small"
+              :value="ghws.settings.showEvent"
+              @update:value="(v) => wm.gameHintWindow.setShowEvent(v)"
+            />刚才大事
           </label>
           <!-- 1.6.76 -->
           <label class="flex items-center gap-1">
-            <NSwitch size="small" :value="ghws.settings.showItems" @update:value="(v) => wm.gameHintWindow.setShowItems(v)" />出装提示（开局 75 秒内和阵亡时）
+            <NSwitch
+              size="small"
+              :value="ghws.settings.showItems"
+              @update:value="(v) => wm.gameHintWindow.setShowItems(v)"
+            />出装提示（开局 75 秒内和阵亡时）
           </label>
         </div>
       </SettingsRow>
@@ -211,10 +255,17 @@
         <SettingsRow
           data-sid="win.cdReset"
           label="重置计时器窗口位置"
-          :label-description="t('settings.multiWindow.cdTimerWindow.resetWindowPosition.description')"
+          :label-description="
+            t('settings.multiWindow.cdTimerWindow.resetWindowPosition.description')
+          "
           :label-width="400"
         >
-          <NButton size="small" type="warning" secondary @click="() => wm.cdTimerWindow.resetPosition()">
+          <NButton
+            size="small"
+            type="warning"
+            secondary
+            @click="() => wm.cdTimerWindow.resetPosition()"
+          >
             {{ t('settings.multiWindow.cdTimerWindow.resetWindowPosition.button') }}
           </NButton>
         </SettingsRow>
@@ -242,7 +293,9 @@
         <SettingsRow
           data-sid="win.cdReverse"
           label="反转时间调整方向"
-          :label-description="t('settings.multiWindow.cdTimerWindow.reverseAdjustmentDirection.description')"
+          :label-description="
+            t('settings.multiWindow.cdTimerWindow.reverseAdjustmentDirection.description')
+          "
           :label-width="400"
         >
           <NSwitch

@@ -198,25 +198,60 @@ export const GAME_HINT_PREVIEW: GameHint = {
   event: '对面拿下大龙'
 }
 
-/** 1.6.76：选人时导入的出装（第一套），对局里卡片上提示 */
+/** 1.6.77：选人时导入的一套出装 */
+export interface HintPlanOption {
+  /** 标签：A / B / C，非主流的那套是「邪修」 */
+  tag: string
+  /** 流派名（例：法强流 / 国服大乱斗） */
+  label: string
+  /** 和第一套（主流派）类型不同的套路 */
+  offMeta?: boolean
+  /** icon 为可直接显示的图标地址（akari://league-client/...） */
+  items: { id: number; name: string; icon?: string }[]
+}
+
+/** 1.6.76：选人时导入的出装，对局里卡片上提示；1.6.77：最多 3 套 */
 export interface HintItemPlan {
   championId: number
-  /** 流派名（例：暴击流 / 国服大乱斗） */
-  label: string
-  items: { id: number; name: string }[]
+  plans: HintPlanOption[]
 }
 
 /** 开局在泉水的这段时间（秒）显示出装卡片，之后只在阵亡时显示 */
 export const OPENING_PLAN_SECONDS = 75
 
 /**
- * 出装提示：按顺序列出计划里的装备，已买的标出来，下一件是第一件没买的。
- * 装备有升级（例：鞋 / 合成件）时只按 id 精确匹配，认不出就当没买。
+ * 出装提示：每套按顺序标出已买的；当前套 = 已买件数最多的那套（一样多取靠前的）。
+ * 只按 id 精确匹配，认不出就当没买。
  */
 export function planProgress(plan: HintItemPlan | null | undefined, owned: number[] | undefined) {
-  if (!plan?.items.length) return null
+  const list = (plan?.plans ?? []).filter((p) => p.items.length)
+  if (!list.length) return null
   const have = new Set(owned ?? [])
-  const items = plan.items.map((it) => ({ ...it, owned: have.has(it.id) }))
-  const next = items.find((i) => !i.owned) ?? null
-  return { label: plan.label, items, next }
+  const options = list.map((p) => {
+    const items = p.items.map((it) => ({ ...it, owned: have.has(it.id) }))
+    return {
+      tag: p.tag,
+      label: p.label,
+      offMeta: !!p.offMeta,
+      items,
+      ownedCount: items.filter((i) => i.owned).length,
+      next: items.find((i) => !i.owned) ?? null
+    }
+  })
+  let active = 0
+  options.forEach((o, i) => {
+    if (o.ownedCount > options[active].ownedCount) active = i
+  })
+  return { options, active, ...options[active] }
+}
+
+/** 1.6.77：几套出装的标签（第二套起和第一套类型不同的叫「邪修」） */
+export function planTags(kinds: (string | undefined)[]): { tag: string; offMeta: boolean }[] {
+  const main = kinds[0]
+  let n = 0
+  return kinds.map((k, i) => {
+    const offMeta = i > 0 && !!k && !!main && k !== main
+    if (offMeta) return { tag: '邪修', offMeta }
+    return { tag: String.fromCharCode(65 + n++), offMeta }
+  })
 }

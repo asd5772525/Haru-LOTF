@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildGameHint, planProgress } from './game-hint'
+import { buildGameHint, planProgress, planTags } from './game-hint'
 
 const p = (
   name: string,
@@ -73,16 +73,44 @@ describe('1.6.65 game hint (Live Client API only)', () => {
   })
 })
 
-describe('1.6.76 planProgress', () => {
+describe('1.6.77 planProgress', () => {
+  const it3 = (a: number, b: number, c: number) => [
+    { id: a, name: 'x' + a },
+    { id: b, name: 'x' + b },
+    { id: c, name: 'x' + c }
+  ]
   it('marks owned items and picks the first missing one as next', () => {
     const r = planProgress(
-      { championId: 1, label: '暴击流', items: [{ id: 1, name: '鞋' }, { id: 2, name: 'A' }, { id: 3, name: 'B' }] },
+      { championId: 1, plans: [{ tag: 'A', label: '暴击流', items: it3(1, 2, 3) }] },
       [1, 99]
     )!
     expect(r.items.map((i) => i.owned)).toEqual([true, false, false])
-    expect(r.next?.name).toBe('A')
+    expect(r.next?.id).toBe(2)
+  })
+  it('follows the plan with most owned items, ties keep the first', () => {
+    const plan = {
+      championId: 1,
+      plans: [
+        { tag: 'A', label: '法强流', items: it3(1, 2, 3) },
+        { tag: '邪修', label: '坦克流', offMeta: true, items: it3(1, 4, 5) }
+      ]
+    }
+    expect(planProgress(plan, [1])!.active).toBe(0)
+    const r = planProgress(plan, [1, 4])!
+    expect(r.active).toBe(1)
+    expect(r.offMeta).toBe(true)
+    expect(r.next?.id).toBe(5)
   })
   it('returns null without a plan', () => {
     expect(planProgress(null, [1])).toBeNull()
+    expect(planProgress({ championId: 1, plans: [] }, [1])).toBeNull()
+  })
+  it('tags off-meta variants', () => {
+    expect(planTags(['ap', 'crit', 'ap'])).toEqual([
+      { tag: 'A', offMeta: false },
+      { tag: '邪修', offMeta: true },
+      { tag: 'B', offMeta: false }
+    ])
+    expect(planTags([undefined, undefined]).map((t) => t.tag)).toEqual(['A', 'B'])
   })
 })

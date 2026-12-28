@@ -9,7 +9,7 @@ export class GameHintWindowSettings {
 
   pinned: boolean = true
 
-  opacity: number = 1
+  opacity: number = 0.9
 
   /** 显示哪些行 */
   showThreat: boolean = true
