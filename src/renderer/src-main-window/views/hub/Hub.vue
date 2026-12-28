@@ -22,6 +22,24 @@
           transform: d.flip ? 'scaleX(-1)' : undefined
         }"
       />
+      <!-- 1.6.79：氛围件（雾带 / 拱门顶饰 / 火盆 / 光点），不接收鼠标、不压文字 -->
+      <img
+        v-for="(d, i) in atmos"
+        :key="`${theme.key}-at-${i}`"
+        class="atmos"
+        :class="`atmos--${d.a}`"
+        :src="ATMOS_URLS[`../../assets/hub/atmos/${d.a}.webp`]"
+        alt=""
+        draggable="false"
+        :style="{
+          left: `${d.x}px`,
+          top: `${d.y}px`,
+          width: `${d.w}px`,
+          zIndex: d.z ?? 0,
+          opacity: d.o ?? 1,
+          transform: d.flip ? 'scaleX(-1)' : undefined
+        }"
+      />
       <div class="particles" :class="`p-${theme.particle}`" aria-hidden="true">
         <i
           v-for="(p, i) in particles"
@@ -503,6 +521,8 @@ import {
   type Box,
   pickRegion,
   regionModule,
+  atmosDecor,
+  cornerAsset,
   roleAsset,
   storyLine
 } from '@shared/haru/hub-regions'
@@ -1138,6 +1158,21 @@ const ASSETS = import.meta.glob('../../assets/hub/regions/*/*.webp', {
   import: 'default'
 }) as Record<string, string>
 const asset = (a: string) => ASSETS[`../../assets/hub/regions/${regionKey.value}/${a}.webp`] ?? ''
+// 1.6.79：城邦角饰（8 城邦专属，其余用金纹 / 月桂）和氛围件
+const CORNER_URLS = import.meta.glob('../../assets/hub/corners/*.webp', {
+  eager: true,
+  import: 'default'
+}) as Record<string, string>
+const ATMOS_URLS = import.meta.glob('../../assets/hub/atmos/*.webp', {
+  eager: true,
+  import: 'default'
+}) as Record<string, string>
+const cornerUrl = computed(
+  () =>
+    CORNER_URLS[`../../assets/hub/corners/${cornerAsset(regionKey.value)}.webp`] ??
+    asset(roleAsset(theme.value, 'corner'))
+)
+const atmos = computed(() => atmosDecor(theme.value))
 
 // 舞台 1280×760 等比缩放进窗口，内容永远不会溢出
 const wrap = ref<HTMLElement>()
@@ -1160,7 +1195,7 @@ const vars = computed(() => {
     '--rg-ink': p.ink,
     '--rg-sky1': p.sky[0],
     '--rg-sky2': p.sky[1],
-    '--rg-corner': `url(${asset(roleAsset(theme.value, 'corner'))})`
+    '--rg-corner': `url(${cornerUrl.value})`
   }
 })
 
@@ -1237,6 +1272,20 @@ const gateProgress = computed(() => Math.max(0.02, Math.min(1, status.value.prog
       transparent 60%
     ),
     linear-gradient(180deg, var(--rg-sky1), var(--rg-sky2) 78%);
+}
+.atmos {
+  position: absolute;
+  pointer-events: none;
+}
+/* 雾带拉满舞台宽度、压低高度并羽化，像贴地的雾 */
+.atmos--fog {
+  height: 200px;
+  filter: blur(2px);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+}
+.atmos--brazier {
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.5));
 }
 .decor {
   position: absolute;

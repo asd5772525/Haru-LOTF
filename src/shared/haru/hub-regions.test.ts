@@ -5,7 +5,9 @@ import { quickQueuesFromGameQueues } from './hub'
 import {
   REGION_KEYS,
   REGION_THEMES,
+  atmosDecor,
   championRegion,
+  cornerAsset,
   dailyRegion,
   pickRegion,
   regionModule,
@@ -152,5 +154,27 @@ describe('1.6.71 quick queues from available queues', () => {
   it('respects eligibility', () => {
     const r = quickQueuesFromGameQueues(qs, new Set([2400, 450]))
     expect(r.map((x) => x.key)).toEqual(['kiwi', 'aram'])
+  })
+})
+
+// 1.6.79
+describe('1.6.79 无归属 / 角饰 / 氛围', () => {
+  it('无阵营英雄归符文之地', () => {
+    expect(championRegion(266)).toBe('runeterra')
+    expect(championRegion(1)).toBe('runeterra')
+  })
+  it('角饰：专属 > 月桂 > 金纹', () => {
+    expect(cornerAsset('noxus')).toBe('noxus')
+    expect(cornerAsset('bandle')).toBe('laurel')
+    expect(cornerAsset('shadowisles')).toBe('gold')
+  })
+  it('氛围件都在舞台内', () => {
+    for (const t of Object.values(REGION_THEMES))
+      for (const d of atmosDecor(t)) {
+        expect(d.x).toBeGreaterThanOrEqual(-100)
+        expect(d.x + d.w).toBeLessThanOrEqual(1380)
+        expect(d.y).toBeGreaterThanOrEqual(-40)
+      }
+    expect(atmosDecor(REGION_THEMES.runeterra).map((d) => d.a)).toContain('brazier')
   })
 })

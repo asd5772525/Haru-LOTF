@@ -21,11 +21,13 @@ export const REGION_KEYS = [
   'targon',
   'void',
   'bandle',
-  'ixtal'
+  'ixtal',
+  // 1.6.79：无归属英雄（宇宙站阵营为「符文之地」）
+  'runeterra'
 ] as const
 export type RegionKey = (typeof REGION_KEYS)[number]
 
-/** 英雄出身城邦（来自官方宇宙站阵营；无阵营的英雄不在表里） */
+/** 英雄出身城邦（来自官方宇宙站阵营；1.6.79：无阵营的英雄归「符文之地 · 无归属」） */
 const REGION_CHAMPIONS: Record<RegionKey, number[]> = {
   freljord: [2, 20, 22, 23, 34, 48, 77, 79, 106, 113, 127, 150, 201, 516, 893],
   demacia: [3, 5, 10, 25, 37, 59, 67, 78, 86, 99, 102, 114, 133, 517, 805],
@@ -42,7 +44,10 @@ const REGION_CHAMPIONS: Record<RegionKey, number[]> = {
   shadowisles: [30, 57, 60, 83, 120, 234, 412, 429, 711, 887],
   void: [31, 38, 90, 96, 121, 145, 161, 200, 421],
   piltover: [51, 61, 74, 81, 126, 147, 164, 254],
-  ixtal: [54, 72, 76, 107, 143, 246, 518, 902]
+  ixtal: [54, 72, 76, 107, 143, 246, 518, 902],
+  runeterra: [
+    1, 9, 12, 13, 24, 26, 28, 35, 56, 63, 105, 136, 203, 223, 235, 236, 266, 267, 432, 901, 904
+  ]
 }
 
 const CHAMPION_REGION = new Map<number, RegionKey>()
@@ -182,6 +187,63 @@ const ASSET_ROLES: Record<AssetRole, string> = {
 }
 export function roleAsset(theme: RegionTheme, role: AssetRole) {
   return theme.roles?.[role] ?? ASSET_ROLES[role]
+}
+
+// ===== 1.6.79 城邦角饰 + 指挥台氛围件 =====
+
+/** 有专属角饰的城邦；其余用通用角饰（月桂给自然系，金纹给其余） */
+const CITY_CORNERS: RegionKey[] = [
+  'noxus',
+  'ionia',
+  'freljord',
+  'shurima',
+  'piltover',
+  'zaun',
+  'bilgewater',
+  'demacia'
+]
+const LAUREL_CORNERS: RegionKey[] = ['bandle', 'ixtal']
+
+/** 面板角饰素材名（assets/hub/corners/<名>.webp） */
+export function cornerAsset(key: RegionKey): string {
+  if (CITY_CORNERS.includes(key)) return key
+  return LAUREL_CORNERS.includes(key) ? 'laurel' : 'gold'
+}
+
+export type AtmosKind = 'fog' | 'arch' | 'brazier' | 'motes'
+
+/** 氛围件：雾带给暗影岛/祖安/无归属，光点给艾欧尼亚/班德尔，火盆和拱门顶饰按城邦挑 */
+const ATMOS: Partial<Record<RegionKey, AtmosKind[]>> = {
+  shadowisles: ['fog', 'brazier'],
+  zaun: ['fog'],
+  runeterra: ['fog', 'arch', 'brazier', 'motes'],
+  ionia: ['motes'],
+  bandle: ['motes'],
+  noxus: ['arch']
+}
+
+/**
+ * 氛围件摆放（舞台像素）：围着中央传送门（layout.gate）摆，
+ * 布局不同的城邦也不会压到面板；没有传送门时只放雾带。
+ */
+export function atmosDecor(theme: RegionTheme): (Decor & { a: AtmosKind })[] {
+  const kinds = ATMOS[theme.key] ?? []
+  const g = theme.layout.gate
+  const out: (Decor & { a: AtmosKind })[] = []
+  for (const k of kinds) {
+    if (k === 'fog') out.push({ a: k, x: 0, y: 540, w: 1280, z: 1, o: 0.4 })
+    if (!g) continue
+    const cx = g.x + g.w / 2
+    if (k === 'arch') out.push({ a: k, x: Math.round(cx - 200), y: g.y - 32, w: 400, z: 2, o: 0.8 })
+    if (k === 'motes')
+      out.push({ a: k, x: Math.round(cx - 210), y: g.y + 80, w: 420, z: 2, o: 0.55 })
+    if (k === 'brazier') {
+      const y = g.y + g.h - 170
+      out.push({ a: k, x: g.x - 80, y, w: 84, z: 2 })
+      out.push({ a: k, x: g.x + g.w - 4, y, w: 84, z: 2, flip: true })
+    }
+  }
+  return out
 }
 
 const L = (x: number, y: number, w: number, h: number): Box => ({ x, y, w, h })
@@ -704,6 +766,45 @@ export const REGION_THEMES: Record<RegionKey, RegionTheme> = {
       { a: 'main', x: 360, y: 200, w: 560, z: 0, o: 0.7 },
       { a: '07', x: 820, y: 360, w: 110, z: 0, o: 0.8 },
       { a: '03', x: 420, y: 470, w: 160, z: 0, o: 0.7 }
+    ]
+  },
+  runeterra: {
+    key: 'runeterra',
+    name: '符文之地',
+    place: '流浪者神龛',
+    latin: 'RUNETERRA',
+    palette: {
+      accent: '#e6c27a',
+      accent2: '#5fe3d0',
+      panel: 'rgba(16,18,44,.8)',
+      ink: '#eef0ff',
+      sky: ['#18184a', '#04040e']
+    },
+    material: 'astral',
+    particle: 'motes',
+    words: { start: '启程', cancel: '驻足', log: '旅人札记', friends: '同行者', banner: '流浪者' },
+    story: { title: '无归之路', unit: '程', subtitle: '四海为家' },
+    module: 'stars',
+    modes: 'arc',
+    friends: 'list',
+    layout: {
+      record: L(30, 80, 160, 300),
+      banner: L(200, 80, 130, 300),
+      skins: L(30, 396, 300, 204),
+      module: L(340, 420, 120, 180),
+      modes: L(20, 620, 520, 76),
+      gate: L(460, 66, 360, 474),
+      top5: L(880, 72, 390, 120),
+      log: L(900, 206, 370, 232),
+      friends: L(880, 450, 390, 170),
+      strip: L(560, 704, 710, 48)
+    },
+    decor: [
+      { a: 'main', x: 280, y: 230, w: 720, z: 0, o: 0.55 },
+      { a: '13', x: -30, y: 400, w: 240, z: 0, o: 0.6 },
+      { a: '08', x: 420, y: 430, w: 74, z: 1 },
+      { a: '08', x: 800, y: 430, w: 74, z: 1, flip: true },
+      { a: '05', x: 1150, y: 560, w: 130, z: 0, o: 0.7 }
     ]
   }
 }

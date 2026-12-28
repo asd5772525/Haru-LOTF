@@ -43,7 +43,7 @@ const GREETING_URLS = [greet1Url, greet2Url, greet3Url]
 const LAST_GREETING_AT_KEY = 'haru-last-greeting-at'
 const LAST_GREETING_KEY = 'haru-last-greeting'
 
-/** 1.6.78：「哈鲁哥真帅」重录成两条女声（活泼 / 御姐），随机播一条 */
+/** 1.6.78：「哈鲁哥真帅」两条随机播一条；1.6.79：换成用户自录版 + 御姐「Haru哥，真帅。」 */
 const PRAISE_URLS = [praiseSoundUrl, praise2SoundUrl]
 const praiseUrl = () =>
   PRAISE_URLS[Math.floor(Math.random() * PRAISE_URLS.length)] ?? praiseSoundUrl
