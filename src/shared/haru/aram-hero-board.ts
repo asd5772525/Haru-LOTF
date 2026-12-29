@@ -314,6 +314,33 @@ export function topPicks<T extends { rank: number; pickRate: number | null }>(
     .slice(0, n)
 }
 
+/**
+ * 1.6.86：冷门黑马：登场率不高（低于中位数、但样本够）里胜率最高的 n 个。
+ * 首页「英雄调整」没缓存时用它填满面板。
+ */
+export function darkHorses<T extends { winRate: number | null; pickRate: number | null }>(
+  rows: T[],
+  threshold: number,
+  n = 8
+): T[] {
+  const picks = rows
+    .map((r) => r.pickRate)
+    .filter((x): x is number => typeof x === 'number' && x > 0)
+    .sort((a, b) => a - b)
+  if (!picks.length) return []
+  const mid = picks[Math.floor((picks.length - 1) / 2)]
+  return rows
+    .filter(
+      (r) =>
+        typeof r.winRate === 'number' &&
+        typeof r.pickRate === 'number' &&
+        !isLowSample(r.pickRate, threshold) &&
+        r.pickRate <= mid
+    )
+    .toSorted((a, b) => (b.winRate ?? 0) - (a.winRate ?? 0))
+    .slice(0, n)
+}
+
 // ===== 行内速览 =====
 
 export const TIER_LETTERS = ['S', 'A', 'B', 'C', 'D'] as const

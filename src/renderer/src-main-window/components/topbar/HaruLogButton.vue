@@ -76,6 +76,7 @@ const TAG_LABEL = HARU_LOG_TAG_LABEL
 <style scoped>
 .hlog-btn {
   position: relative;
+  -webkit-app-region: no-drag;
   display: grid;
   place-items: center;
   width: 30px;

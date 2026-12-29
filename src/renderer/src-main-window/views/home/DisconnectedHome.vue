@@ -61,7 +61,7 @@
         <!-- 大乱斗 · 本版前五 -->
         <div class="p">
           <div class="ph">
-            <img :src="icons.top5" alt="" /><b>大乱斗 · 本版前五</b><span>{{ aramNote }}</span>
+            <img :src="icons.top5" alt="" /><b>大乱斗 · 本版强势</b><span>{{ aramNote }}</span>
           </div>
           <template v-if="top.length">
             <button
@@ -112,7 +112,10 @@
         <!-- 大乱斗 · 英雄调整（本周免费英雄没有离线数据源，换成版本改动） -->
         <div class="p">
           <div class="ph">
-            <img :src="icons.free" alt="" /><b>大乱斗 · 英雄调整</b><span>{{ changeNote }}</span>
+            <img :src="icons.free" alt="" /><b>{{
+              changes.length || !horses.length ? '大乱斗 · 英雄调整' : '大乱斗 · 冷门黑马'
+            }}</b
+            ><span>{{ changeNote }}</span>
           </div>
           <div v-if="changes.length" class="free">
             <button
@@ -128,6 +131,21 @@
               <i class="free__tag" :class="tagClass(c.tag)">{{ c.tag }}</i>
             </button>
           </div>
+          <template v-else-if="horses.length">
+            <div class="sub">本版改动还没有缓存，先看冷门黑马（登场少、胜率高）</div>
+            <button
+              v-for="r in horses"
+              :key="r.id"
+              type="button"
+              class="row is-btn"
+              :title="`${champName(r.id)} · 胜率 ${pct(r.winRate)} · 登场 ${pct(r.pickRate)}`"
+              @click="openChampion(r.id)"
+            >
+              <ChampionIcon class="ava" round :champion-id="r.id" />
+              <b class="row__n">{{ champName(r.id) }}</b>
+              <s class="row__v">{{ pct(r.winRate) }}</s>
+            </button>
+          </template>
           <div v-else class="empty">
             <img :src="emptyUrl" alt="" /><span>暂无本版大乱斗改动缓存</span>
           </div>
@@ -150,7 +168,12 @@ import { LeagueClientRenderer } from '@renderer-shared/shards/league-client'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { LEAGUE_CLIENT_UX_MAIN_NAMESPACE } from '@renderer-shared/shards/league-client-ux/context'
 import { useLeagueClientUxStore } from '@renderer-shared/shards/league-client-ux/store'
-import { buildBoardRows, lowSampleThreshold, topPicks } from '@shared/haru/aram-hero-board'
+import {
+  buildBoardRows,
+  darkHorses,
+  lowSampleThreshold,
+  topPicks
+} from '@shared/haru/aram-hero-board'
 import { HARU_NEWS_NAMESPACE } from '@shared/haru/news'
 import { TFT_CLIENT_NAMESPACE } from '@shared/haru/tft-client'
 import type { AramHeroRank } from '@shared/tencent/aram-hero-rank'
@@ -316,13 +339,14 @@ const { patchNotes, activities, patchLoading, activitiesLoading, loadPatchNotes,
 const newsLoading = computed(() => patchLoading.value || activitiesLoading.value)
 const newsHead = computed(() => activities.value?.items?.[0] ?? null)
 const newsLines = computed(() => {
-  const acts = (activities.value?.items ?? []).slice(1, 4).map((a) => a.title)
-  if (acts.length >= 3) return acts
+  // 1.6.86：多列几条，把面板填满
+  const acts = (activities.value?.items ?? []).slice(1, 7).map((a) => a.title)
+  if (acts.length >= 6) return acts
   const p = patchNotes.value?.patches?.[0]
   const extra = (p?.groups ?? []).flatMap((g) =>
     g.entries.map((e) => `${e.name} ${e.tag ?? ''}`.trim())
   )
-  return [...acts, ...extra].slice(0, 3)
+  return [...acts, ...extra].slice(0, 6)
 })
 const newsNote = computed(() => patchNotes.value?.patches?.[0]?.version ?? '离线缓存')
 const openNews = (url: string) =>
@@ -330,10 +354,12 @@ const openNews = (url: string) =>
 
 // ===== 面板：大乱斗本版前五（国服榜，主进程磁盘缓存） =====
 const heroRank = shallowRef<AramHeroRank | null>(null)
-const top = computed(() => {
-  const rows = buildBoardRows('tencent', [], heroRank.value?.heroes ?? []).rows
-  return topPicks(rows, lowSampleThreshold(rows.map((r) => r.pickRate)), 5)
-})
+const boardRows = computed(() => buildBoardRows('tencent', [], heroRank.value?.heroes ?? []).rows)
+const boardThreshold = computed(() => lowSampleThreshold(boardRows.value.map((r) => r.pickRate)))
+// 1.6.86：前八（原来前五，下面留白太多）
+const top = computed(() => topPicks(boardRows.value, boardThreshold.value, 8))
+/** 英雄调整没缓存时：冷门黑马（登场率不高但胜率高） */
+const horses = computed(() => darkHorses(boardRows.value, boardThreshold.value, 8))
 const aramNote = computed(() => (heroRank.value ? '国服' : '离线缓存'))
 const champName = (id: number) => lcs.gameData.championName(id) || `#${id}`
 const pct = (r: number | null | undefined) =>
@@ -352,7 +378,7 @@ const openChampion = (id: number) => {
 const { metaLineups, result: tftResult } = useTftMeta()
 const { chessById } = useTftData()
 const tftTop = computed(() =>
-  metaLineups.value.slice(0, 4).map((l) => {
+  metaLineups.value.slice(0, 8).map((l) => {
     const ids = [l.meta.carryHeroId, ...l.coreHeroIds, ...l.heroes.map((h) => h.heroId)]
     const avatars = [...new Set(ids)]
       .map((id) => chessById.value.get(id))
@@ -590,6 +616,14 @@ button {
   font-size: 12px;
   line-height: 24px;
   color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sub {
+  margin: -2px 0 4px;
+  font-size: 11px;
+  color: #5b5a56;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

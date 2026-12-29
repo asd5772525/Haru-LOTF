@@ -4,6 +4,7 @@ import {
   buildBoardRows,
   champSelectPins,
   championClassTags,
+  darkHorses,
   isLowSample,
   lowSampleThreshold,
   matchesClass,
@@ -205,5 +206,19 @@ describe('1.6.60：行内速览', () => {
     )
     expect(v).toEqual({ augments: [], items: [3089] })
     expect(quickViewOf({ championId: 1, statDate: null, augments: [] })).toBeNull()
+  })
+})
+
+describe('1.6.86 冷门黑马', () => {
+  it('只挑登场率不高于中位数且样本够的，按胜率排', () => {
+    const rows = [
+      { id: 1, winRate: 0.6, pickRate: 0.05 },
+      { id: 2, winRate: 0.58, pickRate: 0.01 },
+      { id: 3, winRate: 0.55, pickRate: 0.012 },
+      { id: 4, winRate: 0.7, pickRate: 0.001 },
+      { id: 5, winRate: 0.5, pickRate: 0.03 }
+    ]
+    expect(darkHorses(rows, 0.005, 8).map((r) => r.id)).toEqual([2, 3])
+    expect(darkHorses([], 0.005)).toEqual([])
   })
 })

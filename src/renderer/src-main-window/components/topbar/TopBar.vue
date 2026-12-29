@@ -998,8 +998,10 @@ const goMe = () => {
   opacity: 0.75;
 }
 .topbar button,
+.topbar :deep(button),
 .topbar :deep(.common-buttons),
 .traffic {
+  /* 1.6.86：子组件里的按钮（播报 / 语音档位）也要能点，之前被拖动区吞了点击 */
   -webkit-app-region: no-drag;
 }
 
