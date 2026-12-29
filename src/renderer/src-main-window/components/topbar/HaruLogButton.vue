@@ -1,19 +1,23 @@
 <template>
   <!-- 1.6.63：播报流。Haru 做过的事、说过的话（语音字幕）都在这里 -->
+  <!-- 1.6.82：和语音档位合并。左键切换 安静 → 适中 → 话多，波形格数 + 颜色表示档位；右键看播报 -->
   <NPopover
-    trigger="click"
+    :show="logOpen"
+    trigger="manual"
     placement="bottom-end"
     :show-arrow="false"
     raw
     :duration="150"
-    @update:show="(v: boolean) => v && markSeen()"
+    @clickoutside="logOpen = false"
   >
     <template #trigger>
       <button
         class="hlog-btn"
-        :class="{ 'has-unread': unread > 0 }"
-        v-tip="{ title: '播报', body: 'Haru 做过的事和说过的话' }"
-        aria-label="播报"
+        :class="[`lv-${voiceLevel}`, { 'has-unread': unread > 0 }]"
+        v-tip="logOpen ? null : { title: `语音 · ${levelLabel}`, body: `${levelDesc}。左键切换档位，右键查看播报` }"
+        :aria-label="`语音档位：${levelLabel}（左键切换，右键查看播报）`"
+        @click="cycle"
+        @contextmenu.prevent="openLog"
       >
         <span class="hlog-wave" aria-hidden="true"><i /><i /><i /><i /></span>
         <b v-if="unread > 0" class="hlog-badge">{{ unread > 99 ? '99+' : unread }}</b>
@@ -40,12 +44,30 @@
 
 <script setup lang="ts">
 import { HARU_LOG_TAG_LABEL, formatLogTime } from '@shared/haru/haru-log'
+import { VOICE_LEVELS } from '@shared/haru/voice-cues'
 import { NPopover } from 'naive-ui'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
+import { toast } from '@renderer-shared/components/haru-hints/toast'
+
+import { voiceLevel } from '@main-window/composables/haru-prefs'
 import { useHaruLog } from '@main-window/composables/haru-log'
 
 const { entries, unread, markSeen, clear } = useHaruLog()
+
+const cur = computed(() => VOICE_LEVELS.find((l) => l.value === voiceLevel.value) ?? VOICE_LEVELS[1])
+const levelLabel = computed(() => cur.value.label)
+const levelDesc = computed(() => cur.value.desc)
+const cycle = () => {
+  const i = VOICE_LEVELS.findIndex((l) => l.value === voiceLevel.value)
+  voiceLevel.value = VOICE_LEVELS[(i + 1) % VOICE_LEVELS.length].value
+  toast({ kind: 'info', key: 'voice-level', title: `语音 · ${cur.value.label}`, sub: cur.value.desc })
+}
+const logOpen = ref(false)
+const openLog = () => {
+  logOpen.value = !logOpen.value
+  if (logOpen.value) markSeen()
+}
 const reversed = computed(() => [...entries.value].reverse())
 
 const TAG_LABEL = HARU_LOG_TAG_LABEL
@@ -64,10 +86,8 @@ const TAG_LABEL = HARU_LOG_TAG_LABEL
   color: var(--la-dim);
   cursor: pointer;
 }
-.hlog-btn:hover,
-.hlog-btn.has-unread {
-  color: var(--la-teal);
-  border-color: rgba(63, 208, 194, 0.45);
+.hlog-btn:hover {
+  border-color: rgba(200, 170, 110, 0.7);
 }
 .hlog-wave {
   display: flex;
@@ -91,6 +111,27 @@ const TAG_LABEL = HARU_LOG_TAG_LABEL
 }
 .hlog-wave i:nth-child(4) {
   height: 9px;
+}
+.hlog-wave i {
+  transition: opacity 0.15s, background-color 0.15s;
+}
+/* 档位：安静 = 灰、亮 1 格；适中 = 金、亮 3 格；话多 = 青、4 格全亮 */
+.lv-quiet {
+  color: #7d8494;
+}
+.lv-quiet .hlog-wave i:not(:nth-child(1)) {
+  opacity: 0.22;
+}
+.lv-normal {
+  color: #d9b86a;
+  border-color: rgba(200, 170, 110, 0.4);
+}
+.lv-normal .hlog-wave i:nth-child(4) {
+  opacity: 0.22;
+}
+.lv-chatty {
+  color: var(--la-teal);
+  border-color: rgba(10, 200, 185, 0.45);
 }
 .has-unread .hlog-wave i {
   animation: hlog-pulse 1.2s ease-in-out infinite;
@@ -185,7 +226,7 @@ const TAG_LABEL = HARU_LOG_TAG_LABEL
   color: var(--la-teal);
 }
 .hlog__tag.is-warn {
-  color: #d4af37;
+  color: #c8aa6e;
 }
 .hlog__tag.is-bad {
   color: #ff7a7a;

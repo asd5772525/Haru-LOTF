@@ -1,23 +1,34 @@
 <template>
+  <!-- 1.6.81 B12-certify：双线金框 + 顶部菱形 + 倒计时胶囊（时长取代码里的 VERSION_PRAISE_TIMEOUT_S）；没有关闭 ×，只能输入或退出 -->
   <Transition name="la-fade">
     <div v-if="show" class="vpg">
       <div class="vpg-drag" aria-hidden="true"></div>
-      <div class="vpg-card la-card" :class="{ shake }" @mousedown="grabFocus">
-        <div class="vpg-title">双数版本认证 · {{ version }}</div>
-        <div class="vpg-body">请输入下面这句话，<b>{{ left }}</b> 秒后不输入就自动关闭。</div>
-        <div class="vpg-phrase" title="打不进字时双击这里" @dblclick="input = PHRASE">{{ PHRASE }}</div>
+      <div class="vpg-card" :class="{ shake }" @mousedown="grabFocus">
+        <i class="vpg-gem" aria-hidden="true" />
+        <div class="vpg-title"><i />双数版本认证 · {{ version }}<i /></div>
+        <div class="vpg-body">本版本为双数版本，请输入下方文字完成认证。</div>
+        <div class="vpg-timer" :class="{ 'is-low': left <= 10 }">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M4 2h8M4 14h8M5 2c0 3 6 4 6 6s-6 3-6 6M11 2c0 3-6 4-6 6s6 3 6 6" />
+          </svg>
+          剩余 <b>{{ left }}</b> 秒
+        </div>
+        <div class="vpg-phrase" title="打不进字时双击这里" @dblclick="input = PHRASE">
+          {{ PHRASE }}
+        </div>
         <NInput
           ref="inputRef"
+          class="vpg-input"
           :input-props="{ autocomplete: 'off', spellcheck: false }"
           v-model:value="input"
-          :placeholder="PHRASE"
+          placeholder="请输入上面的文字…"
           size="large"
           :status="input && !ok ? 'warning' : undefined"
           @keyup.enter="submit"
         />
         <div class="vpg-actions">
-          <NButton quaternary @click="quit">不承认，退出</NButton>
-          <NButton type="primary" :disabled="!ok" @click="submit">确认</NButton>
+          <NButton secondary class="vpg-btn" @click="quit">不承认，退出</NButton>
+          <NButton type="primary" class="vpg-btn" :disabled="!ok" @click="submit">确认</NButton>
         </div>
       </div>
     </div>
@@ -33,7 +44,11 @@ import {
   VERSION_PRAISE_PHRASE as PHRASE,
   VERSION_PRAISE_STORAGE_KEY,
   VERSION_PRAISE_TIMEOUT_S,
+  type VersionPraisePass,
+  localDay,
   needsVersionPraise,
+  parseVersionPraisePass,
+  serializeVersionPraisePass,
   versionPraiseMatches
 } from '@shared/haru/version-praise-gate'
 import { NButton, NInput, useMessage } from 'naive-ui'
@@ -45,19 +60,22 @@ const app = useInstance(AppCommonRenderer)
 const as = useAppCommonStore()
 const message = useMessage()
 
-const readPassed = () => {
+// 1.6.80：记下版本和日期（本地），一天最多问一次
+const readPassed = (): VersionPraisePass => {
   try {
-    return localStorage.getItem(VERSION_PRAISE_STORAGE_KEY)
+    return parseVersionPraisePass(localStorage.getItem(VERSION_PRAISE_STORAGE_KEY))
   } catch {
-    return null
+    return { version: null, day: null }
   }
 }
-const markPassed = (v: string) => {
+const markPassed = (v: string): VersionPraisePass => {
+  const p = { version: v, day: localDay() }
   try {
-    localStorage.setItem(VERSION_PRAISE_STORAGE_KEY, v)
+    localStorage.setItem(VERSION_PRAISE_STORAGE_KEY, serializeVersionPraisePass(p))
   } catch {
     // ignore
   }
+  return p
 }
 
 const version = computed(() => as.version)
@@ -72,16 +90,17 @@ watch(
   [version, consentDone],
   ([v, done]) => {
     if (!v || v === '0.0.0') return
-    if (!done && needsVersionPraise(v, passed.value)) {
-      markPassed(v)
-      passed.value = v
-    }
+    if (!done && needsVersionPraise(v, passed.value)) passed.value = markPassed(v)
   },
   { immediate: true }
 )
 
 const show = computed(
-  () => consentDone.value && !!version.value && version.value !== '0.0.0' && needsVersionPraise(version.value, passed.value)
+  () =>
+    consentDone.value &&
+    !!version.value &&
+    version.value !== '0.0.0' &&
+    needsVersionPraise(version.value, passed.value)
 )
 
 const quit = () => app.exit()
@@ -124,8 +143,7 @@ const submit = () => {
     setTimeout(() => (shake.value = false), 400)
     return
   }
-  markPassed(version.value)
-  passed.value = version.value
+  passed.value = markPassed(version.value)
   input.value = ''
   message.success('Haru 收到了')
 }
@@ -140,8 +158,9 @@ const submit = () => {
   align-items: center;
   justify-content: center;
   background:
-    radial-gradient(800px 500px at 50% 0%, rgba(212, 175, 55, 0.12), transparent 70%),
-    rgba(6, 6, 8, 0.96);
+    radial-gradient(700px 420px at 50% 40%, rgba(200, 170, 110, 0.1), transparent 70%),
+    radial-gradient(900px 600px at 50% 100%, rgba(40, 70, 140, 0.18), transparent 70%),
+    #05080f;
 }
 .vpg-drag {
   position: absolute;
@@ -152,12 +171,42 @@ const submit = () => {
   -webkit-app-region: drag;
 }
 .vpg-card {
-  width: 440px;
+  position: relative;
+  width: 480px;
   max-width: 90vw;
-  padding: 24px 24px 18px;
+  padding: 30px 32px 24px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid rgba(214, 180, 112, 0.75);
+  border-radius: 4px;
+  background:
+    var(--hx-dots),
+    radial-gradient(80% 40% at 50% 0%, rgba(200, 170, 110, 0.1), transparent 70%),
+    linear-gradient(180deg, #101828, #0a0f1b);
+  box-shadow:
+    0 0 0 4px #070b14,
+    0 0 0 5px rgba(200, 170, 110, 0.32),
+    0 20px 60px rgba(0, 0, 0, 0.7);
+}
+.vpg-card::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(200, 170, 110, 0.18);
+  pointer-events: none;
+}
+.vpg-gem {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  transform: translateX(-50%) rotate(45deg);
+  border: 1px solid #e8c77e;
+  background: radial-gradient(circle, #0ac8b9 0 28%, #0a0f1b 34%);
+  box-shadow: 0 0 0 3px #070b14;
 }
 .vpg-card.shake {
   animation: vpg-shake 0.35s;
@@ -173,28 +222,89 @@ const submit = () => {
   }
 }
 .vpg-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   font-size: 18px;
   font-weight: 700;
-  color: #e9cf7f;
+  color: #f3e3b8;
+  white-space: nowrap;
+}
+.vpg-title i {
+  width: 48px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(200, 170, 110, 0.8));
+}
+.vpg-title i:last-child {
+  transform: scaleX(-1);
 }
 .vpg-body {
   font-size: 13px;
-  opacity: 0.85;
+  color: #c9bfa6;
+  white-space: nowrap;
 }
-.vpg-body b {
-  color: #ffb93b;
+.vpg-timer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 16px;
+  border: 1px solid rgba(200, 170, 110, 0.55);
+  border-radius: 15px;
+  font-size: 13px;
+  color: #d8ccb0;
+  background: rgba(0, 0, 0, 0.25);
+  white-space: nowrap;
+}
+.vpg-timer svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: #e8c77e;
+  stroke-width: 1.3;
+}
+.vpg-timer b {
+  min-width: 2ch;
+  text-align: center;
+  font-size: 15px;
+  color: #f0b44a;
   font-variant-numeric: tabular-nums;
 }
+.vpg-timer.is-low b {
+  color: #f06266;
+}
 .vpg-phrase {
+  position: relative;
+  padding: 2px 0 8px;
   text-align: center;
-  font-size: 22px;
+  font-size: 28px;
   font-weight: 700;
   letter-spacing: 2px;
   color: #f7e3a3;
+  text-shadow: 0 0 14px rgba(232, 199, 126, 0.35);
   user-select: none;
+  white-space: nowrap;
+}
+.vpg-phrase::after {
+  content: '';
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(200, 170, 110, 0.6), transparent);
+}
+.vpg-input {
+  width: 100%;
 }
 .vpg-actions {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  width: 100%;
+  margin-top: 4px;
+}
+.vpg-btn {
+  height: 38px;
 }
 </style>

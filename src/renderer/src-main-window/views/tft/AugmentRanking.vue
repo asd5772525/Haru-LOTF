@@ -105,7 +105,7 @@
               </tr>
             </tbody>
           </table>
-          <NEmpty v-if="!shown.length && !loading" description="没有匹配的强化" class="py-10" />
+          <EmptyState v-if="!shown.length && !loading" kind="nodata" title="没有匹配的强化" size="sm" />
         </div>
       </NScrollbar>
     </div>
@@ -113,6 +113,7 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@renderer-shared/components/EmptyState.vue'
 import { vTip } from '@renderer-shared/components/haru-hints/tip'
 import { useInstance } from '@renderer-shared/shards'
 import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
@@ -128,7 +129,7 @@ import {
 } from '@shared/tft/augment-rank'
 import { metaAge } from '@shared/tft/meta-lineups'
 import { fuzzyScore } from '@shared/utils/pinyin'
-import { NEmpty, NInput, NScrollbar, NTooltip } from 'naive-ui'
+import { NInput, NScrollbar, NTooltip } from 'naive-ui'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 
 import { useTftData } from './use-tft-data'

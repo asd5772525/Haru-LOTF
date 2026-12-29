@@ -67,7 +67,7 @@ const routes = computed(() => transitionRoutes(props.lineup, lineups.value, prop
   cursor: pointer;
 }
 .route-row.is-clickable:hover {
-  background: rgba(212, 175, 55, 0.12);
+  background: rgba(200, 170, 110, 0.12);
 }
 .route-row__q {
   flex-shrink: 0;

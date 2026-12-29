@@ -781,13 +781,13 @@ const SKILL_ROWS = ['Q', 'W', 'E', 'R']
 
 <style scoped>
 .bp {
-  --gold-1: #f3d98b;
-  --gold-2: #d4af37;
+  --gold-1: #ecd8a8;
+  --gold-2: #c8aa6e;
   --gold-3: #a8842a;
-  --hair: rgba(212, 175, 55, 0.18);
+  --hair: rgba(200, 170, 110, 0.18);
   --green: #5fd38a;
-  --red: #ff6b6b;
-  --teal: #3fd0c2;
+  --red: #e5484d;
+  --teal: #0ac8b9;
   --meta: #8c8778;
   --meta-hi: rgba(236, 230, 214, 0.74);
   --panel2: rgba(28, 31, 40, 0.78);
@@ -879,11 +879,11 @@ const SKILL_ROWS = ['Q', 'W', 'E', 'R']
   color: var(--meta);
 }
 .tr.tS {
-  background: rgba(212, 175, 55, 0.22);
+  background: rgba(200, 170, 110, 0.22);
   color: var(--gold-1);
 }
 .tr.tA {
-  background: rgba(63, 208, 194, 0.18);
+  background: rgba(10, 200, 185, 0.18);
   color: var(--teal);
 }
 .tr.tB {
@@ -934,7 +934,7 @@ const SKILL_ROWS = ['Q', 'W', 'E', 'R']
   font-size: 11px;
   padding: 0 4px;
   border-radius: 3px;
-  border: 1px solid rgba(212, 175, 55, 0.6);
+  border: 1px solid rgba(200, 170, 110, 0.6);
   color: var(--gold-1);
   line-height: 15px;
 }
@@ -1050,7 +1050,7 @@ const SKILL_ROWS = ['Q', 'W', 'E', 'R']
 .card {
   position: relative;
   border-radius: 10px;
-  border: 1px solid rgba(212, 175, 55, 0.16);
+  border: 1px solid rgba(200, 170, 110, 0.16);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)),
     rgba(14, 14, 16, 0.86);
@@ -1108,7 +1108,7 @@ const SKILL_ROWS = ['Q', 'W', 'E', 'R']
   overflow: hidden;
   box-shadow:
     0 0 0 2px var(--gold-2),
-    0 0 18px rgba(212, 175, 55, 0.25);
+    0 0 18px rgba(200, 170, 110, 0.25);
   flex-shrink: 0;
 }
 .head__main {
@@ -1342,14 +1342,14 @@ const SKILL_ROWS = ['Q', 'W', 'E', 'R']
 }
 .path :deep(.it .item) {
   border-radius: 7px;
-  border: 1px solid rgba(212, 175, 55, 0.35);
+  border: 1px solid rgba(200, 170, 110, 0.35);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
 }
 .path :deep(.it.core .item) {
   border-color: var(--gold-2);
   box-shadow:
-    0 0 0 1px rgba(212, 175, 55, 0.35),
-    0 0 12px rgba(212, 175, 55, 0.22);
+    0 0 0 1px rgba(200, 170, 110, 0.35),
+    0 0 12px rgba(200, 170, 110, 0.22);
 }
 .path :deep(.it .n) {
   position: absolute;
@@ -1442,15 +1442,15 @@ const SKILL_ROWS = ['Q', 'W', 'E', 'R']
   height: 26px;
   padding: 0 10px;
   border-radius: 7px;
-  border: 1px solid rgba(212, 175, 55, 0.35);
+  border: 1px solid rgba(200, 170, 110, 0.35);
   color: var(--gold-1);
   font-size: 12px;
-  background: rgba(212, 175, 55, 0.06);
+  background: rgba(200, 170, 110, 0.06);
   white-space: nowrap;
   cursor: pointer;
 }
 .btn:hover:not(:disabled) {
-  border-color: rgba(212, 175, 55, 0.6);
+  border-color: rgba(200, 170, 110, 0.6);
 }
 .btn:disabled {
   opacity: 0.5;
@@ -1503,7 +1503,7 @@ const SKILL_ROWS = ['Q', 'W', 'E', 'R']
   height: 24px;
   padding: 0 10px;
   border-radius: 12px;
-  background: rgba(63, 208, 194, 0.14);
+  background: rgba(10, 200, 185, 0.14);
   color: var(--teal);
   font-size: 12px;
   font-weight: 600;
@@ -1551,7 +1551,7 @@ const SKILL_ROWS = ['Q', 'W', 'E', 'R']
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  border: 1px dashed rgba(212, 175, 55, 0.4);
+  border: 1px dashed rgba(200, 170, 110, 0.4);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1625,8 +1625,8 @@ const SKILL_ROWS = ['Q', 'W', 'E', 'R']
   margin: -2px 0 10px;
   padding: 8px;
   border-radius: 8px;
-  background: linear-gradient(90deg, rgba(212, 175, 55, 0.1), rgba(212, 175, 55, 0.02));
-  border: 1px solid rgba(212, 175, 55, 0.18);
+  background: linear-gradient(90deg, rgba(200, 170, 110, 0.1), rgba(200, 170, 110, 0.02));
+  border: 1px solid rgba(200, 170, 110, 0.18);
 }
 .sq__h {
   font-size: 11px;

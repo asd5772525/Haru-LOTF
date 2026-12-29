@@ -207,11 +207,11 @@ onMounted(async () => {
   cursor: pointer;
 }
 .ha__chip:hover {
-  border-color: var(--la-gold-border, rgba(212, 175, 55, 0.5));
+  border-color: var(--la-gold-border, rgba(200, 170, 110, 0.5));
 }
 .ha__chip.is-on {
-  border-color: var(--la-gold-2, #d4af37);
-  background: var(--la-gold-soft, rgba(212, 175, 55, 0.14));
+  border-color: var(--la-gold-2, #c8aa6e);
+  background: var(--la-gold-soft, rgba(200, 170, 110, 0.14));
 }
 .ha__result {
   padding: 4px 0 8px;
@@ -233,6 +233,6 @@ onMounted(async () => {
   border-radius: 4px;
   font-size: 12px;
   color: #1a1408;
-  background: linear-gradient(135deg, #f7e3a3, #d4af37);
+  background: linear-gradient(135deg, #f7e3a3, #c8aa6e);
 }
 </style>

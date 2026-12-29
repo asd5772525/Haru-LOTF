@@ -2,7 +2,6 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 
 // 1.6.62：页面按需加载，没打开过的页面不占渲染进程内存、不拖慢启动
 
-import { savedWorld, startRoute } from '@main-window/components/topbar/world'
 
 // console.log(import.meta.env.BASE_URL)
 const router = createRouter({
@@ -13,8 +12,9 @@ const router = createRouter({
     {
       path: '/',
       name: 'root',
-      // 打开软件进上次用的世界（云顶 → 阵容）；从没用过时进「我的」。进入大乱斗 / 云顶房间时顶栏会自动切过去
-      redirect: () => startRoute(savedWorld())
+      // 1.6.82：打开软件先进「指挥台」——没连客户端时它就是未连接默认页，连上后就是指挥台本身。
+      // 进入大乱斗 / 云顶房间时顶栏照旧自动切过去
+      redirect: { name: 'hub' }
     },
     {
       // 1.6.65：指挥台

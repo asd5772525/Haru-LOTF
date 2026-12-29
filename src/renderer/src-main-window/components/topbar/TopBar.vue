@@ -1,57 +1,71 @@
 <template>
-  <header ref="barEl" class="topbar" :class="{ 'is-mac': as.isMacOS }">
-    <!-- 1.6.38：左上角 Haru 图标 = 启动 WeGame；原来的 Haru 菜单（设置、更新、自检…）移到右边「我的」旁的 ▾ -->
+  <!-- 1.6.81 顶栏（B8 稿）：Haru 图标 + 双行字标（点开 Haru 菜单）· 页面导航 · 功能 + 搜索英雄 · 右侧状态与窗口按钮；底部一条随城邦变色的细色带。不放头像、不放铃铛 -->
+  <header
+    ref="barEl"
+    class="topbar"
+    :class="{ 'is-mac': as.isMacOS, 'is-narrow': narrow, 'is-tiny': tiny }"
+    :style="{ '--band': regionAccent, '--band2': regionAccent2 }"
+  >
     <button
-      v-tip="{
-        title: '回到「打开游戏」页',
-        body: 'WeGame / 英雄联盟 / 云顶没开时顺便启动 WeGame；已经开着就只切回首页。找不到 WeGame 时可在「设置 › 通用 › WeGame 路径」手动选择'
-      }"
+      ref="menuBtnEl"
+      v-tip="
+        menuOpen
+          ? null
+          : { title: 'Haru 菜单', body: '回到首页 / 启动 WeGame、设置（Ctrl+,）、检查更新、自检与诊断' }
+      "
       class="brand"
-      :class="{ 'is-busy': wegameLaunching }"
-      aria-label="回到首页 / 启动 WeGame"
-      @click="onBrandClick"
+      :class="{ 'is-busy': wegameLaunching, 'is-open': menuOpen }"
+      aria-haspopup="menu"
+      :aria-expanded="menuOpen"
+      aria-label="Haru 菜单"
+      @click.stop="menuOpen = !menuOpen"
     >
       <img :src="logo" alt="" />
-      <span class="brand__w"><b>HARU</b><s>LOTF</s></span>
+      <span class="brand__w"><b>Haru</b><s>LOTF</s></span>
+      <i
+        v-if="hasNewVersion || selfCheckFailed"
+        class="brand__dot"
+        :class="{ 'is-red': !hasNewVersion }"
+        aria-hidden="true"
+      />
     </button>
+    <HaruMenu
+      v-if="menuOpen"
+      ref="menuEl"
+      anchor="left"
+      :version="as.version"
+      :new-version="hasNewVersion ? (sus.releaseInfo?.version ?? null) : null"
+      :lcu="lcuState"
+      :tft="tftState"
+      :auto-accept="autoAcceptMenu"
+      :checking="sus.isCheckingUpdates"
+      :exporting="exporting"
+      :self-check-failed="selfCheckFailed"
+      @close="menuOpen = false"
+      @action="onMenuAction"
+    />
     <SelfCheckModal v-model:show="showSelfCheck" />
 
-    <!-- 两个世界 -->
-    <nav class="worlds">
+    <!-- 页面导航 -->
+    <nav class="nav">
       <button
-        v-for="w in WORLDS"
+        v-for="w in NAV"
         :key="w.key"
-        class="worlds__item"
-        :class="{ 'is-on': currentWorld === w.key }"
+        class="nav__item"
+        :class="{ 'is-on': navOn(w.key) }"
         v-tip="{ title: w.name, body: w.tip }"
-        @click="goWorld(w.key)"
+        @click="goNav(w.key)"
       >
-        <span class="worlds__long">{{ w.name }}</span
-        ><span class="worlds__short">{{ w.short }}</span>
-        <i v-if="liveWorld === w.key && currentWorld !== w.key" class="worlds__live" />
+        {{ w.short }}
+        <i v-if="liveWorld === w.key && currentWorld !== w.key" class="nav__live" />
       </button>
     </nav>
 
-    <!-- 识别条：每个客户端一个灯，文字写当前阶段；点击打开诊断卡 -->
-    <button ref="stripEl" class="strip" @click.stop="toggleDiag('strip')">
-      <span v-tip="lcuTip" class="strip__item"
-        ><i class="dot" :class="lcuState.light" /><span class="strip__long">英雄联盟</span
-        ><span class="strip__short">LOL</span
-        ><span class="strip__state">&nbsp;{{ lcuState.text }}</span></span
-      >
-      <span class="strip__sep" />
-      <span v-tip="tftTip" class="strip__item"
-        ><i class="dot" :class="tftState.light" />云顶<span class="strip__state"
-          >&nbsp;{{ tftState.text }}</span
-        ></span
-      >
-    </button>
-
-    <!-- 1.6.66：中间只放命令栏（「现在在干嘛」那行字去掉了，阶段看左边识别条和指挥台） -->
-    <div class="mid">
-      <!-- 1.6.63：命令栏常驻（替代原来的「搜索召唤师」按钮；查战绩输入「名字#编号」） -->
+    <!-- 中间：功能下拉 + 搜索英雄 -->
+    <div ref="midEl" class="mid">
       <CommandBar
         :commands="commands"
+        :compact="narrow"
         :allow-summoner="lcs.isConnected && !as.settings.streamerMode"
         @run="runCommand"
       />
@@ -62,206 +76,176 @@
       </div>
     </NModal>
 
-    <!-- 复活倒计时 -->
-    <div v-if="rts.settings.enabled && rts.info.isDead" class="pill pill--warn">
-      复活 {{ Math.ceil(rts.info.timeLeft) }} 秒
-    </div>
+    <div class="right">
+      <!-- 复活倒计时 -->
+      <div v-if="rts.settings.enabled && rts.info.isDead" class="pill pill--warn">
+        复活 {{ Math.ceil(rts.info.timeLeft) }} 秒
+      </div>
 
-    <!-- 常用开关（1.6.58：自动接受开着且正常时不显示，避免和左侧重复；关掉或出问题时才出现提醒） -->
-    <div
-      v-if="!ags.settings.autoAcceptEnabled || autoAcceptBlocked || lastFailed"
-      ref="aaEl"
-      class="aa"
-    >
-      <button
-        v-tip="autoAcceptTip"
-        class="pill aa__pill"
-        :class="{ 'is-on': ags.settings.autoAcceptEnabled, 'pill--warn': autoAcceptBlocked }"
-        @click="gameflow.setAutoAcceptEnabled(!ags.settings.autoAcceptEnabled)"
+      <!-- 自动接受：开着且正常时不显示；关掉或出问题时出现琥珀色胶囊 -->
+      <div
+        v-if="!ags.settings.autoAcceptEnabled || autoAcceptBlocked || lastFailed"
+        ref="aaEl"
+        class="aa"
       >
-        <b class="switch" /><span><span class="pill__pre">自动</span>接受</span>
-      </button>
-      <button
-        v-tip="'自动接受诊断\n哪一环没准备好、上次为什么没接上'"
-        class="aa__caret"
-        :class="{ 'is-open': diagFrom === 'aa', 'is-warn': autoAcceptBlocked || lastFailed }"
-        @click.stop="toggleDiag('aa')"
-      >
-        <svg viewBox="0 0 10 6" width="10" height="6">
-          <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" />
-        </svg>
-      </button>
-    </div>
-    <!-- 小窗（1.6.36 合成一个拆分按钮）：主按钮开 / 收小窗，▾ 里勾选「进入云顶对局时自动打开」 -->
-    <div v-if="currentWorld === 'tft' || liveWorld === 'tft'" class="aa">
-      <button
-        class="pill aa__pill"
-        :class="{ 'is-on': tows.show }"
-        v-tip="{
-          title: tows.show ? '收起小窗' : '打开小窗',
-          body:
-            '在游戏上方置顶显示当前阵容和拿牌提醒，只显示、不点击。' +
-            (tows.settings.autoShowInTft ? '\n进入云顶对局时会自动打开。' : ''),
-          kbd: 'Alt+Shift+T'
-        }"
-        @click="wm.tftOverlayWindow.toggle()"
-      >
-        <b class="switch" />小窗<small v-if="tows.settings.autoShowInTft" class="pill__sub"
-          >自动</small
+        <button
+          v-tip="autoAcceptTip"
+          class="pill pill--amber aa__pill"
+          @click="gameflow.setAutoAcceptEnabled(!ags.settings.autoAcceptEnabled)"
         >
-      </button>
-      <NPopover trigger="click" placement="bottom-end" :show-arrow="false">
-        <template #trigger>
-          <button v-tip="'小窗选项'" class="aa__caret">
-            <svg viewBox="0 0 10 6" width="10" height="6">
-              <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" />
-            </svg>
-          </button>
-        </template>
-        <div class="ov-menu">
-          <NCheckbox
-            :checked="tows.settings.autoShowInTft"
-            @update:checked="(v: boolean) => wm.tftOverlayWindow.setAutoShowInTft(v)"
-          >
-            进入云顶对局时自动打开
-          </NCheckbox>
-          <div class="ov-menu__hint">游戏需用无边框模式。不透明度、鼠标穿透在「设置 › 云顶」。</div>
-          <button type="button" class="haru-subnav__action" @click="openSettingsModal('tft')">
-            小窗设置 ›
-          </button>
-        </div>
-      </NPopover>
-    </div>
-    <button
-      v-else-if="currentWorld === 'aram'"
-      class="pill"
-      :class="{ 'is-on': !ass.temporarilyDisabled }"
-      v-tip="{
-        title: '自动选人',
-        body: '按「设置 → 大乱斗 → 自动选人」里的配置自动选英雄 / 换替补席；关掉只暂停这一局'
-      }"
-      @click="autoSelect.setTemporarilyDisabled(!ass.temporarilyDisabled)"
-    >
-      <b class="switch" />自动选人
-    </button>
-
-    <!-- 1.6.63：更新进度常驻顶栏（之前只在「我的」页头，开始下载后弹窗一关就看不到进度） -->
-    <button
-      v-if="updatePill"
-      class="pill update-pill"
-      :class="'is-' + updatePill.kind"
-      v-tip="{ title: updatePill.tipTitle, body: updatePill.tipBody }"
-      @click="onUpdatePillClick"
-    >
-      <span v-if="updatePill.kind === 'downloading'" class="update-pill__bar">
-        <i :style="{ width: updatePill.progress + '%' }" />
-      </span>
-      {{ updatePill.text }}
-    </button>
-
-    <HaruLogButton />
-
-    <!-- 我的：主按钮进「我的」页；▾ 是 Haru 菜单（设置 Ctrl+,、检查更新、自检与诊断、重新连接…，1.6.38 从左上角图标移过来） -->
-    <div class="me-wrap">
-      <button
-        v-tip="{ title: '我的', body: '战绩、对局、客户端工具；▾ 里是设置、更新和自检' }"
-        class="me"
-        :class="{ 'is-on': isMeRoute }"
-        @click="goMe"
-      >
-        <LcuImage
-          v-if="lcs.summoner.me"
-          class="me__avatar"
-          :src="profileIconUri(lcs.summoner.me.profileIconId)"
-        />
-        <!-- 没连客户端时显示通用头像，不再和左上角的 Haru 图标（设置）重复 -->
-        <span v-else class="me__avatar me__avatar--empty">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
-            <path
-              d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.2 0-8 2.1-8 5v1.5h16V19c0-2.9-3.8-5-8-5Z"
-            />
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4" />
+            <path d="M8 4.6V8l2.4 1.6" fill="none" stroke="currentColor" stroke-width="1.4" />
           </svg>
-        </span>
-        <span class="me__text">
-          <StreamerModeMaskedText>
-            <template #masked>我的</template>
-            <span>{{ lcs.summoner.me?.gameName ?? '我的' }}</span>
-          </StreamerModeMaskedText>
-          <small>{{ lcs.isConnected ? '已连接 · 战绩 · 工具' : '战绩 · 工具' }}</small>
-        </span>
-        <i class="me__dot" :class="{ 'is-off': !lcs.isConnected }" />
-      </button>
+          <span class="pill__txt">{{ aaPillText }}</span>
+        </button>
+        <button
+          v-tip="'自动接受诊断\n哪一环没准备好、上次为什么没接上'"
+          class="aa__caret"
+          :class="{ 'is-open': diagFrom === 'aa' }"
+          aria-label="自动接受诊断"
+          @click.stop="toggleDiag('aa')"
+        >
+          <svg viewBox="0 0 10 6" width="10" height="6">
+            <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- 小窗：云顶时；自动选人：大乱斗时 -->
+      <div v-if="currentWorld === 'tft' || liveWorld === 'tft'" class="aa">
+        <button
+          class="pill aa__pill"
+          :class="{ 'is-on': tows.show }"
+          v-tip="{
+            title: tows.show ? '收起小窗' : '打开小窗',
+            body:
+              '在游戏上方置顶显示当前阵容和拿牌提醒，只显示、不点击。' +
+              (tows.settings.autoShowInTft ? '\n进入云顶对局时会自动打开。' : ''),
+            kbd: 'Alt+Shift+T'
+          }"
+          @click="wm.tftOverlayWindow.toggle()"
+        >
+          <b class="switch" /><span class="pill__txt">小窗</span
+          ><small v-if="tows.settings.autoShowInTft" class="pill__sub">自动</small>
+        </button>
+        <NPopover trigger="click" placement="bottom-end" :show-arrow="false">
+          <template #trigger>
+            <button v-tip="'小窗选项'" class="aa__caret" aria-label="小窗选项">
+              <svg viewBox="0 0 10 6" width="10" height="6">
+                <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" />
+              </svg>
+            </button>
+          </template>
+          <div class="ov-menu">
+            <NCheckbox
+              :checked="tows.settings.autoShowInTft"
+              @update:checked="(v: boolean) => wm.tftOverlayWindow.setAutoShowInTft(v)"
+            >
+              进入云顶对局时自动打开
+            </NCheckbox>
+            <div class="ov-menu__hint">游戏需用无边框模式。不透明度、鼠标穿透在「设置 › 云顶」。</div>
+            <button type="button" class="haru-subnav__action" @click="openSettingsModal('tft')">
+              小窗设置 ›
+            </button>
+          </div>
+        </NPopover>
+      </div>
       <button
-        ref="menuBtnEl"
-        v-tip="
-          menuOpen
-            ? null
-            : { title: 'Haru 菜单', body: '设置（Ctrl+,）、检查更新、自检与诊断、重新连接客户端' }
-        "
-        class="me__caret"
-        :class="{ 'is-open': menuOpen }"
-        aria-haspopup="menu"
-        :aria-expanded="menuOpen"
-        aria-label="Haru 菜单"
-        @click.stop="menuOpen = !menuOpen"
+        v-else-if="currentWorld === 'aram'"
+        class="pill"
+        :class="{ 'is-on': !ass.temporarilyDisabled }"
+        v-tip="{
+          title: '自动选人',
+          body: '按「设置 → 大乱斗 → 自动选人」里的配置自动选英雄 / 换替补席；关掉只暂停这一局'
+        }"
+        @click="autoSelect.setTemporarilyDisabled(!ass.temporarilyDisabled)"
       >
-        <i
-          v-if="hasNewVersion || selfCheckFailed"
-          class="me__badge"
-          :class="{ 'is-red': !hasNewVersion }"
-          aria-hidden="true"
-        />
-        <svg viewBox="0 0 10 6" width="10" height="6" aria-hidden="true">
-          <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" />
-        </svg>
+        <b class="switch" /><span class="pill__txt">自动选人</span>
       </button>
-      <HaruMenu
-        v-if="menuOpen"
-        ref="menuEl"
-        anchor="right"
-        :version="as.version"
-        :new-version="hasNewVersion ? (sus.releaseInfo?.version ?? null) : null"
-        :lcu="lcuState"
-        :tft="tftState"
-        :auto-accept="autoAcceptMenu"
-        :checking="sus.isCheckingUpdates"
-        :exporting="exporting"
-        :self-check-failed="selfCheckFailed"
-        @close="menuOpen = false"
-        @action="onMenuAction"
+
+      <!-- 更新下载进度（下载中 / 待重启 / 失败） -->
+      <button
+        v-if="updatePill"
+        class="pill update-pill"
+        :class="'is-' + updatePill.kind"
+        v-tip="{ title: updatePill.tipTitle, body: updatePill.tipBody }"
+        @click="onUpdatePillClick"
+      >
+        <span v-if="updatePill.kind === 'downloading'" class="update-pill__bar">
+          <i :style="{ width: updatePill.progress + '%' }" />
+        </span>
+        <span class="pill__txt">{{ updatePill.text }}</span>
+      </button>
+
+      <!-- 客户端识别：两个灯（英雄联盟 / 云顶），点开自动接受诊断 -->
+      <button
+        ref="stripEl"
+        v-tip="stripTip"
+        class="strip"
+        :class="{ 'is-open': diagFrom === 'strip' }"
+        @click.stop="toggleDiag('strip')"
+      >
+        <i class="dot" :class="lcuState.light" /><i class="dot" :class="tftState.light" />
+        <span class="strip__txt">{{ stripText }}</span>
+      </button>
+
+      <HaruLogButton />
+
+      <!-- 检查更新；有新版本时红点，点开更新弹窗 -->
+      <button
+        v-tip="
+          hasNewVersion
+            ? { title: `有新版本 ${sus.releaseInfo?.version ?? ''}`, body: '点击查看更新内容并下载' }
+            : { title: '检查更新', body: sus.isCheckingUpdates ? '正在检查…' : `当前 ${as.version}` }
+        "
+        class="ibtn"
+        :class="{ 'is-busy': sus.isCheckingUpdates }"
+        aria-label="检查更新"
+        @click="onUpdateBtn"
+      >
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+          <path
+            d="M16 10a6 6 0 1 1-1.76-4.24M16 3.5V6.5h-3"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <i v-if="hasNewVersion" class="ibtn__red" />
+      </button>
+
+      <AutoAcceptDiagCard
+        v-if="diagFrom"
+        :style="diagStyle"
+        :status="tftStatus"
+        :on="ags.settings.autoAcceptEnabled"
+        :delay="ags.settings.autoAcceptDelaySeconds"
+        :lcu-connected="lcs.isConnected"
+        :lcu-connecting="!!lcs.isInConnectionLoop"
+        :lcu-phase="lcs.gameflow.phase"
+        :arrow-left="diagArrow"
+        @toggle="gameflow.setAutoAcceptEnabled(!ags.settings.autoAcceptEnabled)"
+        @settings="openAutomationSettings"
       />
+
+      <CommonButtons />
+      <TrafficButtons v-if="!as.isMacOS" class="traffic" />
     </div>
-
-    <AutoAcceptDiagCard
-      v-if="diagFrom"
-      :style="diagStyle"
-      :status="tftStatus"
-      :on="ags.settings.autoAcceptEnabled"
-      :delay="ags.settings.autoAcceptDelaySeconds"
-      :lcu-connected="lcs.isConnected"
-      :lcu-connecting="!!lcs.isInConnectionLoop"
-      :lcu-phase="lcs.gameflow.phase"
-      :arrow-left="diagArrow"
-      @toggle="gameflow.setAutoAcceptEnabled(!ags.settings.autoAcceptEnabled)"
-      @settings="openAutomationSettings"
-    />
-
-    <CommonButtons />
-    <TrafficButtons v-if="!as.isMacOS" class="traffic" />
+    <i class="band" aria-hidden="true" />
   </header>
 </template>
 
 <script setup lang="ts">
-import logo from '@renderer-shared/assets/icon/haru-lotf.png'
-import LcuImage from '@renderer-shared/components/LcuImage.vue'
-import StreamerModeMaskedText from '@renderer-shared/components/StreamerModeMaskedText.vue'
+import logo from '@renderer-shared/assets/icon/haru-lotf.webp'
 import { useInstance } from '@renderer-shared/shards'
 import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
 import { AutoGameflowRenderer } from '@renderer-shared/shards/auto-gameflow'
 import { useAutoGameflowStore } from '@renderer-shared/shards/auto-gameflow/store'
 import { AutoSelectRenderer } from '@renderer-shared/shards/auto-select'
 import { useAutoSelectStore } from '@renderer-shared/shards/auto-select/store'
-import { profileIconUri } from '@renderer-shared/shards/league-client/game-data-assets'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { useRespawnTimerStore } from '@renderer-shared/shards/respawn-timer/store'
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
@@ -270,7 +254,9 @@ import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
 import { TFT_CLIENT_NAMESPACE } from '@shared/haru/tft-client'
 import { toast } from '@renderer-shared/components/haru-hints/toast'
 import { vTip } from '@renderer-shared/components/haru-hints/tip'
-import { onClickOutside, useEventListener } from '@vueuse/core'
+import { onClickOutside, useElementSize, useEventListener } from '@vueuse/core'
+import { REGION_THEMES } from '@shared/haru/hub-regions'
+import { useHubRegion } from '@main-window/composables/hub-region'
 import { computed, h, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useDownloadPage } from '@main-window/composables/useDownloadPage'
 import { useRoute, useRouter } from 'vue-router'
@@ -301,6 +287,7 @@ import { useWeGame } from '@main-window/composables/useWeGame'
 import { useTftClientStatus } from '@main-window/composables/useTftClientStatus'
 import {
   browseOffline,
+  disconnectedHomeVisible,
   showDisconnectedHomeAgain
 } from '@main-window/views/home/use-disconnected-home'
 import { CLIENT_INSTALLATION_MAIN_NAMESPACE } from '@renderer-shared/shards/client-installation/context'
@@ -324,31 +311,14 @@ import {
   rememberWorld
 } from './world'
 
-const WORLDS: { key: World | 'events' | 'hub'; name: string; short: string; tip: string }[] = [
-  {
-    key: 'hub',
-    name: '指挥台',
-    short: '指挥台',
-    tip: '战绩、当前阶段、播报、好友、本版前五，一屏看完'
-  },
-  {
-    key: 'aram',
-    name: '海克斯大乱斗',
-    short: '大乱斗',
-    tip: '英雄出装；选人时看替补席胜率，会自动切过来'
-  },
-  {
-    key: 'tft',
-    name: '云顶之弈',
-    short: '云顶',
-    tip: '阵容（含英雄强化）、我的阵容、强化；进入云顶会自动切过来'
-  },
-  {
-    key: 'events',
-    name: '资讯活动',
-    short: '资讯',
-    tip: '热点活动（白嫖标注）、客户端领取、版本资讯（大乱斗 / 云顶分开看）'
-  }
+type NavKey = World | 'hub' | 'toolkit' | 'me'
+// 1.6.81：导航 = 指挥台 / 大乱斗 / 云顶 / 工具 / 我的（资讯活动在「功能 › 跳转」里）
+const NAV: { key: NavKey; name: string; short: string; tip: string }[] = [
+  { key: 'hub', name: '指挥台', short: '指挥台', tip: '战绩、当前阶段、播报、好友、本版前五，一屏看完' },
+  { key: 'aram', name: '海克斯大乱斗', short: '大乱斗', tip: '英雄出装；选人时看替补席胜率，会自动切过来' },
+  { key: 'tft', name: '云顶之弈', short: '云顶', tip: '阵容（含英雄强化）、我的阵容、强化；进入云顶会自动切过来' },
+  { key: 'toolkit', name: '客户端工具', short: '工具', tip: '客户端工具箱（在「我的 › 工具」里）' },
+  { key: 'me', name: '我的', short: '我的', tip: '战绩、云顶战绩、当前对局' }
 ]
 
 const lcs = useLeagueClientStore()
@@ -366,6 +336,41 @@ const route = useRoute()
 const router = useRouter()
 
 const isMeRoute = computed(() => ME_ROUTE_NAMES.has(route.name as string))
+const navOn = (k: NavKey) => {
+  // 1.6.82：未连接默认页归到「指挥台」下（不再亮「大乱斗」）；左上角 HARU 图标行为不变
+  if (disconnectedHomeVisible.value) return k === 'hub'
+  if (k === 'toolkit') return route.name === 'toolkit'
+  if (k === 'me') return isMeRoute.value && route.name !== 'toolkit'
+  return currentWorld.value === k
+}
+const goNav = (k: NavKey) => {
+  // 1.6.82：两个客户端都没连时，「指挥台」就是未连接默认页
+  if (k === 'hub' && !(lcs.isConnected || tftLive.value)) {
+    showDisconnectedHomeAgain()
+    if (route.name !== 'hub') void router.replace({ name: 'hub' })
+    return
+  }
+  if (k === 'me') {
+    browseOffline()
+    goMe()
+  } else if (k === 'toolkit') {
+    browseOffline()
+    void router.replace({ name: 'toolkit' })
+  } else goWorld(k)
+}
+
+// 1.6.81：中间放不下时搜索收成图标（再窄连「功能」两个字也收起）
+const midEl = ref<HTMLElement>()
+const { width: midW } = useElementSize(midEl)
+const narrow = computed(() => midW.value > 0 && midW.value < 250)
+const tiny = computed(() => midW.value > 0 && midW.value < 150)
+
+// 1.6.81：顶栏底部细色带跟当前城邦主题色走
+const hubRegion = useHubRegion()
+const regionTheme = computed(() => REGION_THEMES[hubRegion.value])
+const regionAccent = computed(() => regionTheme.value?.palette.accent ?? '#c8aa6e')
+const regionAccent2 = computed(() => regionTheme.value?.palette.accent2 ?? '#0ac8b9')
+
 
 /** 当前对局所在的世界（有对局时） */
 // 云顶独立客户端连接状态（云顶 18.6 起不在英雄联盟客户端里，自动接受要连它自己的接口）
@@ -463,6 +468,14 @@ const lastFailed = computed(
   () => !!tftStatus.value?.lastAcceptAt && !tftStatus.value.lastAcceptResult?.startsWith('ok')
 )
 
+const aaPillText = computed(() =>
+  !ags.settings.autoAcceptEnabled
+    ? '自动接受已关闭'
+    : autoAcceptBlocked.value
+      ? '自动接受受阻'
+      : '自动接受没接上'
+)
+
 const autoAcceptTip = computed(() => {
   const on = ags.settings.autoAcceptEnabled
   const delay = ags.settings.autoAcceptDelaySeconds
@@ -479,16 +492,16 @@ const lcuState = computed(() =>
 )
 const tftState = computed(() => tftLight(tftStatus.value))
 const LIGHT_TEXT = { ok: '已识别', warn: '开着，但状态读不到', off: '没打开', bad: '出错' } as const
-const lcuTip = computed(() => ({
-  title: `英雄联盟客户端 · ${LIGHT_TEXT[lcuState.value.light]}`,
+const stripText = computed(() =>
+  lcuState.value.light === 'ok' || tftState.value.light === 'ok'
+    ? '已连接'
+    : lcuState.value.light === 'warn' || tftState.value.light === 'warn'
+      ? '识别中'
+      : '未连接'
+)
+const stripTip = computed(() => ({
+  title: `英雄联盟 · ${LIGHT_TEXT[lcuState.value.light]}　云顶 · ${LIGHT_TEXT[tftState.value.light]}`,
   body: '点击查看自动接受诊断'
-}))
-const tftTip = computed(() => ({
-  title: `云顶客户端 · ${LIGHT_TEXT[tftState.value.light]}`,
-  body:
-    tftState.value.light === 'warn'
-      ? '云顶开着，但还没从日志读到大厅状态（进一次房间或匹配就能认出）。点击查看诊断'
-      : '点击查看自动接受诊断'
 }))
 
 // 诊断卡：从识别条或自动接受旁的小箭头打开，挂在顶栏下面
@@ -607,6 +620,10 @@ const updatePill = computed(() => {
   }
 })
 const onUpdatePillClick = () => sn.showNewReleaseModal()
+const onUpdateBtn = () => {
+  if (hasNewVersion.value) sn.showNewReleaseModal()
+  else void checkUpdates()
+}
 const autoAcceptMenu = computed(() => {
   const on = ags.settings.autoAcceptEnabled
   const d = ags.settings.autoAcceptDelaySeconds
@@ -650,6 +667,9 @@ const reconnectClient = () => {
 const onMenuAction = async (a: HaruMenuAction) => {
   if (a !== 'check' && a !== 'export') menuOpen.value = false
   switch (a) {
+    case 'home':
+      void onBrandClick()
+      break
     case 'settings':
       openSettingsModal()
       break
@@ -943,6 +963,7 @@ const goMe = () => {
 </script>
 
 <style scoped>
+/* 1.6.81 顶栏（B8）：56px 高，深海军蓝底 + 1px 金线；底部 2px 城邦色带；不用毛玻璃 */
 .topbar {
   position: relative;
   z-index: 100;
@@ -950,207 +971,210 @@ const goMe = () => {
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding-left: 16px;
-  border-bottom: 1px solid var(--la-hairline);
-  background: rgba(11, 11, 13, 0.6);
-  backdrop-filter: blur(10px);
+  gap: 16px;
+  padding-left: 14px;
+  background: linear-gradient(180deg, #0d1424 0%, #0a0f1b 100%);
+  border-bottom: 1px solid rgba(200, 170, 110, 0.22);
   -webkit-app-region: drag;
 }
-
 .topbar.is-mac {
-  padding-left: calc(16px + var(--la-mac-titlebar-safe-left, 70px));
+  padding-left: calc(14px + var(--la-mac-titlebar-safe-left, 70px));
 }
-
+.band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--band, #c8aa6e) 18%,
+    var(--band2, #0ac8b9) 60%,
+    var(--band, #c8aa6e) 86%,
+    transparent 100%
+  );
+  opacity: 0.75;
+}
 .topbar button,
 .topbar :deep(.common-buttons),
 .traffic {
   -webkit-app-region: no-drag;
 }
 
+/* ---- 品牌：金六边形图标 + 双行 Haru / LOTF ---- */
 .brand {
-  border: 0;
-  background: transparent;
-  padding: 2px 6px;
-  border-radius: 8px;
-  cursor: pointer;
-  -webkit-app-region: no-drag;
-  transition: background 0.15s;
+  position: relative;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 800;
-  font-size: 16px;
-  letter-spacing: 1px;
-  color: #fff;
-}
-
-.brand:hover {
-  background: rgba(214, 178, 94, 0.14);
-}
-.brand {
-  position: relative;
-}
-/* 悬停 / 打开时金色描边 + 小箭头，提示「这里是 Haru 菜单」 */
-.brand {
+  height: 44px;
+  padding: 0 14px 0 4px;
   border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.brand::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 1px;
+  height: 26px;
+  transform: translateY(-50%);
+  background: linear-gradient(180deg, transparent, rgba(200, 170, 110, 0.5), transparent);
 }
 .brand:hover,
 .brand.is-open {
-  border-color: rgba(212, 175, 55, 0.5);
+  background: rgba(200, 170, 110, 0.08);
+  border-color: rgba(200, 170, 110, 0.4);
 }
-.brand__chev {
-  color: var(--la-gold-1);
-  opacity: 0.55;
-  transition:
-    transform 0.15s,
-    opacity 0.15s;
+.brand img {
+  width: 32px;
+  height: 32px;
 }
-.brand:hover .brand__chev,
-.brand.is-open .brand__chev {
-  opacity: 1;
+.brand__w {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1;
 }
-.brand.is-open .brand__chev {
-  transform: rotate(180deg);
+.brand__w b {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: #ecd8a8;
 }
-/* 有新版本：图标右上角小金点（自检失败时为红点） */
+.brand__w s {
+  margin-top: 3px;
+  text-decoration: none;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 4.6px;
+  color: #a5a08f;
+}
 .brand__dot {
   position: absolute;
-  left: 26px;
-  top: 2px;
+  left: 30px;
+  top: 5px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #f3d98b;
-  box-shadow: 0 0 6px rgba(243, 217, 139, 0.8);
+  background: #ecd8a8;
+  box-shadow: 0 0 0 1.5px #0b111d;
 }
 .brand__dot.is-red {
-  background: #f05252;
-  box-shadow: 0 0 6px rgba(240, 82, 82, 0.7);
+  background: var(--hx-red);
 }
 
-.brand img {
-  width: 26px;
-  height: 26px;
-}
-
-.worlds {
+/* ---- 页面导航 ---- */
+.nav {
+  flex-shrink: 0;
   display: flex;
   align-self: stretch;
-  gap: var(--la-space-1);
+  gap: 2px;
 }
-
-/* 一级（世界，1.6.36）：14px 600，选中 = 浅金底胶囊 + 金下划线，和二级页签（只有下划线）区分开 */
-.worlds__item {
+.nav__item {
   position: relative;
   display: flex;
   align-items: center;
-  align-self: center;
-  height: 34px;
-  padding: 0 14px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 8px;
   background: transparent;
   color: var(--la-text-2);
+  font-size: 15px;
   font-weight: 600;
-  font-size: 14px;
   white-space: nowrap;
   cursor: pointer;
-  transition:
-    color 0.15s,
-    border-color 0.15s;
+  transition: color 0.15s;
 }
-
-.worlds__item:hover {
-  color: #e9d39a;
+.nav__item:hover {
+  color: #e8d3a2;
 }
-
-.worlds__item:focus-visible {
-  outline: 2px solid rgba(212, 175, 55, 0.6);
-  outline-offset: 1px;
-  color: #f1dc9a;
+.nav__item:focus-visible {
+  outline: 1px solid rgba(200, 170, 110, 0.6);
+  outline-offset: -6px;
 }
-
-.worlds__item.is-on {
-  color: #f1dc9a;
-  background: var(--la-gold-soft);
-  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.4);
+.nav__item.is-on {
+  color: #ecd8a8;
 }
-.worlds__item.is-on::after {
+.nav__item.is-on::after {
   content: '';
   position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: -11px;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
   height: 2px;
-  border-radius: 1px;
-  background: var(--la-gold-2);
+  background: var(--hx-gold);
 }
-
-.worlds__live {
+.nav__live {
   position: absolute;
-  top: 5px;
-  right: 4px;
+  top: 14px;
+  right: 3px;
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--la-teal);
-  box-shadow: 0 0 6px var(--la-teal);
 }
 
-.strip {
+/* ---- 中间：功能 + 搜索（空白处仍可拖动窗口） ---- */
+.mid {
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--la-line);
-  background: rgba(255, 255, 255, 0.03);
-  color: rgba(236, 230, 214, 0.85);
+  justify-content: center;
+}
+
+/* ---- 右侧 ---- */
+.right {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: 8px;
+}
+.right > .traffic,
+.right > :deep(.common-buttons) {
+  flex-shrink: 0;
+}
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 14px;
+  border: 1px solid rgba(200, 170, 110, 0.24);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--la-dim);
   font-size: 12px;
   white-space: nowrap;
   cursor: pointer;
-  min-width: 0;
-  flex-shrink: 0;
-  overflow: hidden;
 }
-.strip:hover {
-  border-color: rgba(212, 175, 55, 0.4);
+.pill__txt {
+  white-space: nowrap;
 }
-.strip__item {
-  display: flex;
-  align-items: center;
-  min-width: 0;
+.pill--amber {
+  color: #f2b45a;
+  border-color: rgba(242, 160, 60, 0.55);
+  background: rgba(242, 160, 60, 0.08);
 }
-.strip__sep {
-  width: 1px;
-  height: 12px;
-  background: rgba(255, 255, 255, 0.15);
+.pill--warn {
+  cursor: default;
+  color: var(--la-red);
+  border-color: rgba(229, 72, 77, 0.45);
 }
-.dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  display: inline-block;
-  margin-right: 6px;
-  flex-shrink: 0;
+.pill__sub {
+  font-size: 11px;
+  color: var(--la-teal);
 }
-.dot.ok {
-  background: var(--la-ok);
-  box-shadow: 0 0 6px var(--la-ok);
-}
-.dot.warn {
-  background: var(--la-warn);
-  box-shadow: 0 0 6px var(--la-warn);
-}
-.dot.off {
-  background: #666;
-}
-.dot.bad {
-  background: var(--la-bad);
-  box-shadow: 0 0 6px var(--la-bad);
-}
-
 .aa {
   display: flex;
   align-items: center;
@@ -1165,55 +1189,72 @@ const goMe = () => {
   place-items: center;
   height: 28px;
   width: 22px;
-  border: 1px solid var(--la-line);
-  border-top-right-radius: 18px;
-  border-bottom-right-radius: 18px;
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(200, 170, 110, 0.24);
+  border-top-right-radius: 14px;
+  border-bottom-right-radius: 14px;
+  background: rgba(255, 255, 255, 0.025);
   color: var(--la-dim);
   cursor: pointer;
+}
+.pill--amber + .aa__caret {
+  color: #f2b45a;
+  border-color: rgba(242, 160, 60, 0.55);
+  background: rgba(242, 160, 60, 0.08);
 }
 .aa__caret svg {
   transition: transform 0.15s;
 }
 .aa__caret:hover,
 .aa__caret.is-open {
-  color: #f4dc8c;
+  color: #ecd8a8;
 }
 .aa__caret.is-open svg {
   transform: rotate(180deg);
 }
-.aa__caret.is-warn {
-  color: #e8b64a;
+.switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 24px;
+  height: 14px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.12);
+  transition: background 0.2s;
 }
-
-.spacer {
-  flex: 1;
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+  transition:
+    left 0.2s var(--la-ease-out),
+    background 0.2s;
 }
-
-.pill {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 11px;
-  border-radius: 18px;
-  border: 1px solid var(--la-line);
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--la-dim);
-  font-size: 12px;
-  white-space: nowrap;
-  cursor: pointer;
+.pill.is-on {
+  color: var(--la-color-text-primary);
+  border-color: rgba(10, 200, 185, 0.4);
 }
-
+.pill.is-on .switch {
+  background: rgba(10, 200, 185, 0.4);
+}
+.pill.is-on .switch::after {
+  left: 12px;
+  background: var(--la-teal);
+}
 .update-pill {
   color: var(--la-teal);
   font-variant-numeric: tabular-nums;
 }
 .update-pill.is-failed {
-  color: #e88080;
+  color: #f08a8d;
 }
 .update-pill__bar {
   position: relative;
-  width: 44px;
+  flex-shrink: 0;
+  width: 40px;
   height: 4px;
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.12);
@@ -1225,12 +1266,6 @@ const goMe = () => {
   background: var(--la-teal);
   transition: width 0.3s;
 }
-
-.pill__sub {
-  font-size: 12px;
-  color: var(--la-teal);
-}
-
 .ov-menu {
   display: flex;
   flex-direction: column;
@@ -1243,313 +1278,168 @@ const goMe = () => {
   color: var(--la-text-3);
 }
 
-.pill--warn {
-  cursor: default;
-  color: var(--la-red);
-  border-color: rgba(255, 107, 107, 0.4);
-}
-
-.switch {
-  position: relative;
-  width: 26px;
-  height: 15px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.12);
-  transition: background 0.2s;
-}
-
-.switch::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.5);
-  transition:
-    left 0.2s var(--la-ease-out),
-    background 0.2s;
-}
-
-.pill.is-on {
-  color: var(--la-color-text-primary);
-  border-color: rgba(63, 208, 194, 0.35);
-}
-
-.pill.is-on .switch {
-  background: rgba(63, 208, 194, 0.45);
-}
-
-.pill.is-on .switch::after {
-  left: 13px;
-  background: var(--la-teal);
-}
-
-.me-wrap {
-  position: relative;
+/* 客户端识别灯 */
+.strip {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--la-text-2);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
 }
-.me__caret {
+.strip:hover,
+.strip.is-open {
+  border-color: rgba(200, 170, 110, 0.3);
+}
+.strip__txt {
+  margin-left: 3px;
+}
+.dot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4a5160;
+}
+.dot.ok {
+  background: var(--hx-teal);
+}
+.dot.warn {
+  background: var(--la-warn);
+}
+.dot.bad {
+  background: var(--hx-red);
+}
+
+/* 图标按钮：检查更新 */
+.ibtn {
   position: relative;
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 36px;
-  border-radius: 8px;
+  width: 30px;
+  height: 30px;
   border: 1px solid transparent;
+  border-radius: 3px;
   background: transparent;
-  color: var(--la-gold-1, #d6b25e);
+  color: #c9c2ad;
   cursor: pointer;
-  -webkit-app-region: no-drag;
 }
-.me__caret:hover,
-.me__caret.is-open {
-  border-color: rgba(212, 175, 55, 0.5);
-  background: rgba(214, 178, 94, 0.12);
+.ibtn:hover {
+  color: #ecd8a8;
+  border-color: rgba(200, 170, 110, 0.3);
 }
-.me__caret.is-open svg {
-  transform: rotate(180deg);
+.ibtn.is-busy svg {
+  animation: tb-spin 1s linear infinite;
 }
-.me__badge {
+@keyframes tb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ibtn__red {
   position: absolute;
-  top: 5px;
-  right: 3px;
+  right: 4px;
+  top: 4px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #d4af37;
-  box-shadow: 0 0 6px rgba(212, 175, 55, 0.8);
-}
-.me__badge.is-red {
-  background: #f05252;
-  box-shadow: 0 0 6px rgba(240, 82, 82, 0.7);
-}
-.brand.is-busy {
-  opacity: 0.6;
-}
-.me {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 12px 3px 3px;
-  border-radius: 20px;
-  border: 1px solid var(--la-line);
-  background: rgba(255, 255, 255, 0.03);
-  color: inherit;
-  cursor: pointer;
-  max-width: 200px;
+  background: var(--hx-red);
+  box-shadow: 0 0 0 1.5px #0b111d;
 }
 
-.me.is-on {
-  border-color: rgba(212, 175, 55, 0.5);
-}
 
-.me__avatar {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.me__avatar--empty {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: rgba(236, 230, 214, 0.7);
-  background: rgba(16, 16, 19, 0.9);
-}
-
-.me__text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  text-align: left;
-  font-size: 12px;
-  line-height: 1.25;
-}
-
-.me__text > :first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.me__text small {
-  color: var(--la-dim);
-  font-size: 12px;
-}
-
-.me__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  background: var(--la-ok);
-  box-shadow: 0 0 6px var(--la-ok);
-}
-
-.me__dot.is-off {
-  background: #666;
-  box-shadow: none;
-}
-
-.strip__short,
-.worlds__short {
-  display: none;
-}
-.me__text,
-.me__text small {
-  white-space: nowrap;
-}
-/* 1.6.54：顶栏精简——世界标签用短名，识别条只留灯 + 简称（状态看灯色 / 悬浮），「我的」去掉副标题 */
-.worlds__long,
-.strip__long,
-.strip__state,
-.me__text small {
-  display: none;
-}
-.worlds__short,
-.strip__short {
-  display: inline;
-}
-
-/* 窄窗口：先收「我的」的文字，再缩短识别条和世界标签的间距，保证不换行、不挤成点 */
-/* 1.6.49：右侧窗口按钮永远不被挤出屏幕；放不下时中间的识别条先收 */
-.topbar > .traffic,
-.topbar > :deep(.common-buttons) {
-  flex-shrink: 0;
-}
-.topbar > .strip {
-  min-width: 0;
-  overflow: hidden;
-}
-
-@media (max-width: 1320px) {
-  .topbar {
-    gap: 10px;
-  }
-  .me {
-    padding-right: 8px;
-  }
-  .me__text {
-    display: none;
-  }
-}
-
-@media (max-width: 1180px) {
-  .strip {
-    gap: 6px;
-    padding: 5px 9px;
-  }
-  .strip__long {
-    display: none;
-  }
-  .strip__short {
-    display: inline;
-  }
-  .worlds__item {
-    padding: 0 9px;
-  }
-  .worlds__item.is-on::after {
-    left: 9px;
-    right: 9px;
-  }
-  .brand span {
-    display: none;
-  }
-  .topbar {
-    gap: 8px;
-  }
-}
-
-/* 1.6.47：最小宽度 840 时顶栏会顶出关闭按钮。识别条只留灯（状态看灯色 / 悬浮提示），收紧间距 */
-@media (max-width: 960px) {
-  .brand span,
-  .me__text small,
-  .strip__state,
-  .worlds__long,
-  .pill__pre,
+/* ---- 窄窗口：不换行、不挤出窗口按钮（按宽度依次收起次要文字） ---- */
+@media (max-width: 1366px) {
+  .strip__txt,
   .pill__sub {
     display: none;
   }
+}
+@media (max-width: 1280px) {
   .topbar {
+    gap: 12px;
+  }
+  .nav__item {
+    padding: 0 10px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 1024px) {
+  .aa__pill.pill--amber .pill__txt {
+    display: none;
+  }
+  .right {
     gap: 6px;
   }
-  .worlds__short {
-    display: inline;
+}
+@media (max-width: 960px) {
+  .topbar {
+    gap: 8px;
+    padding-left: 8px;
+  }
+  .brand {
+    padding-right: 10px;
+    gap: 6px;
+  }
+  .brand img {
+    width: 28px;
+    height: 28px;
+  }
+  .brand__w b {
+    font-size: 16px;
+  }
+  .brand__w s {
+    letter-spacing: 3.6px;
+  }
+  .nav__item {
+    padding: 0 7px;
+    font-size: 13px;
+  }
+  .nav__item.is-on::after {
+    left: 6px;
+    right: 6px;
   }
   .pill {
-    gap: 5px;
-    padding: 5px 8px;
-  }
-  .strip {
-    padding: 5px 8px;
-  }
-  .worlds__item {
-    padding: 0 7px;
-  }
-  .worlds__item.is-on::after {
-    left: 7px;
-    right: 7px;
+    padding: 0 8px;
   }
 }
-
-/* 1.6.56 方案 A：图标加大 + 双行字标 + 右侧金色分隔线，和导航分开 */
-.brand {
-  gap: 9px;
-  padding: 2px 14px 2px 4px;
-  margin-right: 4px;
-  border-radius: 8px;
+@media (max-width: 880px) {
+  .right .pill:not(.update-pill) .pill__txt {
+    display: none;
+  }
+  .right {
+    gap: 4px;
+  }
+  .nav__item {
+    padding: 0 6px;
+  }
+  .ibtn {
+    width: 28px;
+  }
+  .right > .traffic :deep(.traffic-button) {
+    width: 40px;
+  }
 }
-.brand::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  top: 50%;
-  width: 1px;
-  height: 22px;
-  transform: translateY(-50%);
-  background: linear-gradient(180deg, transparent, rgba(212, 175, 55, 0.45), transparent);
+@media (max-width: 760px) {
+  .brand__w {
+    display: none;
+  }
 }
-.brand img {
-  width: 28px !important;
-  height: 28px !important;
-  filter: drop-shadow(0 0 6px rgba(212, 175, 55, 0.35));
+.topbar.is-tiny .mid :deep(.cmdbar__menu-btn span),
+.topbar.is-tiny .mid :deep(.cmdbar__menu-btn > svg:last-child) {
+  display: none;
 }
-.brand__w {
-  display: flex;
-  flex-direction: column;
-  line-height: 1;
-  text-align: left;
+.topbar.is-tiny .mid :deep(.cmdbar__menu-btn) {
+  padding: 0 8px;
 }
-.brand__w b {
-  font-size: 15px;
-  font-weight: 900;
-  letter-spacing: 4px;
-  background: linear-gradient(180deg, #fff1c4, #d4af37);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.brand__w s {
-  text-decoration: none;
-  margin-top: 3px;
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 3px;
-  color: #8c8778;
-}
-
-/* 1.6.60：顶栏中间（状态 + 搜索）。占掉原 spacer 的位置，空白处仍可拖动窗口 */
-.mid {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
+.topbar.is-tiny .mid :deep(.cmdbar) {
+  gap: 6px;
 }
 </style>

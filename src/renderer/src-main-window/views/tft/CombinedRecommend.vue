@@ -158,7 +158,7 @@
           <div v-if="!hasPick" class="la-meta py-8 text-center text-sm">
             先点选手上的棋子或装备，两边都选结果更准
           </div>
-          <NEmpty v-else-if="!results.length" description="没有匹配的阵容" class="py-8" />
+          <EmptyState v-else-if="!results.length" kind="nodata" title="没有匹配的阵容" size="sm" />
 
           <TransitionGroup name="la-list" tag="div" class="la-row-list">
             <div
@@ -245,6 +245,7 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@renderer-shared/components/EmptyState.vue'
 import { vTip } from '@renderer-shared/components/haru-hints/tip'
 import { handFitPercent, isMineLineupId, mineAsLineup } from '@shared/tft/hand-fit'
 import { carryHeroIds, scoreLineupsCombined } from '@shared/tft/lineup-insights'
@@ -256,7 +257,7 @@ import {
   shopChampions
 } from '@shared/tft/tencent-data'
 import { useElementSize } from '@vueuse/core'
-import { NButton, NEmpty, NInput, NScrollbar, NSelect, useMessage } from 'naive-ui'
+import { NButton, NInput, NScrollbar, NSelect, useMessage } from 'naive-ui'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 
 import CopyButton from './CopyButton.vue'
@@ -485,7 +486,7 @@ onMounted(async () => {
   min-height: 48px;
   padding: 6px;
   border-radius: 8px;
-  border: 1px dashed rgba(212, 175, 55, 0.3);
+  border: 1px dashed rgba(200, 170, 110, 0.3);
 }
 .tray__item {
   appearance: none;
@@ -532,7 +533,7 @@ onMounted(async () => {
 .pick.is-on {
   filter: none;
   border-color: var(--la-gold-2);
-  box-shadow: 0 0 10px rgba(212, 175, 55, 0.45);
+  box-shadow: 0 0 10px rgba(200, 170, 110, 0.45);
 }
 .badge {
   position: absolute;

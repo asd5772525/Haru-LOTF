@@ -30,6 +30,7 @@ import { SettingFactoryMain } from '@main/shards/setting-factory'
 import { SgpMain } from '@main/shards/sgp'
 import { StorageMain } from '@main/shards/storage'
 import { TencentDataMain } from '@main/shards/tencent-data'
+import { MythicSplashMain } from '@main/shards/mythic-splash'
 import { TftClientMain } from '@main/shards/tft-client'
 import { TrayMain } from '@main/shards/tray'
 import { WindowManagerMain } from '@main/shards/window-manager'
@@ -332,6 +333,7 @@ export function bootstrap() {
     manager.use(AutoGameflowMain)
     manager.use(AutoMiscMain)
     manager.use(TencentDataMain)
+    manager.use(MythicSplashMain)
     manager.use(HaruDiagnosticsMain)
     manager.use(HaruNewsMain)
     manager.use(TftClientMain)

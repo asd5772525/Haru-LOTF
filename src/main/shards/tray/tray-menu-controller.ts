@@ -1,6 +1,10 @@
-import icon from '@resources/HARU_ICON.ico?asset'
 import macosTrayIcon from '@resources/iconTemplate.png?asset'
+import tray16 from '@resources/tray-16.png?asset&asarUnpack'
+import tray32 from '@resources/tray-32.png?asset&asarUnpack'
+import trayUpdate16 from '@resources/tray-update-16.png?asset&asarUnpack'
+import trayUpdate32 from '@resources/tray-update-32.png?asset&asarUnpack'
 import { Menu, MenuItem, Tray, app, nativeImage } from 'electron'
+import { readFileSync } from 'node:fs'
 import i18next from 'i18next'
 
 import { AppCommonMain } from '../app-common'
@@ -8,6 +12,8 @@ import type { TrayMainContext } from './context'
 
 export class TrayMenuController {
   private _trayIcon: Tray | null = null
+  /** 1.6.81：有新版本时托盘图标右上角红点 */
+  private _hasUpdate = false
   private _contextMenu: Menu | null = null
 
   mainWindowDevTrayItem!: MenuItem
@@ -166,9 +172,26 @@ export class TrayMenuController {
     this._trayIcon = null
   }
 
+  /** 1.6.81：切换托盘红点（有新版本可下载时） */
+  setUpdateDot(on: boolean) {
+    if (this._hasUpdate === on) return
+    this._hasUpdate = on
+    if (this._trayIcon && process.platform !== 'darwin') {
+      this._trayIcon.setImage(this._createTrayIcon())
+    }
+  }
+
   private _createTrayIcon() {
     if (process.platform !== 'darwin') {
-      return icon
+      // 16px 手绘像素版 + 32px 高分屏版，系统按缩放比例挑一张
+      const [p1, p2] = this._hasUpdate ? [trayUpdate16, trayUpdate32] : [tray16, tray32]
+      const img = nativeImage.createFromPath(p1)
+      try {
+        img.addRepresentation({ scaleFactor: 2, buffer: readFileSync(p2) })
+      } catch {
+        // 高分屏版读不到就只用 16px
+      }
+      return img
     }
 
     const originalImage = nativeImage.createFromPath(macosTrayIcon)

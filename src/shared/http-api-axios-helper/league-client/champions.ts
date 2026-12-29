@@ -24,6 +24,8 @@ export interface ChampionSkinItem {
   uncenteredSplashPath?: string
   loadScreenPath?: string
   tilePath?: string
+  /** 1.6.83：kEpic / kLegendary / kMythic / kUltimate / kTranscendent / kExalted */
+  rarity?: string
   ownership?: { owned?: boolean } | null
 }
 

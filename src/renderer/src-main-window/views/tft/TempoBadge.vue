@@ -29,9 +29,9 @@ const card = computed(() => tempoCard(props.lineup))
   border-radius: 4px;
   font-size: 12px;
   line-height: 18px;
-  color: #f3d98b;
+  color: #ecd8a8;
   border: 1px solid rgba(233, 207, 127, 0.55);
-  background: rgba(212, 175, 55, 0.08);
+  background: rgba(200, 170, 110, 0.08);
   white-space: nowrap;
 }
 .tempo-badge.is-guess {

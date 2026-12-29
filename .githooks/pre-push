@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# 1.6.80：推送前自检（可选启用）：git config core.hooksPath .githooks
+# 临时跳过：git push --no-verify，或 HARU_SKIP_CHECK=1 git push
+if [ "${HARU_SKIP_CHECK:-0}" = 1 ]; then
+  echo '[pre-push] HARU_SKIP_CHECK=1，跳过自检'
+  exit 0
+fi
+exec bash "$(git rev-parse --show-toplevel)/scripts/check.sh"

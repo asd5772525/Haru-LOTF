@@ -72,6 +72,13 @@ export class GameDataHttpApi {
     })
   }
 
+  /** 1.6.82：全部皮肤（臻彩轮播筛 kMythic 用） */
+  getSkins(options: HttpApiRequestOptions = {}) {
+    return this._http.get<Record<string, unknown>>('/lol-game-data/assets/v1/skins.json', {
+      signal: options.signal
+    })
+  }
+
   getChampDetails(champId: number, options: HttpApiRequestOptions = {}) {
     return this._http.get<ChampDetails>(`/lol-game-data/assets/v1/champions/${champId}.json`, {
       signal: options.signal

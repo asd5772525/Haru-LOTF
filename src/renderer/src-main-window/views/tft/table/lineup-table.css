@@ -1,0 +1,154 @@
+/* 1.6.81 云顶阵容表格（B7）：高分段 / 专家推荐共用。行高约 64，1px 金线分隔，选中行左侧金条 + 浅金底 */
+.lt-grid {
+  /* 列宽由 use-lineup-table 按内容宽度算好后内联设置（grid-template-columns） */
+  display: grid;
+  align-items: center;
+  column-gap: 10px;
+  padding: 0 12px;
+}
+.lt-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 34px;
+  font-size: 12px;
+  color: #b9a77c;
+  white-space: nowrap;
+  background: #0b101b;
+  border-bottom: 1px solid rgba(200, 170, 110, 0.22);
+}
+.lt-head > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lt-list {
+  display: flex;
+  flex-direction: column;
+}
+.lt-row {
+  position: relative;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(200, 170, 110, 0.1);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.lt-row:hover {
+  background: rgba(200, 170, 110, 0.04);
+}
+.lt-row.is-selected {
+  background: linear-gradient(90deg, rgba(10, 200, 185, 0.08), rgba(200, 170, 110, 0.05) 40%, transparent);
+  box-shadow: inset 2px 0 0 var(--hx-teal);
+}
+.lt-c-tier {
+  display: flex;
+  justify-content: center;
+}
+.lt-c-name {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lt-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.lt-name__t {
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #f4ecd6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lt-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--la-text-3);
+}
+.lt-tag {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: 3px;
+  font-size: 11px;
+  line-height: 18px;
+  color: #9fd8d2;
+  background: rgba(10, 200, 185, 0.08);
+  border: 1px solid rgba(10, 200, 185, 0.28);
+}
+.lt-src {
+  min-width: 0;
+  overflow: hidden;
+}
+.lt-c-heroes {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px; /* 和 use-lineup-table 的 AV_GAP 一致 */
+  min-width: 0;
+  overflow: hidden;
+}
+.lt-av {
+  flex-shrink: 0;
+}
+/* 头像改圆形，费用色描边 = 圆环 */
+.lt-av :deep(.tav__box),
+.lt-av :deep(.tav__face) {
+  border-radius: 50%;
+}
+.lt-c-act {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  white-space: nowrap;
+}
+.lt-ib {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--la-text-2);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.lt-ib:hover {
+  color: #ecd8a8;
+  border-color: rgba(200, 170, 110, 0.35);
+}
+.lt-ib.is-fav {
+  color: #e8c25a;
+}
+.lt-more {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 140px;
+}
+.new-badge {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 0 6px;
+  border-radius: 3px;
+  font-size: 11px;
+  line-height: 18px;
+  color: #1a1408;
+  background: linear-gradient(135deg, #f0dca8, #c8aa6e);
+}
+/* 表格行里不显示来源日期（详情栏有），避免标签行被挤出格子 */
+.lt-src :deep(.src-line__date) {
+  display: none;
+}

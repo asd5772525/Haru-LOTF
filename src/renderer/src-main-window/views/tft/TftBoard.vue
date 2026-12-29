@@ -19,9 +19,13 @@
         <!-- 星级和装备挪到格子下面（1.6.35：不再叠在头像底部） -->
         <div class="tft-board__under">
           <template v-if="grid[row - 1][col - 1]">
-            <span v-if="grid[row - 1][col - 1]!.star > 1" class="tft-board__stars">{{
-              '★'.repeat(grid[row - 1][col - 1]!.star)
-            }}</span>
+            <img
+              v-if="grid[row - 1][col - 1]!.star > 1"
+              class="tft-board__stars"
+              :src="STAR_IMG[Math.min(3, grid[row - 1][col - 1]!.star)]"
+              :alt="`${grid[row - 1][col - 1]!.star} 星`"
+              draggable="false"
+            />
             <img
               v-for="(e, i) in grid[row - 1][col - 1]!.equipment"
               :key="i"
@@ -47,6 +51,8 @@
 </template>
 
 <script setup lang="ts">
+import star2 from '@renderer-shared/assets/badges/star2.webp'
+import star3 from '@renderer-shared/assets/badges/star3.webp'
 import { type TftLineupHero, parseBoardLocation } from '@shared/tft/tencent-data'
 import { computed } from 'vue'
 
@@ -58,6 +64,7 @@ const props = withDefaults(defineProps<{ heroes: TftLineupHero[]; cell?: number 
 })
 
 const { chessById, equipByKey } = useTftData()
+const STAR_IMG: Record<number, string> = { 2: star2, 3: star3 }
 
 const layout = computed(() => {
   const grid: (TftLineupHero | null)[][] = Array.from({ length: 4 }, () => Array(7).fill(null))
@@ -79,9 +86,9 @@ const unplaced = computed(() => layout.value.unplaced)
   padding: 10px 12px 10px 10px;
   border-radius: 10px;
   background:
-    radial-gradient(120% 100% at 50% 0%, rgba(212, 175, 55, 0.08), transparent 70%),
+    radial-gradient(120% 100% at 50% 0%, rgba(200, 170, 110, 0.08), transparent 70%),
     rgba(0, 0, 0, 0.35);
-  border: 1px solid rgba(212, 175, 55, 0.18);
+  border: 1px solid rgba(200, 170, 110, 0.18);
 }
 .tft-board__row {
   display: flex;
@@ -112,9 +119,13 @@ const unplaced = computed(() => layout.value.unplaced)
   display: none;
 }
 .tft-board__under {
-  height: 12px;
+  /* 1.6.81：星条和装备放不下一行时换到两行，不再伸出格子 / 棋盘右边 */
+  min-height: 12px;
+  width: calc(var(--cell) + 4px);
   margin-top: 1px;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: 1px;
 }
@@ -123,11 +134,11 @@ const unplaced = computed(() => layout.value.unplaced)
   height: 12px;
   border-radius: 2px;
 }
-.tft-board__stars {
+/* 1.6.81 美术包星条（96×32 → 24×8，和装备同一行） */
+.tft-board__under img.tft-board__stars {
+  width: 24px;
+  height: 8px;
   margin-right: 1px;
-  font-size: 8px;
-  line-height: 12px;
-  letter-spacing: -0.5px;
-  color: #f7d04b;
+  border-radius: 0;
 }
 </style>

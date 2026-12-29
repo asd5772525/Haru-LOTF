@@ -1,0 +1,128 @@
+/* 1.6.82：指挥台各面板共用的小样式（标题牌 / 分隔线 / 头像框 / 排名座 / 空状态 / 胜负色） */
+.hd {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin: 0 0 4px;
+  padding: 0 2px;
+  box-sizing: border-box;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0 16px;
+  border-image: var(--ph) 0 40 fill / 0 16px / 0 stretch;
+  white-space: nowrap;
+  overflow: hidden;
+  container-type: inline-size;
+  font-family: 'Noto Serif SC', 'Source Han Serif SC', 'Noto Serif CJK SC', STSong, SimSun, serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--rg-accent2);
+  text-shadow: 0 1px 3px #000;
+}
+.hd__ico {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-left: -8px;
+  background: var(--ico, none) center / contain no-repeat;
+}
+.hd__t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hd__sub,
+.hd__link {
+  margin-left: auto;
+  flex: none;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--rg-ink);
+  opacity: 0.7;
+}
+.hd__link {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.hd__link:hover {
+  opacity: 1;
+  color: var(--rg-accent);
+}
+.hd__sub + .hd__link {
+  margin-left: 6px;
+}
+/* 行之间的分隔线（kit/panel-divider） */
+.dv {
+  background: var(--pd, none) center bottom / 100% 4px no-repeat;
+}
+/* 头像框（kit/avatar-frame） */
+.av {
+  position: relative;
+  flex: none;
+  display: inline-block;
+}
+.av::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  background: var(--av, none) center / contain no-repeat;
+  pointer-events: none;
+}
+/* 排名座（kit/rank-badge） */
+.rk {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  background: var(--rk, none) center / contain no-repeat;
+  font-size: 11px;
+  font-weight: 700;
+  font-style: normal;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+.empty {
+  font-size: 12px;
+  opacity: 0.6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.good {
+  color: #6be39a;
+}
+.bad {
+  color: #ff7b7b;
+}
+.hd__ico.is-record {
+  --ico: var(--ico-record);
+}
+.hd__ico.is-top5 {
+  --ico: var(--ico-top5);
+}
+.hd__ico.is-log {
+  --ico: var(--ico-log);
+}
+.hd__ico.is-friends {
+  --ico: var(--ico-friends);
+}
+.hd__ico.is-skin {
+  --ico: var(--ico-skin);
+}
+/* 标题牌太窄时，右侧小字只留箭头 / 收起，保住标题 */
+@container (max-width: 120px) {
+  .hd__sub {
+    display: none;
+  }
+  .hd__link .hd__more {
+    display: none;
+  }
+}

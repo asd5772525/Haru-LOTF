@@ -28,7 +28,8 @@ const show = defineModel('showMask', {
   left: 0;
   width: 100%;
   height: 100%;
-  backdrop-filter: blur(10px);
+  /* 1.6.81：不用毛玻璃，直接不透明遮住 */
+  background: rgba(10, 14, 23, 0.92);
   z-index: 2000;
 }
 </style>

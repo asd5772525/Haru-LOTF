@@ -34,7 +34,15 @@
 
     <!-- ───────── 展开 ───────── -->
     <template v-else>
+      <!-- 1.6.81 B10：≥400 宽时左侧班德尔徽记栏（容器查询），更窄时徽记缩进顶栏 -->
+      <aside class="ovb-aside" aria-hidden="true">
+        <span class="ovb-aside__medal"><img :src="bandleEmblem" alt="" draggable="false" /></span>
+        <b class="ovb-aside__n" :title="active?.name">{{ active ? shortName(active.name) : '云顶小窗' }}</b>
+        <small class="ovb-aside__e">BANDLE · TFT</small>
+        <span v-if="active?.quality" class="ovb-aside__q">{{ active.quality }}</span>
+      </aside>
       <div class="ovb-top">
+        <img class="ovb-emb-s" :src="bandleEmblem" alt="" draggable="false" />
         <span v-if="active?.quality" class="ovb-q">{{ active.quality }}</span>
         <div class="ovb-dots">
           <button
@@ -142,7 +150,7 @@
                   <span v-if="isTicked(h.heroId)" class="ovb-tick">✓</span>
                   <span class="ovb-cost">{{ h.cost || '?' }}</span>
                 </button>
-                <span class="ovb-n">{{ h.name }}</span>
+                <span class="ovb-n" :title="h.name">{{ h.name }}</span>
                 <span v-if="h.items.length" class="ovb-its">
                   <img v-for="(it, j) in h.items" :key="j" :src="it.image" :title="it.name" draggable="false" />
                 </span>
@@ -303,11 +311,19 @@
       阵容码已复制：打开云顶「阵容规划器」→ 导入 / Ctrl+V 粘贴，开启拿牌提醒
     </div>
 
+    <!-- 框内四角：上两角 CSS 金色折角，下两角班德尔角饰（不压内容：底栏左右留了位置） -->
+    <i class="ovb-cn ovb-cn--tl" aria-hidden="true" />
+    <i class="ovb-cn ovb-cn--tr" aria-hidden="true" />
+    <img v-if="expanded" class="ovb-cnimg ovb-cnimg--bl" :src="bandleCorner" alt="" draggable="false" aria-hidden="true" />
+    <img v-if="expanded" class="ovb-cnimg ovb-cnimg--br" :src="bandleCorner" alt="" draggable="false" aria-hidden="true" />
+
     <div v-if="expanded" class="ovb-grip ia" title="拖动调整小窗大小" @pointerdown="startResize" />
   </div>
 </template>
 
 <script setup lang="ts">
+import bandleCorner from '@main-window/assets/hub/corners/bandle.webp'
+import bandleEmblem from '@main-window/assets/hub/emblems/bandle.webp'
 import { levelHint } from '@shared/tft/odds'
 import { useInstance } from '@renderer-shared/shards'
 import { useAkariApiStore } from '@renderer-shared/shards/akari-api/store'
@@ -606,32 +622,157 @@ const startResize = (e: PointerEvent) => {
 
 <style>
 .ovb {
-  --line: rgba(212, 175, 55, 0.18);
-  --line-strong: rgba(212, 175, 55, 0.42);
+  --line: rgba(200, 170, 110, 0.18);
+  --line-strong: rgba(200, 170, 110, 0.42);
   --line-2: rgba(255, 255, 255, 0.08);
   --gold-1: #f1dc9a;
-  --gold-2: #d4af37;
-  --gold-bg: rgba(212, 175, 55, 0.13);
+  --gold-2: #c8aa6e;
+  --gold-bg: rgba(200, 170, 110, 0.13);
   --t1: #ece6d6;
   --t2: #b3ad98;
   --t3: #958f7f;
-  --teal: #3fd0c2;
-  --teal-bg: rgba(63, 208, 194, 0.12);
+  --teal: #b48cff;
+  --teal-bg: rgba(178, 140, 255, 0.12);
   --bad: #f07a7a;
   position: relative;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   height: 100%;
-  border-radius: 10px;
-  border: 1px solid rgba(63, 208, 194, 0.28);
+  border-radius: 8px;
+  /* 1.6.81 B10 班德尔配色：暖木金框 + 深梅紫底 + 紫色强调；不透明度仍由小窗设置控制 */
+  border: 1px solid rgba(214, 172, 108, 0.6);
   background:
-    linear-gradient(180deg, rgba(63, 208, 194, 0.06), rgba(0, 0, 0, 0) 120px),
-    rgba(9, 11, 13, 0.86);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    radial-gradient(120% 60% at 0% 0%, rgba(150, 100, 220, 0.14), transparent 60%),
+    linear-gradient(180deg, rgba(214, 172, 108, 0.06), rgba(0, 0, 0, 0) 120px),
+    linear-gradient(165deg, rgba(34, 22, 36, 0.94), rgba(16, 11, 20, 0.92));
+  box-shadow:
+    inset 0 0 0 3px rgba(0, 0, 0, 0.35),
+    inset 0 0 0 4px rgba(214, 172, 108, 0.16);
+  container: ovb / inline-size;
   color: var(--t1);
   overflow: hidden;
   font-size: 12px;
+}
+/* ── 1.6.81 B10 框饰 ── */
+.ovb-cn {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+  border: 0 solid rgba(236, 200, 130, 0.85);
+}
+.ovb-cn--tl {
+  left: 3px;
+  top: 3px;
+  border-left-width: 2px;
+  border-top-width: 2px;
+  border-top-left-radius: 5px;
+}
+.ovb-cn--tr {
+  right: 3px;
+  top: 3px;
+  border-right-width: 2px;
+  border-top-width: 2px;
+  border-top-right-radius: 5px;
+}
+.ovb-cnimg {
+  position: absolute;
+  bottom: 2px;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+  opacity: 0.85;
+}
+.ovb-cnimg--bl {
+  left: 2px;
+  transform: scaleY(-1);
+}
+.ovb-cnimg--br {
+  right: 2px;
+  transform: scale(-1, -1);
+}
+.ovb-emb-s {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+.ovb-aside {
+  display: none;
+}
+/* 宽版（≥400）：左侧徽记栏 96px，右侧内容和窄版同一套（宽 ≈ 320） */
+@container ovb (min-width: 400px) {
+  .ovb-aside {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 96px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 18px 6px 0;
+    border-right: 1px solid rgba(214, 172, 108, 0.22);
+    background:
+      radial-gradient(80% 40% at 50% 18%, rgba(160, 110, 230, 0.22), transparent 70%),
+      linear-gradient(180deg, rgba(60, 38, 30, 0.35), rgba(20, 14, 22, 0.2));
+    -webkit-app-region: drag;
+  }
+  .ovb-emb-s,
+  .ovb-top > .ovb-q {
+    display: none;
+  }
+  .ovb-top,
+  .ovb-empty,
+  .ovb-lb,
+  .ovb-body,
+  .ovb-ft {
+    margin-left: 96px;
+  }
+}
+.ovb-aside__medal {
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #2a1d3c, #120c18 70%);
+  box-shadow:
+    0 0 0 2px #b08a52,
+    0 0 0 4px rgba(16, 11, 20, 0.9),
+    0 0 0 5px rgba(214, 172, 108, 0.45),
+    0 0 14px rgba(160, 110, 230, 0.35);
+}
+.ovb-aside__medal img {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+}
+.ovb-aside__n {
+  max-width: 100%;
+  margin-top: 12px;
+  font-size: 14px;
+  color: #f1dc9a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ovb-aside__e {
+  margin-top: 2px;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: #a8957a;
+  white-space: nowrap;
+}
+.ovb-aside__q {
+  margin-top: 8px;
+  padding: 0 7px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #1a1206;
+  background: linear-gradient(180deg, #f3d27a, #b8901f);
 }
 .ovb *,
 .ovb *::before,
@@ -674,7 +815,7 @@ const startResize = (e: PointerEvent) => {
   cursor: default;
 }
 .ovb-ib.on {
-  border-color: rgba(63, 208, 194, 0.7) !important;
+  border-color: rgba(178, 140, 255, 0.7) !important;
   color: var(--teal) !important;
 }
 .ovb-ib--s {
@@ -782,7 +923,7 @@ const startResize = (e: PointerEvent) => {
   max-width: 76px;
 }
 .ovb-dot.on {
-  border-color: rgba(63, 208, 194, 0.6) !important;
+  border-color: rgba(178, 140, 255, 0.6) !important;
   color: var(--t1) !important;
   background: var(--teal-bg) !important;
 }
@@ -815,8 +956,8 @@ const startResize = (e: PointerEvent) => {
   margin: 2px 8px 0;
   padding: 9px 10px 8px;
   border-radius: 10px;
-  border: 1px solid rgba(63, 208, 194, 0.45);
-  background: linear-gradient(135deg, rgba(63, 208, 194, 0.16), rgba(63, 208, 194, 0.04));
+  border: 1px solid rgba(178, 140, 255, 0.45);
+  background: linear-gradient(135deg, rgba(178, 140, 255, 0.16), rgba(178, 140, 255, 0.04));
   animation: ovb-glow 2.6s ease-in-out infinite;
 }
 .ovb-node.is-done {
@@ -911,7 +1052,7 @@ const startResize = (e: PointerEvent) => {
 }
 .ovb-rail button.c::after {
   background: var(--teal);
-  box-shadow: 0 0 0 3px rgba(63, 208, 194, 0.25);
+  box-shadow: 0 0 0 3px rgba(178, 140, 255, 0.25);
 }
 /* 分节 */
 .ovb-sec {
@@ -1026,6 +1167,8 @@ const startResize = (e: PointerEvent) => {
   max-width: 33px;
   white-space: nowrap;
   overflow: hidden;
+  text-overflow: clip;
+  text-overflow: ellipsis;
   color: var(--t2);
 }
 .ovb-its {
@@ -1250,7 +1393,7 @@ const startResize = (e: PointerEvent) => {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 8px 5px;
+  padding: 4px 26px 5px;
   font-size: 10.5px;
   color: var(--t3);
   border-top: 1px solid var(--line-2);
@@ -1308,7 +1451,7 @@ const startResize = (e: PointerEvent) => {
   gap: 2px;
   padding: 9px 10px;
   border-radius: 10px;
-  border: 1px solid rgba(63, 208, 194, 0.6);
+  border: 1px solid rgba(178, 140, 255, 0.6);
   background: rgba(9, 11, 13, 0.96);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
   pointer-events: none;
@@ -1349,33 +1492,26 @@ const startResize = (e: PointerEvent) => {
   flex-shrink: 0;
 }
 .ovb-grip {
+  /* 1.6.81：右下角班德尔角饰本身就是拖拽把手（不再另画斜线，避免和角饰叠在一起） */
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 14px;
-  height: 14px;
+  width: 24px;
+  height: 24px;
   cursor: nwse-resize;
   z-index: 5;
-  background: linear-gradient(
-    135deg,
-    transparent 0 55%,
-    rgba(233, 207, 127, 0.7) 55% 62%,
-    transparent 62% 72%,
-    rgba(233, 207, 127, 0.7) 72% 79%,
-    transparent 79%
-  );
 }
 @keyframes ovb-glow {
   0%,
   100% {
     box-shadow:
-      0 0 0 1px rgba(63, 208, 194, 0.55),
-      0 0 0 rgba(63, 208, 194, 0);
+      0 0 0 1px rgba(178, 140, 255, 0.55),
+      0 0 0 rgba(178, 140, 255, 0);
   }
   50% {
     box-shadow:
-      0 0 0 1px rgba(63, 208, 194, 0.9),
-      0 0 12px rgba(63, 208, 194, 0.35);
+      0 0 0 1px rgba(178, 140, 255, 0.9),
+      0 0 12px rgba(178, 140, 255, 0.35);
   }
 }
 @keyframes ovb-pop {
@@ -1449,6 +1585,6 @@ const startResize = (e: PointerEvent) => {
   opacity: 0.6;
 }
 .ovb-oddtab tr.on {
-  background: rgba(212, 175, 55, 0.14);
+  background: rgba(200, 170, 110, 0.14);
 }
 </style>

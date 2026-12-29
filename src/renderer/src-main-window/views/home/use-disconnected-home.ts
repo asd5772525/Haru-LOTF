@@ -9,6 +9,9 @@ import { nextBrowsingOffline, shouldShowDisconnectedHome } from './disconnected-
 /** 这次运行里用户已经主动去看离线内容（不存盘，重开软件又先看到默认页） */
 const browsingOffline = ref(false)
 
+/** 1.6.82：默认页此刻是否盖在主内容上（顶栏据此不高亮任何导航，默认页独立于大乱斗 / 云顶） */
+export const disconnectedHomeVisible = ref(false)
+
 /** 离线入口 / 顶栏世界按钮：收起默认页，显示正常页面 */
 export function browseOffline() {
   browsingOffline.value = true
@@ -34,7 +37,7 @@ export function useDisconnectedHomeGate() {
     browsingOffline.value = nextBrowsingOffline(browsingOffline.value, now, !!was)
   })
 
-  return computed(() =>
+  const visible = computed(() =>
     shouldShowDisconnectedHome({
       lcuConnected: lcs.isConnected,
       tftActive: !!status.value?.clientActive,
@@ -43,4 +46,6 @@ export function useDisconnectedHomeGate() {
       browsingOffline: browsingOffline.value
     })
   )
+  watch(visible, (v) => (disconnectedHomeVisible.value = v), { immediate: true })
+  return visible
 }

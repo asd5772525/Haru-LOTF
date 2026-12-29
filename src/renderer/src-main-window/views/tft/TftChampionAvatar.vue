@@ -29,13 +29,20 @@
           {{ champion?.name ? champion.name.slice(0, 2) : fallback }}
         </div>
       </div>
+      <!-- 1.6.81：≥32px 用美术包强弱三角角标，小头像仍是纯色点 -->
+      <img
+        v-if="patch && patch.dir !== 'adjust' && !noPatch && px >= 32"
+        class="tav__pdi"
+        :src="patch.dir === 'buff' ? badgeUp : badgeDown"
+        :alt="patch.dir === 'buff' ? '本版本加强' : '本版本削弱'"
+        draggable="false"
+      />
       <span
-        v-if="patch && patch.dir !== 'adjust' && !noPatch"
-        class="tav__pd"
-        :class="[patch.dir, { sm: px < 32 }]"
+        v-else-if="patch && patch.dir !== 'adjust' && !noPatch"
+        class="tav__pd sm"
+        :class="patch.dir"
         :aria-label="patch.dir === 'buff' ? '本版本加强' : '本版本削弱'"
-        >{{ px < 32 ? '' : patch.dir === 'buff' ? '▲' : '▼' }}</span
-      >
+      />
       <span
         v-if="showCostNumber"
         class="tav__cn"
@@ -43,14 +50,26 @@
         >{{ champion!.cost }}</span
       >
     </div>
-    <div v-if="starVisible" class="tav__pips" :class="{ 'is-empty': !(star && star > 1) }">
-      {{ star && star > 1 ? '★'.repeat(star) : '★' }}
+    <!-- 1.6.81：星级用美术包星条（96×32，按头像宽缩放，最大 48×16） -->
+    <div v-if="starVisible" class="tav__pips" :class="{ 'is-empty': !(star && star > 1) }" :style="{ height: `${starH}px` }">
+      <img
+        v-if="star && star > 1"
+        :src="STAR_IMG[Math.min(3, star)]"
+        :alt="`${star} 星`"
+        :style="{ width: `${starH * 3}px`, height: `${starH}px` }"
+        draggable="false"
+      />
     </div>
     <slot />
   </div>
 </template>
 
 <script setup lang="ts">
+import badgeDown from '@renderer-shared/assets/badges/down-sm.webp'
+import badgeUp from '@renderer-shared/assets/badges/up-sm.webp'
+import star1 from '@renderer-shared/assets/badges/star1.webp'
+import star2 from '@renderer-shared/assets/badges/star2.webp'
+import star3 from '@renderer-shared/assets/badges/star3.webp'
 import type { TftChess } from '@shared/tft/tencent-data'
 import { vTip } from '@renderer-shared/components/haru-hints/tip'
 import { patchTipText, useTftPatch } from './use-tft-patch'
@@ -107,6 +126,9 @@ const px = computed(() => (props.carry ? props.size + 4 : props.size))
 const showCostNumber = computed(
   () => !!props.champion?.cost && !props.hideCost && !props.costGrouped && px.value >= 30
 )
+const STAR_IMG: Record<number, string> = { 1: star1, 2: star2, 3: star3 }
+/** 星条高：头像宽的 1/3，8–16px */
+const starH = computed(() => Math.max(8, Math.min(16, Math.round(px.value / 3))))
 const starVisible = computed(() => props.starRow || (!!props.star && props.star > 1))
 </script>
 
@@ -161,9 +183,8 @@ const starVisible = computed(() => props.starRow || (!!props.star && props.star 
   font-weight: 800;
   text-align: center;
   color: #fff;
-  background: rgba(12, 12, 14, 0.72);
+  background: rgba(12, 12, 14, 0.88);
   box-shadow: 0 0 0 1px var(--cc);
-  backdrop-filter: blur(2px);
   z-index: 2;
   pointer-events: none;
 }
@@ -180,16 +201,16 @@ const starVisible = computed(() => props.starRow || (!!props.star && props.star 
   font-size: 7px;
   line-height: 1;
   font-weight: 900;
-  color: #0b0b0d;
-  box-shadow: 0 0 0 1.5px #0b0b0d;
+  color: #0a0e17;
+  box-shadow: 0 0 0 1.5px #0a0e17;
   z-index: 2;
   pointer-events: none;
 }
 .tav__pd.buff {
-  background: #3fd0c2;
+  background: #0ac8b9;
 }
 .tav__pd.nerf {
-  background: #ff6b6b;
+  background: #e5484d;
   color: #2a0507;
 }
 .tav__pd.sm {
@@ -199,17 +220,26 @@ const starVisible = computed(() => props.starRow || (!!props.star && props.star 
   top: -3px;
   font-size: 0;
 }
+.tav__pdi {
+  position: absolute;
+  right: -7px;
+  top: -7px;
+  width: 18px;
+  height: 18px;
+  z-index: 2;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6));
+}
 /* 星级：头像下方 8px 金色小星 */
 .tav__pips {
-  margin-top: 5px;
-  height: 8px;
-  font-size: 8px;
-  line-height: 8px;
-  letter-spacing: -0.5px;
-  color: #f7d04b;
-  text-shadow: 0 0 3px rgba(247, 208, 75, 0.5);
-  white-space: nowrap;
+  margin-top: 3px;
+  display: flex;
+  justify-content: center;
   pointer-events: none;
+}
+.tav__pips img {
+  display: block;
+  flex-shrink: 0;
 }
 .tav__pips.is-empty {
   visibility: hidden;

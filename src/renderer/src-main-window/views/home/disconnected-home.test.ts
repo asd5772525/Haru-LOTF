@@ -17,6 +17,7 @@ describe('shouldShowDisconnectedHome', () => {
   it('两个客户端都没连、在世界页 → 显示', () => {
     expect(shouldShowDisconnectedHome(base)).toBe(true)
     expect(shouldShowDisconnectedHome({ ...base, routeName: 'aram' })).toBe(true)
+    expect(shouldShowDisconnectedHome({ ...base, routeName: 'hub' })).toBe(true)
   })
   it('任一客户端连上 → 不显示', () => {
     expect(shouldShowDisconnectedHome({ ...base, lcuConnected: true })).toBe(false)
@@ -112,5 +113,30 @@ describe('格式化', () => {
       total: 23
     })
     expect(newsSummary(null, { version: '16.24', count: 8 })).toEqual({ label: '大乱斗 16.24 改动', total: 8 })
+  })
+})
+
+describe('1.6.82 新首页面板', () => {
+  it('tier letter + champion changes', async () => {
+    const { homeTierLetter, homeChampionChanges } = await import('./disconnected-home')
+    expect([0, 1, 2, 3, 5, null].map(homeTierLetter)).toEqual(['S', 'S', 'A', 'B', 'C', '-'])
+    const patch = {
+      groups: [
+        {
+          title: '英雄',
+          entries: [
+            { championId: 222, tag: '增强', lines: ['伤害 +5%'] },
+            { championId: 222, tag: '削弱', lines: [] },
+            { tag: null, lines: [] },
+            { championId: 103, tag: null, lines: [] }
+          ]
+        }
+      ]
+    }
+    expect(homeChampionChanges(patch)).toEqual([
+      { id: 222, tag: '增强', line: '伤害 +5%' },
+      { id: 103, tag: '调整', line: '' }
+    ])
+    expect(homeChampionChanges(null)).toEqual([])
   })
 })

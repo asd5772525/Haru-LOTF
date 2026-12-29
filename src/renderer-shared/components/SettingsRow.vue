@@ -139,9 +139,9 @@ const { align = 'center' } = defineProps<{
     font-size: 11px;
     line-height: 17px;
     vertical-align: 1px;
-    color: #3fd0c2;
-    border: 1px solid rgba(63, 208, 194, 0.45);
-    background: rgba(63, 208, 194, 0.08);
+    color: #0ac8b9;
+    border: 1px solid rgba(10, 200, 185, 0.45);
+    background: rgba(10, 200, 185, 0.08);
   }
 
   .settings-row.settings-flash {
@@ -151,7 +151,7 @@ const { align = 'center' } = defineProps<{
   @keyframes settings-row-flash {
     0%,
     40% {
-      background: rgba(212, 175, 55, 0.18);
+      background: rgba(200, 170, 110, 0.18);
     }
     100% {
       background: transparent;

@@ -42,11 +42,13 @@
                 class="mi__pd"
                 :class="patchDot(lcs.champSelect.currentChampion || -1)"
               />
-              <span
+              <img
                 v-if="heroInfo(lcs.champSelect.currentChampion || -1)?.label"
                 class="mi__tab"
-                >{{ heroInfo(lcs.champSelect.currentChampion || -1)!.label }}</span
-              >
+                :src="verdictBadge(heroInfo(lcs.champSelect.currentChampion || -1)!.verdict)"
+                :alt="heroInfo(lcs.champSelect.currentChampion || -1)!.label"
+                draggable="false"
+              />
             </div>
           </template>
           <div class="rounded-sm bg-neutral-100 px-2 py-1 dark:bg-neutral-900">
@@ -144,9 +146,13 @@
                 @click.right="handleBenchSwapOrPick(c.championId, false)"
               />
               <span v-if="patchDot(c.championId)" class="mi__pd" :class="patchDot(c.championId)" />
-              <span v-if="heroInfo(c.championId)?.label" class="mi__tab">{{
-                heroInfo(c.championId)!.label
-              }}</span>
+              <img
+                v-if="heroInfo(c.championId)?.label"
+                class="mi__tab"
+                :src="verdictBadge(heroInfo(c.championId)!.verdict)"
+                :alt="heroInfo(c.championId)!.label"
+                draggable="false"
+              />
             </div>
           </template>
           <div class="rounded-sm bg-neutral-100 px-2 py-1 dark:bg-neutral-900">
@@ -186,6 +192,11 @@
 </template>
 
 <script setup lang="ts">
+import badgeCaution from '@renderer-shared/assets/badges/caution-sm.webp'
+import badgeRecommend from '@renderer-shared/assets/badges/recommend-sm.webp'
+// 1.6.81：荐 / 慎 换成美术包图形角标（文字在 alt 和悬停提示里）
+const verdictBadge = (v: string | null | undefined) =>
+  v === 'recommended' ? badgeRecommend : badgeCaution
 import ChampionIcon from '@renderer-shared/components/widgets/ChampionIcon.vue'
 import { useComponentName } from '@renderer-shared/composables/useComponentName'
 import { useInstance } from '@renderer-shared/shards'
@@ -549,23 +560,11 @@ const handleReroll = async (grabBack = false) => {
   position: absolute;
   left: 50%;
   bottom: 0;
-  transform: translate(-50%, 62%);
-  font-size: 8.5px;
-  line-height: 10px;
-  font-weight: 800;
-  padding: 0 3px;
-  border-radius: 3px;
-  background: rgba(10, 10, 12, 0.78);
+  width: 16px;
+  height: 16px;
+  transform: translate(-50%, 55%);
   z-index: 2;
   pointer-events: none;
-}
-.mi.recommended .mi__tab {
-  color: #5fe3d4;
-  box-shadow: 0 0 0 1px rgba(63, 208, 194, 0.7);
-}
-.mi.avoid .mi__tab {
-  color: #ff8a8a;
-  box-shadow: 0 0 0 1px rgba(255, 107, 107, 0.7);
 }
 .mi__pd {
   position: absolute;
@@ -583,13 +582,13 @@ const handleReroll = async (grabBack = false) => {
   top: 1px;
 }
 .mi__pd.buff {
-  background: #3fd0c2;
+  background: #0ac8b9;
 }
 .mi__pd.nerf {
-  background: #ff6b6b;
+  background: #e5484d;
 }
 .mi__pd.mid {
-  background: linear-gradient(135deg, #3fd0c2 50%, #ff6b6b 50%);
+  background: linear-gradient(135deg, #0ac8b9 50%, #e5484d 50%);
 }
 .hud-hint {
   display: flex;
@@ -598,9 +597,9 @@ const handleReroll = async (grabBack = false) => {
   width: 100%;
   margin-bottom: 8px;
   padding: 6px 8px;
-  border: 1px solid rgba(212, 175, 55, 0.55);
+  border: 1px solid rgba(200, 170, 110, 0.55);
   border-radius: 4px;
-  background: linear-gradient(90deg, rgba(212, 175, 55, 0.14), rgba(63, 208, 194, 0.06));
+  background: linear-gradient(90deg, rgba(200, 170, 110, 0.14), rgba(10, 200, 185, 0.06));
   color: inherit;
   text-align: left;
   cursor: pointer;
@@ -637,7 +636,7 @@ const handleReroll = async (grabBack = false) => {
   flex-shrink: 0;
   padding: 2px 8px;
   border-radius: 3px;
-  background: #3fd0c2;
+  background: #0ac8b9;
   color: #031012;
   font-size: 11px;
   font-weight: 700;

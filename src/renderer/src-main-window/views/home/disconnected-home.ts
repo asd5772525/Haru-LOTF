@@ -3,8 +3,8 @@
  * 全是纯函数，方便单测。
  */
 
-/** 默认页盖住的路由：两个世界（大乱斗 / 云顶）。「我的」「资讯活动」不盖 */
-export const HOME_ROUTE_NAMES = new Set(['aram', 'tft', 'root'])
+/** 默认页盖住的路由：指挥台（1.6.82 起默认页归在它下面）和两个世界（大乱斗 / 云顶）。「我的」「资讯活动」不盖 */
+export const HOME_ROUTE_NAMES = new Set(['aram', 'tft', 'root', 'hub'])
 
 export interface HomeGateInput {
   /** 英雄联盟客户端已连接 */
@@ -126,4 +126,34 @@ export function newsSummary(tft: { version: string; count: number } | null, aram
   if (aram) parts.push(`大乱斗 ${aram.version}`)
   if (!parts.length) return null
   return { label: `${parts.join(' · ')} 改动`, total: (tft?.count ?? 0) + (aram?.count ?? 0) }
+}
+
+/** 1.6.82 新首页：大乱斗榜梯队（0 = OP）→ 六边形里的字母 */
+export function homeTierLetter(tier: number | null | undefined) {
+  if (tier === null || tier === undefined) return '-'
+  if (tier <= 1) return 'S'
+  if (tier === 2) return 'A'
+  if (tier === 3) return 'B'
+  return 'C'
+}
+
+/** 1.6.82 新首页「大乱斗 · 英雄调整」：最新版本公告里带英雄 ID 的条目，去重，最多 max 个 */
+export function homeChampionChanges(
+  patch: {
+    groups: { title: string; entries: { championId?: number; tag: string | null; lines: string[] }[] }[]
+  } | null,
+  max = 8
+) {
+  const out: { id: number; tag: string; line: string }[] = []
+  const seen = new Set<number>()
+  for (const g of patch?.groups ?? []) {
+    for (const e of g.entries) {
+      const id = e.championId
+      if (!id || seen.has(id)) continue
+      seen.add(id)
+      out.push({ id, tag: e.tag ?? '调整', line: e.lines[0] ?? '' })
+      if (out.length >= max) return out
+    }
+  }
+  return out
 }

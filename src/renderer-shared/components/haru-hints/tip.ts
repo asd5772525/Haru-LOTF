@@ -19,16 +19,16 @@ const STYLE_ID = 'haru-tip-style'
 
 const CSS = `
 .haru-tip{position:fixed;z-index:10000;max-width:300px;padding:9px 12px;border-radius:10px;
-background:linear-gradient(180deg,rgba(28,25,18,.98),rgba(16,15,13,.98));border:1px solid rgba(212,175,55,.35);
+background:linear-gradient(180deg,rgba(28,25,18,.98),rgba(16,15,13,.98));border:1px solid rgba(200, 170, 110,.35);
 box-shadow:0 12px 40px rgba(0,0,0,.6);color:#ece6d6;font-size:12px;line-height:1.6;pointer-events:none;
 opacity:0;transition:opacity .15s ease;white-space:normal;word-break:normal;overflow-wrap:anywhere}
 .haru-tip.is-show{opacity:1}
 .haru-tip__t{display:flex;align-items:center;gap:8px;font-weight:800;color:#f4dc8c;font-size:13px;white-space:nowrap}
 .haru-tip__t span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.haru-tip__k{font-family:monospace;font-size:11px;font-weight:400;padding:0 6px;border-radius:4px;border:1px solid rgba(212,175,55,.35);background:rgba(212,175,55,.08);color:#f1dc9a}
+.haru-tip__k{font-family:monospace;font-size:11px;font-weight:400;padding:0 6px;border-radius:4px;border:1px solid rgba(200, 170, 110,.35);background:rgba(200, 170, 110,.08);color:#f1dc9a}
 .haru-tip__b{color:#cfc8b4;white-space:pre-line}
 .haru-tip__t+.haru-tip__b{margin-top:4px}
-.haru-tip__a{position:absolute;width:10px;height:10px;transform:rotate(45deg);background:#1c1912;border:1px solid rgba(212,175,55,.35)}
+.haru-tip__a{position:absolute;width:10px;height:10px;transform:rotate(45deg);background:#1c1912;border:1px solid rgba(200, 170, 110,.35)}
 .haru-tip.is-bottom .haru-tip__a{top:-6px;border-right:0;border-bottom:0}
 .haru-tip.is-top .haru-tip__a{bottom:-6px;border-left:0;border-top:0;background:#100f0d}
 `

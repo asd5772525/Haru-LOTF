@@ -10,9 +10,11 @@ export const NAIVE_UI_LOCALE_MAP = {
 }
 
 /** Haru-LOTF 只保留一套深色主题 */
-const GOLD = '#d4af37'
-const GOLD_HOVER = '#e6c56a'
-const GOLD_PRESSED = '#b8932a'
+const GOLD = '#c8aa6e'
+const GOLD_HOVER = '#dcc28e'
+const GOLD_PRESSED = '#a98a52'
+const TEAL = '#0ac8b9'
+const RED = '#e5484d'
 
 /** 黑金主题：主色金色，背景近黑 */
 const DARK_OVERRIDES: GlobalThemeOverrides = {
@@ -21,16 +23,22 @@ const DARK_OVERRIDES: GlobalThemeOverrides = {
     primaryColorHover: GOLD_HOVER,
     primaryColorPressed: GOLD_PRESSED,
     primaryColorSuppl: GOLD_HOVER,
-    borderRadius: '6px',
+    borderRadius: '4px',
+    borderRadiusSmall: '3px',
     fontSize: '13px',
     textColor2: '#ece6d6',
     textColor3: '#8c8778',
-    bodyColor: '#0b0b0d',
-    modalColor: '#141310',
-    popoverColor: '#16140f',
-    hoverColor: 'rgba(212, 175, 55, 0.08)',
-    borderColor: 'rgba(212, 175, 55, 0.18)',
-    dividerColor: 'rgba(212, 175, 55, 0.12)'
+    errorColor: RED,
+    errorColorHover: '#f06266',
+    errorColorPressed: '#c63a3f',
+    infoColor: '#3b82f6',
+    successColor: TEAL,
+    bodyColor: '#0a0e17',
+    modalColor: '#0e1420',
+    popoverColor: '#0f1522',
+    hoverColor: 'rgba(200, 170, 110, 0.08)',
+    borderColor: 'rgba(200, 170, 110, 0.18)',
+    dividerColor: 'rgba(200, 170, 110, 0.12)'
   },
   Button: {
     textColorPrimary: '#1a1408',
@@ -38,17 +46,26 @@ const DARK_OVERRIDES: GlobalThemeOverrides = {
     textColorPressedPrimary: '#1a1408',
     textColorFocusPrimary: '#1a1408',
     textColorDisabledPrimary: '#1a1408',
+    // 默认（次）按钮：金线描边
+    border: '1px solid rgba(200, 170, 110, 0.55)',
+    borderHover: `1px solid ${GOLD}`,
+    borderPressed: `1px solid ${GOLD_PRESSED}`,
+    borderFocus: `1px solid ${GOLD}`,
+    textColor: '#e8d3a2',
+    textColorHover: '#f3e4bf',
+    textColorPressed: '#f3e4bf',
+    textColorFocus: '#f3e4bf',
     fontWeight: '600'
   },
   Alert: {
-    colorInfo: 'rgba(212, 175, 55, 0.07)',
-    borderInfo: '1px solid rgba(212, 175, 55, 0.28)',
+    colorInfo: 'rgba(200, 170, 110, 0.07)',
+    borderInfo: '1px solid rgba(200, 170, 110, 0.28)',
     iconColorInfo: GOLD,
-    titleTextColorInfo: '#f3d98b'
+    titleTextColorInfo: '#ecd8a8'
   },
   Switch: {
-    railColorActive: GOLD,
-    boxShadowFocus: '0 0 0 2px rgba(212, 175, 55, 0.3)'
+    railColorActive: TEAL,
+    boxShadowFocus: '0 0 0 2px rgba(10, 200, 185, 0.3)'
   },
   Tabs: {
     tabTextColorActiveLine: GOLD_HOVER,
@@ -58,10 +75,10 @@ const DARK_OVERRIDES: GlobalThemeOverrides = {
   Input: {
     color: 'rgba(255, 255, 255, 0.03)',
     colorFocus: 'rgba(255, 255, 255, 0.04)',
-    border: '1px solid rgba(212, 175, 55, 0.18)',
-    borderHover: '1px solid rgba(212, 175, 55, 0.6)',
-    borderFocus: '1px solid #d4af37',
-    boxShadowFocus: '0 0 0 2px rgba(212, 175, 55, 0.18)'
+    border: '1px solid rgba(200, 170, 110, 0.18)',
+    borderHover: '1px solid rgba(200, 170, 110, 0.6)',
+    borderFocus: '1px solid #c8aa6e',
+    boxShadowFocus: '0 0 0 2px rgba(200, 170, 110, 0.18)'
   },
   Notification: {
     padding: '12px',
@@ -69,42 +86,43 @@ const DARK_OVERRIDES: GlobalThemeOverrides = {
     titleFontWeight: '700',
     descriptionFontSize: '13px',
     avatarSize: '20px',
-    color: '#16140ffa'
+    color: '#0f1522fa'
   },
   Card: {
     color: '#0000',
-    colorModal: '#141310',
-    borderColor: 'rgba(212, 175, 55, 0.16)',
-    borderRadius: '10px'
+    colorModal: '#0e1420',
+    borderColor: 'rgba(200, 170, 110, 0.24)',
+    borderRadius: '4px'
   },
   Dialog: {
-    color: '#141310'
+    color: '#0e1420'
   },
   Modal: {
-    color: '#141310'
+    color: '#0e1420'
   },
   Dropdown: {
-    color: '#16140ffa'
+    color: '#0f1522fa'
   },
   InternalSelection: {
     color: 'rgba(255, 255, 255, 0.03)',
-    border: '1px solid rgba(212, 175, 55, 0.18)',
-    borderHover: '1px solid rgba(212, 175, 55, 0.6)',
-    borderActive: '1px solid #d4af37',
-    borderFocus: '1px solid #d4af37',
-    boxShadowFocus: '0 0 0 2px rgba(212, 175, 55, 0.18)',
-    boxShadowActive: '0 0 0 2px rgba(212, 175, 55, 0.18)'
+    border: '1px solid rgba(200, 170, 110, 0.18)',
+    borderHover: '1px solid rgba(200, 170, 110, 0.6)',
+    borderActive: '1px solid #c8aa6e',
+    borderFocus: '1px solid #c8aa6e',
+    boxShadowFocus: '0 0 0 2px rgba(200, 170, 110, 0.18)',
+    boxShadowActive: '0 0 0 2px rgba(200, 170, 110, 0.18)'
   },
   DataTable: {
-    thColor: 'rgba(212, 175, 55, 0.05)',
+    thColor: 'rgba(200, 170, 110, 0.05)',
     tdColor: 'transparent',
-    tdColorHover: 'rgba(212, 175, 55, 0.05)',
-    borderColor: 'rgba(212, 175, 55, 0.12)',
+    tdColorHover: 'rgba(200, 170, 110, 0.05)',
+    borderColor: 'rgba(200, 170, 110, 0.12)',
     thTextColor: '#c9b98a'
   },
   Tooltip: {
-    color: '#16140f',
-    textColor: '#ece6d6'
+    color: '#0f1522',
+    textColor: '#ece6d6',
+    borderRadius: '4px'
   },
   Empty: {
     textColor: '#8c8778'
@@ -117,9 +135,9 @@ const DARK_OVERRIDES: GlobalThemeOverrides = {
     iconColorSuccess: GOLD
   },
   Popover: {
-    color: '#16140ffa',
-    arrowColor: '#16140ffa',
-    borderColor: 'rgba(212, 175, 55, 0.35)',
+    color: '#0f1522fa',
+    arrowColor: '#0f1522fa',
+    borderColor: 'rgba(200, 170, 110, 0.35)',
     fontSize: '12px'
   },
   Menu: {

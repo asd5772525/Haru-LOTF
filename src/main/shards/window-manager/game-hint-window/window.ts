@@ -1,5 +1,12 @@
 import icon from '@resources/HARU_ICON.ico?asset&asarUnpack'
 import { GAME_HINT_PREVIEW, OPENING_PLAN_SECONDS, buildGameHint } from '@shared/haru/game-hint'
+import {
+  HINT_POLL_ALIVE_MS,
+  HINT_POLL_DEAD_MS,
+  deadPollDelay,
+  respawnTimePoint,
+  shouldPollGameHint
+} from '@shared/haru/game-hint-poll'
 import { screen } from 'electron'
 import { comparer, computed } from 'mobx'
 import { z } from 'zod'
@@ -25,8 +32,8 @@ export class AkariGameHintWindow extends BaseAkariWindow<
   static readonly WIDTH = 360
   static readonly HEIGHT = 176
   /** 阵亡期间 1 秒一次（倒计时要准），活着时 3 秒一次（只为发现阵亡） */
-  static readonly POLL_DEAD_MS = 1000
-  static readonly POLL_ALIVE_MS = 3000
+  static readonly POLL_DEAD_MS = HINT_POLL_DEAD_MS
+  static readonly POLL_ALIVE_MS = HINT_POLL_ALIVE_MS
   static readonly PREVIEW_MS = 6000
 
   private _pollTimer: NodeJS.Timeout | null = null
@@ -113,10 +120,13 @@ export class AkariGameHintWindow extends BaseAkariWindow<
     }
   }
 
-  private _inGame = computed(() => {
-    const session = this._leagueClient.data?.gameflow?.session
-    return session?.phase === 'InProgress'
-  })
+  /**
+   * 1.6.80：只在游戏进程在跑（gameflow = InProgress）且提示功能开着（总开关 + 任意一项内容）时轮询，
+   * 对局结束立即停，下一局再开（规则见 shared/haru/game-hint-poll.ts）
+   */
+  private _shouldPoll = computed(() =>
+    shouldPollGameHint(this.settings, this._leagueClient.data?.gameflow?.session?.phase)
+  )
 
   private _schedulePoll(ms: number) {
     if (this._pollTimer) clearTimeout(this._pollTimer)
@@ -143,17 +153,17 @@ export class AkariGameHintWindow extends BaseAkariWindow<
       if (this.state.preview) {
         // 预览期间不覆盖
       } else if (hint?.dead) {
-        const at = Math.round((t0 + t1) / 2 + (hint.respawnMs ?? hint.respawnIn * 1000))
         // 同一次阵亡里只在偏差超过 150ms 时才更新时间戳，避免数字来回跳
-        const prev = this.state.hint?.respawnAt
-        hint.respawnAt = prev && Math.abs(prev - at) < 150 ? prev : at
+        hint.respawnAt = respawnTimePoint({
+          sentAt: t0,
+          receivedAt: t1,
+          respawnMs: hint.respawnMs,
+          respawnIn: hint.respawnIn,
+          prev: this.state.hint?.respawnAt
+        })
         this.state.setHint(hint)
         // 快复活时按剩余时间排下一次，复活后卡片立刻收起
-        const left = hint.respawnAt - Date.now()
-        next =
-          left > 0 && left < AkariGameHintWindow.POLL_DEAD_MS
-            ? left + 60
-            : AkariGameHintWindow.POLL_DEAD_MS
+        next = deadPollDelay(hint.respawnAt, Date.now())
       } else if (
         hint &&
         this.settings.showItems &&
@@ -170,7 +180,8 @@ export class AkariGameHintWindow extends BaseAkariWindow<
       // 读取界面还没起来（读条中）或游戏已关：静默，继续等
       if (!this.state.preview) this.state.setHint(null)
     }
-    if (this._polling) this._schedulePoll(next)
+    if (this._polling && this._shouldPoll.get()) this._schedulePoll(next)
+    else if (this._polling) this._stopPoll()
   }
 
   private _watch() {
@@ -211,9 +222,9 @@ export class AkariGameHintWindow extends BaseAkariWindow<
       { fireImmediately: true, equals: comparer.shallow, delay: 500 }
     )
 
-    // 对局中才轮询
+    // 对局中且提示功能开着才轮询；对局结束（离开 InProgress）立即停
     this._mobxUtils.reaction(
-      () => this.settings.enabled && this._inGame.get(),
+      () => this._shouldPoll.get(),
       (should) => {
         if (should) {
           if (!this._polling) {

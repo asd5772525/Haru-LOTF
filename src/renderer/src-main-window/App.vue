@@ -65,6 +65,7 @@ import DisconnectedHome from '@main-window/views/home/DisconnectedHome.vue'
 import { useDisconnectedHomeGate } from '@main-window/views/home/use-disconnected-home'
 import HaruToasts from '@renderer-shared/components/haru-hints/HaruToasts.vue'
 import { useHaruBackground } from '@main-window/composables/useHaruBackground'
+import { useHubRegionSync } from '@main-window/composables/hub-region'
 import { useEnterConfirm } from '@main-window/composables/useEnterConfirm'
 import { useOpggAutoJump } from '@main-window/composables/useOpggAutoJump'
 import { useTftDataAutoSync } from '@main-window/composables/useTftDataAutoSync'
@@ -110,6 +111,8 @@ useTftDataAutoSync()
 useOverlayCycleSync()
 // 1.6.39 未连接默认页
 const showDisconnectedHome = useDisconnectedHomeGate()
+// 1.6.82：城邦跟着拿到的英雄走（在哪个页面都记下来）
+useHubRegionSync()
 
 // 列表密度：写到根元素，CSS 变量据此切换
 const muiStore = useMainWindowUiStore()
@@ -186,7 +189,7 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
   min-height: var(--la-app-min-height);
 
   &:not(.mica) {
-    background: radial-gradient(1200px 500px at 70% -10%, #1b1810 0, #0b0b0d 55%);
+    background: radial-gradient(1200px 520px at 70% -12%, #15203a 0, #0a0e17 58%), #050a14;
   }
 
   .app-frame__right {

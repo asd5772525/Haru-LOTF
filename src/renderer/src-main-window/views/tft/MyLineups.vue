@@ -92,7 +92,7 @@
                   <span class="flex-1" />
                   <NButton size="tiny" quaternary @click="openExternal(src.url)">原文</NButton>
                   <NButton size="tiny" quaternary @click="startEditSource(src)">换地址</NButton>
-                  <NPopconfirm @positive-click="removeSource(src)">
+                  <NPopconfirm :positive-button-props="DANGER" @positive-click="removeSource(src)">
                     <template #trigger><NButton size="tiny" quaternary type="error">移除</NButton></template>
                     移除这个合集，并删除从它加入的 {{ countFrom(src) }} 套阵容？
                   </NPopconfirm>
@@ -210,7 +210,7 @@
           </div>
         </div>
 
-        <NEmpty v-if="!list.length" description="还没有保存的阵容" class="py-10" />
+        <EmptyState v-if="!list.length" kind="nodata" title="还没有保存的阵容" desc="在阵容页点「加入我的阵容」，或粘贴阵容码导入" />
 
         <!-- 排序 + 批量：勾选删除 / 清空；手动排序时拖动卡片调整顺序 -->
         <div v-if="list.length" class="batch-bar">
@@ -359,7 +359,7 @@
                   <NButton size="tiny" quaternary title="下移" @click="move(item, 1)">↓</NButton>
                 </template>
                 <NButton size="tiny" quaternary @click="edit(item)">编辑</NButton>
-                <NPopconfirm @positive-click="remove(item.id)">
+                <NPopconfirm :positive-button-props="DANGER" @positive-click="remove(item.id)">
                   <template #trigger><NButton size="tiny" quaternary type="error">删除</NButton></template>
                   删除这个阵容？
                 </NPopconfirm>
@@ -371,39 +371,46 @@
       </div>
     </NScrollbar>
 
+    <!-- 1.6.81 B12 警告弹窗：琥珀色警示图标，红色只在「删除 / 清空」按钮上 -->
     <NModal
       v-model:show="confirmShow"
       preset="card"
-      style="width: 340px"
+      style="width: 380px"
       transform-origin="center"
+      class="hx-modal"
     >
       <template #header>
-        <span class="text-sm font-bold">{{ confirmMode === 'all' ? '清空我的阵容' : '删除所选阵容' }}</span>
+        <span class="cf-head">提示</span>
       </template>
-      <div class="text-sm">
-        {{
-          confirmMode === 'all'
-            ? `清空全部 ${confirmCount} 套阵容？`
-            : `删除选中的 ${confirmCount} 套阵容？`
-        }}
+      <div class="cf-body">
+        <svg class="cf-warn" viewBox="0 0 40 36" aria-hidden="true">
+          <path d="M20 2 38 34H2Z" fill="rgba(232,168,74,.12)" stroke="#e8a84a" stroke-width="2" stroke-linejoin="round" />
+          <path d="M20 13v10" stroke="#f3c77a" stroke-width="3" stroke-linecap="round" />
+          <circle cx="20" cy="28" r="1.9" fill="#f3c77a" />
+        </svg>
+        <div class="cf-text">
+          <div class="cf-title">
+            {{ confirmMode === 'all' ? `确认清空全部 ${confirmCount} 套阵容？` : `确认删除选中的 ${confirmCount} 套阵容？` }}
+          </div>
+          <div class="cf-sub">删除后无法恢复，是否继续？</div>
+        </div>
       </div>
-      <div class="la-meta mt-1 text-xs">
+      <div class="cf-note">
         删掉的阵容码会记下来，合集自动更新不会再加回来；手动粘贴阵容码或在合集里点「获取」可以重新加入。
       </div>
       <NCheckbox v-if="confirmMode === 'all'" v-model:checked="stopAuto" class="mt-2" size="small">
         同时停止合集自动导入（合集来源保留）
       </NCheckbox>
-      <div class="mt-3 flex justify-end gap-1">
-        <NButton size="small" @click="confirmShow = false">取消</NButton>
+      <div class="cf-actions">
         <NButton
-          size="small"
-          type="primary"
+          type="error"
           data-enter-confirm
           :loading="deleting"
           @click="doDelete"
         >
           {{ confirmMode === 'all' ? '清空' : '删除' }}（{{ confirmCount }}）
         </NButton>
+        <NButton secondary @click="confirmShow = false">取消</NButton>
       </div>
     </NModal>
 
@@ -420,11 +427,13 @@
 </template>
 
 <script setup lang="ts">
+/** 删除类确认的主按钮：红色（B12：红色只用于危险确认） */
+const DANGER = { type: 'error' } as const
+import EmptyState from '@renderer-shared/components/EmptyState.vue'
 import { decodeTeamCode, normalizeCharacterId } from '@shared/tft/team-code'
 import {
   NButton,
   NCheckbox,
-  NEmpty,
   NInput,
   NModal,
   NPopconfirm,
@@ -1081,7 +1090,7 @@ onMounted(async () => {
   transition: background-color 0.2s;
 }
 .thumb--add:hover {
-  background: rgba(212, 175, 55, 0.08);
+  background: rgba(200, 170, 110, 0.08);
 }
 .cover {
   position: relative;
@@ -1201,5 +1210,52 @@ onMounted(async () => {
   white-space: nowrap;
   text-overflow: ellipsis;
   font-size: 13px;
+}
+</style>
+<style scoped>
+.cf-head {
+  font-size: 15px;
+}
+.cf-body {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 2px 2px;
+}
+.cf-warn {
+  width: 44px;
+  height: 40px;
+  flex-shrink: 0;
+}
+.cf-text {
+  min-width: 0;
+}
+.cf-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f3e3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cf-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--la-text-2);
+  white-space: nowrap;
+}
+.cf-note {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(200, 170, 110, 0.14);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--la-text-3);
+}
+.cf-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
 }
 </style>

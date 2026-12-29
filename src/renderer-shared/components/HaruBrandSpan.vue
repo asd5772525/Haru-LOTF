@@ -17,7 +17,7 @@ defineProps<{
 
 [data-theme='dark'] {
   .haru-brand {
-    background-image: linear-gradient(90deg, #f3d58a, #d4af37 45%, #5fd6c8 100%);
+    background-image: linear-gradient(90deg, #f3d58a, #c8aa6e 45%, #5fd6c8 100%);
   }
 }
 

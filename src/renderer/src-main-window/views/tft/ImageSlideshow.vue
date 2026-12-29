@@ -131,7 +131,7 @@ onBeforeUnmount(stopAuto)
   border-radius: 8px;
   cursor: zoom-in;
   box-shadow:
-    0 0 0 1px rgba(212, 175, 55, 0.3),
+    0 0 0 1px rgba(200, 170, 110, 0.3),
     0 20px 60px rgba(0, 0, 0, 0.6);
 }
 .viewer__stage.is-zoomed .viewer__img {
@@ -144,7 +144,7 @@ onBeforeUnmount(stopAuto)
   width: 44px;
   height: 64px;
   border-radius: 10px;
-  border: 1px solid rgba(212, 175, 55, 0.3);
+  border: 1px solid rgba(200, 170, 110, 0.3);
   background: rgba(16, 15, 13, 0.7);
   color: #f4dc8c;
   font-size: 30px;

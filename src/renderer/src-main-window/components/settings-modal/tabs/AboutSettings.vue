@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-6">
     <section data-sid="about.version" class="about-head">
-      <img class="about-head__logo" src="@renderer-shared/assets/icon/haru-lotf.png" alt="logo" />
+      <img class="about-head__logo" src="@renderer-shared/assets/icon/haru-lotf.webp" alt="logo" />
       <div class="min-w-0 flex-1">
         <div class="about-head__name">{{ t('appName', { ns: 'common' }) }}</div>
         <div class="about-head__meta">
@@ -464,6 +464,7 @@ const handleUninstallApp = () => {
     content: t('settings.app.misc.uninstallApp.content'),
     positiveText: t('settings.app.misc.uninstallApp.positiveText'),
     negativeText: t('settings.app.misc.uninstallApp.negativeText'),
+    positiveButtonProps: { type: 'error' },
     onPositiveClick: async () => {
       if (!import.meta.env.DEV) {
         await su.uninstallApp()
@@ -511,9 +512,9 @@ const processStatus = computed(() => {
   margin-left: 8px;
   padding: 0 8px;
   border-radius: 8px;
-  color: #f3d98b;
-  border: 1px solid rgba(212, 175, 55, 0.5);
-  background: rgba(212, 175, 55, 0.08);
+  color: #ecd8a8;
+  border: 1px solid rgba(200, 170, 110, 0.5);
+  background: rgba(200, 170, 110, 0.08);
 }
 .about-head__desc {
   margin-top: 4px;

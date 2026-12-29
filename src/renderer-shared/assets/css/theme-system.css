@@ -1,16 +1,34 @@
 :root {
+  /* 1.6.81 海克斯设计令牌（美术包 components 稿）：深海军蓝底、金 #C8AA6E 线条与主按钮、
+     青 #0AC8B9 只表示选中 / 在线 / 开启，红 #E5484D 只表示危险，紫 / 蓝 给 A / B 级 */
+  --hx-navy: #0a0e17;
+  --hx-navy-2: #050a14;
+  --hx-panel: #0d1320;
+  --hx-gold: #c8aa6e;
+  --hx-gold-hi: #e8d3a2;
+  --hx-gold-line: rgba(200, 170, 110, 0.32);
+  --hx-teal: #0ac8b9;
+  --hx-red: #e5484d;
+  --hx-purple: #9b6bff;
+  --hx-blue: #3b82f6;
+  /* 四角小圆点（叠在任意底色上，配 1px 金线） */
+  --hx-dots:
+    radial-gradient(circle, var(--hx-gold) 1.4px, transparent 1.9px) left -1px top -1px / 6px 6px no-repeat,
+    radial-gradient(circle, var(--hx-gold) 1.4px, transparent 1.9px) right -1px top -1px / 6px 6px no-repeat,
+    radial-gradient(circle, var(--hx-gold) 1.4px, transparent 1.9px) left -1px bottom -1px / 6px 6px no-repeat,
+    radial-gradient(circle, var(--hx-gold) 1.4px, transparent 1.9px) right -1px bottom -1px / 6px 6px no-repeat;
   /* 黑金主题 */
-  --la-gold-1: #f3d98b;
-  --la-gold-2: #d4af37;
-  --la-gold-3: #a8842a;
-  --la-gold-border: rgba(212, 175, 55, 0.16);
-  --la-gold-glow: rgba(212, 175, 55, 0.28);
+  --la-gold-1: #ecd8a8;
+  --la-gold-2: #c8aa6e;
+  --la-gold-3: #8e7448;
+  --la-gold-border: rgba(200, 170, 110, 0.24);
+  --la-gold-glow: rgba(200, 170, 110, 0.28);
   /* Haru 新外壳：青色表示「进行中 / 开启」，暗面板用于行与小卡 */
-  --la-teal: #3fd0c2;
-  --la-teal-bg: rgba(63, 208, 194, 0.14);
-  --la-red: #ff6b6b;
-  --la-panel-2: rgba(28, 31, 40, 0.78);
-  --la-line: rgba(212, 175, 55, 0.18);
+  --la-teal: #0ac8b9;
+  --la-teal-bg: rgba(10, 200, 185, 0.14);
+  --la-red: #e5484d;
+  --la-panel-2: rgba(16, 22, 36, 0.82);
+  --la-line: rgba(200, 170, 110, 0.18);
   --la-dim: #8c8778;
   --la-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   /* 海克斯金 · 精修版：间距 4/8/12/16/24，圆角 6/10
@@ -20,54 +38,54 @@
   --la-space-3: 12px;
   --la-space-4: 16px;
   --la-space-5: 24px;
-  --la-radius-s: 6px;
-  --la-radius-m: 10px;
+  --la-radius-s: 4px;
+  --la-radius-m: 6px;
   --la-fs-xs: 12px;
   --la-fs-body: 13px;
   --la-fs-title: 15px;
   --la-fs-lg: 18px;
   --la-fs-num: 22px;
   --la-fs-meta: 12px;
-  /* 文字 3 级（在 #0b0b0d 上：t1 15:1、t2 6.5:1、t3 5.4:1，都过 AA 4.5:1）。弱化用 t2 / t3，不用 opacity */
+  /* 文字 3 级（在 #0a0e17 上：t1 15:1、t2 6.5:1、t3 5.4:1，都过 AA 4.5:1）。弱化用 t2 / t3，不用 opacity */
   --la-text-1: #ece6d6;
   --la-text-2: #9a9480;
   --la-text-3: #8c8778;
   --la-meta-color: var(--la-text-3);
   /* 金色一族：gold-1 文字强调，gold-2 线条与选中，gold-fill 只给主按钮（每屏最多一个） */
-  --la-gold-fill: linear-gradient(180deg, #e7c45d, #b38a1c);
-  --la-gold-soft: rgba(212, 175, 55, 0.14);
+  --la-gold-fill: linear-gradient(180deg, #e3cb92, #a98a52);
+  --la-gold-soft: rgba(200, 170, 110, 0.14);
   /* 状态色：ok = 已连接 / 成功（全站唯一的「已连接」绿），warn，bad；teal 只表示「开关开着 / 进行中」 */
   --la-ok: #4fd1a5;
   --la-warn: #e8b64a;
-  --la-bad: #e85a5a;
+  --la-bad: #e5484d;
   /* 热区：主窗口可点区域最小 28px，小窗 24px */
   --la-hit: 28px;
   --la-hit-aux: 24px;
   /* 页面容器：左右 24，最大 1440，左对齐 */
   --la-page-pad: 24px;
   --la-page-max: 1440px;
-  --la-hairline: rgba(212, 175, 55, 0.18);
-  --la-gold-grad: linear-gradient(180deg, #e7c45d, #b38a1c);
+  --la-hairline: rgba(200, 170, 110, 0.18);
+  --la-gold-grad: linear-gradient(180deg, #e3cb92, #a98a52);
   --la-tier-grad: linear-gradient(180deg, #f3d27a, #b8901f);
-  --la-color-bg-primary: #0b0b0d;
+  --la-color-bg-primary: #0a0e17;
   --la-color-text-primary: #ece6d6;
-  --la-color-link: #e6c56a;
-  --la-color-scrollbar-thumb: rgba(212, 175, 55, 0.22);
-  --la-color-scrollbar-thumb-hover: rgba(212, 175, 55, 0.5);
-  --la-color-select-menu-bg: #151410fa;
-  --la-color-message-bg: #16140f;
-  --la-color-popconfirm-bg: #202024f5;
-  --la-color-popover-border: rgba(212, 175, 55, 0.35);
+  --la-color-link: #dcc28e;
+  --la-color-scrollbar-thumb: rgba(200, 170, 110, 0.22);
+  --la-color-scrollbar-thumb-hover: rgba(200, 170, 110, 0.5);
+  --la-color-select-menu-bg: #0f1522fa;
+  --la-color-message-bg: #0f1522;
+  --la-color-popconfirm-bg: #111a2af5;
+  --la-color-popover-border: rgba(200, 170, 110, 0.35);
   --la-sidebar-bg: rgba(0, 0, 0, 0.45);
-  --la-sidebar-border: rgba(212, 175, 55, 0.12);
+  --la-sidebar-border: rgba(200, 170, 110, 0.12);
   --la-wallpaper-overlay-start: rgba(0, 0, 0, 0.84);
   --la-wallpaper-overlay-mid: rgba(0, 0, 0, 0.88);
   --la-wallpaper-overlay-end: rgba(0, 0, 0, 0.88);
   --la-card-tint-rgb: 255 255 255;
   --la-card-border-rgb: 212 175 55;
-  --la-card-surface-95: rgba(20, 20, 22, 0.95);
-  --la-card-surface-90: rgba(20, 20, 22, 0.9);
-  --la-card-muted-surface: rgba(31, 31, 35, 0.88);
+  --la-card-surface-95: rgba(12, 17, 28, 0.95);
+  --la-card-surface-90: rgba(12, 17, 28, 0.9);
+  --la-card-muted-surface: rgba(18, 25, 40, 0.88);
   --la-match-win-solid: rgba(96, 165, 250, 0.35);
   --la-match-win-grad-start: rgba(59, 130, 246, 0.25);
   --la-match-win-grad-end: rgba(59, 130, 246, 0.12);
@@ -104,7 +122,7 @@
 /* 将常见的亮/暗两档 Tailwind 卡片类统一桥接到主题 token，避免每页重复改色 */
 
 ::selection {
-  background: rgba(212, 175, 55, 0.35);
+  background: rgba(200, 170, 110, 0.35);
 }
 
 .n-message {
@@ -115,14 +133,13 @@
 /* ---------- 黑金卡片（精修版：极淡渐变 + 1px 金线 + 柔和投影 + 顶部高光） ---------- */
 .la-card {
   position: relative;
-  border-radius: var(--la-radius-m);
+  border-radius: var(--la-radius-s);
   border: 1px solid var(--la-gold-border);
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)),
-    rgba(14, 14, 16, 0.86);
-  box-shadow:
-    0 10px 30px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    var(--hx-dots),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.008)),
+    rgba(12, 17, 28, 0.9);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
 .la-card--hover {
@@ -133,11 +150,11 @@
 }
 
 .la-card--hover:hover {
-  border-color: rgba(212, 175, 55, 0.45);
+  border-color: rgba(200, 170, 110, 0.45);
   box-shadow:
-    0 0 0 1px rgba(212, 175, 55, 0.12),
+    0 0 0 1px rgba(200, 170, 110, 0.12),
     0 10px 30px rgba(0, 0, 0, 0.45),
-    0 0 24px rgba(212, 175, 55, 0.08);
+    0 0 24px rgba(200, 170, 110, 0.08);
   transform: translateY(-1px);
 }
 
@@ -150,7 +167,7 @@
   display: inline-flex;
   padding: 3px;
   gap: 2px;
-  border-radius: 10px;
+  border-radius: var(--la-radius-s);
   border: 1px solid var(--la-hairline);
   background: rgba(255, 255, 255, 0.02);
 }
@@ -162,7 +179,8 @@
   cursor: pointer;
   min-height: 26px;
   padding: 3px 14px;
-  border-radius: 7px;
+  border-radius: 3px;
+  white-space: nowrap;
   font-size: 13px;
   color: var(--la-text-2);
   transition:
@@ -184,7 +202,7 @@
   color: var(--la-gold-1);
   font-weight: 600;
   background: var(--la-gold-soft);
-  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.45);
+  box-shadow: inset 0 0 0 1px rgba(200, 170, 110, 0.45);
 }
 
 /* ---------- 按钮点击反馈（全局） ---------- */
@@ -208,30 +226,30 @@
 .n-button--primary-type:not(.n-button--disabled):not(.n-button--secondary):not(
     .n-button--quaternary
   ):hover {
-  box-shadow: 0 0 12px rgba(212, 175, 55, 0.3);
+  box-shadow: 0 0 12px rgba(200, 170, 110, 0.3);
 }
 
 /* 次按钮：1px 金线描边，透明底 */
 .n-button.n-button--secondary {
   --n-color: transparent !important;
-  --n-color-hover: rgba(212, 175, 55, 0.08) !important;
-  --n-color-pressed: rgba(212, 175, 55, 0.14) !important;
-  --n-color-focus: rgba(212, 175, 55, 0.08) !important;
+  --n-color-hover: rgba(200, 170, 110, 0.08) !important;
+  --n-color-pressed: rgba(200, 170, 110, 0.14) !important;
+  --n-color-focus: rgba(200, 170, 110, 0.08) !important;
   --n-text-color: #e9d39a !important;
   --n-text-color-hover: #f4dc8c !important;
   --n-text-color-pressed: #f4dc8c !important;
   --n-text-color-focus: #f4dc8c !important;
-  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.35);
+  box-shadow: inset 0 0 0 1px rgba(200, 170, 110, 0.35);
 }
 .n-button.n-button--secondary.n-button--disabled {
-  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.15);
+  box-shadow: inset 0 0 0 1px rgba(200, 170, 110, 0.15);
 }
 
 /* 输入框 / 下拉：深底 + 金色细线 */
 .n-input,
 .n-base-selection {
   --n-color: rgba(255, 255, 255, 0.03) !important;
-  --n-border: 1px solid rgba(212, 175, 55, 0.18) !important;
+  --n-border: 1px solid rgba(200, 170, 110, 0.18) !important;
 }
 
 /* 空状态 */
@@ -327,7 +345,7 @@
   }
 }
 
-/* 次要信息文字（数据来源、等级、说明）：#8c8778 在 #0b0b0d 上对比度约 5.4:1 */
+/* 次要信息文字（数据来源、等级、说明）：#8c8778 在 #0a0e17 上对比度约 5.4:1 */
 .la-meta {
   color: var(--la-meta-color);
 }
@@ -392,7 +410,7 @@
 }
 .haru-subnav__tab.is-on {
   color: #f1dc9a;
-  border-bottom-color: #d4af37;
+  border-bottom-color: #c8aa6e;
 }
 .haru-subnav__actions {
   margin-left: auto;
@@ -440,7 +458,7 @@
 .n-modal .n-card,
 .n-dialog.n-modal {
   border-radius: var(--la-radius-m) !important;
-  border: 1px solid rgba(212, 175, 55, 0.22) !important;
+  border: 1px solid rgba(200, 170, 110, 0.22) !important;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)),
     #121110 !important;
@@ -459,8 +477,7 @@
   color: var(--la-color-text-primary);
 }
 .n-modal-mask {
-  background-color: rgba(0, 0, 0, 0.62) !important;
-  backdrop-filter: blur(2px);
+  background-color: rgba(2, 4, 8, 0.72) !important;
 }
 .n-popover:not(.n-popover--raw) {
   border: 1px solid var(--la-color-popover-border);
@@ -476,7 +493,7 @@
 .haru-subnav__action:focus-visible,
 .la-chip:focus-visible,
 .haru-subnav__tab:focus-visible {
-  outline: 2px solid rgba(212, 175, 55, 0.6);
+  outline: 2px solid rgba(200, 170, 110, 0.6);
   outline-offset: 2px;
 }
 
@@ -493,7 +510,7 @@
 /* ---------- 设置：分组卡片 + 金色细线（覆盖 SettingsSection / SettingsRow 的灰底） ---------- */
 .settings-section:not(.settings-section--no-bg) .settings-section-body {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01));
-  border: 1px solid rgba(212, 175, 55, 0.16);
+  border: 1px solid rgba(200, 170, 110, 0.16);
   border-radius: var(--la-radius-m);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
@@ -507,7 +524,7 @@
   color: var(--la-meta-color);
 }
 .settings-row {
-  border-bottom-color: rgba(212, 175, 55, 0.1) !important;
+  border-bottom-color: rgba(200, 170, 110, 0.1) !important;
 }
 .settings-row-label-main {
   font-size: var(--la-fs-body);
@@ -555,11 +572,11 @@
 }
 .la-chip:hover {
   color: var(--la-gold-1);
-  border-color: rgba(212, 175, 55, 0.4);
+  border-color: rgba(200, 170, 110, 0.4);
 }
 .la-chip.is-on {
   color: var(--la-gold-1);
-  border-color: rgba(212, 175, 55, 0.55);
+  border-color: rgba(200, 170, 110, 0.55);
   background: var(--la-gold-soft);
 }
 .la-chip--round {
@@ -599,4 +616,105 @@
 .la-dot.is-bad {
   background: var(--la-bad);
   box-shadow: 0 0 6px var(--la-bad);
+}
+
+/* ---------- 1.6.81 海克斯外壳（云顶 / 工具 / 我的 / 设置共用） ---------- */
+/* 主按钮金色实心、次按钮金线描边、危险按钮红线描边（红色只给危险操作） */
+.n-button {
+  white-space: nowrap;
+}
+.n-button--error-type:not(.n-button--disabled) {
+  --n-color: transparent !important;
+  --n-color-hover: rgba(229, 72, 77, 0.1) !important;
+  --n-color-pressed: rgba(229, 72, 77, 0.16) !important;
+  --n-color-focus: rgba(229, 72, 77, 0.1) !important;
+  --n-text-color: #f08a8d !important;
+  --n-text-color-hover: #ffb0b2 !important;
+  --n-text-color-pressed: #ffb0b2 !important;
+  --n-text-color-focus: #ffb0b2 !important;
+  --n-border: 1px solid rgba(229, 72, 77, 0.75) !important;
+  --n-border-hover: 1px solid #e5484d !important;
+  --n-border-pressed: 1px solid #e5484d !important;
+  --n-border-focus: 1px solid #e5484d !important;
+}
+/* 开关：开 = 青色 */
+.n-switch.n-switch--active .n-switch__rail {
+  background-color: var(--hx-teal) !important;
+}
+/* 二级页签：金字 + 2px 金线 */
+.n-tabs .n-tabs-bar {
+  background-color: var(--hx-gold) !important;
+}
+/* 表格行：1px 金色细线，悬停浅金底 */
+.n-data-table .n-data-table-td {
+  border-color: rgba(200, 170, 110, 0.1) !important;
+}
+/* 气泡 / 下拉：1px 金线 */
+.n-base-select-menu,
+.n-dropdown-menu,
+.n-tooltip.n-tooltip {
+  border: 1px solid rgba(200, 170, 110, 0.32);
+}
+.n-base-select-option--selected,
+.n-dropdown-option--active .n-dropdown-option-body__label {
+  color: var(--hx-gold-hi) !important;
+}
+/* 设置分组卡片也带四角小点 */
+.settings-section:not(.settings-section--no-bg) .settings-section-body {
+  background:
+    var(--hx-dots),
+    rgba(12, 17, 28, 0.86) !important;
+}
+
+/* ---------- 1.6.81 弹窗（B12）：1px 金线 + 内框细线 + 四角圆点，深海军蓝渐变，标题下金线；无毛玻璃 ---------- */
+.n-modal.n-card,
+.n-dialog.n-modal {
+  position: relative;
+  border: 1px solid rgba(200, 170, 110, 0.55) !important;
+  border-radius: 6px;
+  background:
+    var(--hx-dots),
+    radial-gradient(90% 40% at 50% 0%, rgba(200, 170, 110, 0.08), transparent 70%),
+    linear-gradient(180deg, #111a2c 0%, #0b111d 100%) !important;
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+.n-modal.n-card::before,
+.n-dialog.n-modal::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(200, 170, 110, 0.13);
+  border-radius: 3px;
+  pointer-events: none;
+}
+.n-modal.n-card > .n-card-header {
+  position: relative;
+  margin-bottom: 4px;
+}
+.n-modal.n-card > .n-card-header::after {
+  content: '';
+  position: absolute;
+  left: var(--n-padding-left, 16px);
+  right: var(--n-padding-left, 16px);
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(200, 170, 110, 0.45) 20%, rgba(200, 170, 110, 0.45) 80%, transparent);
+}
+.n-modal.n-card .n-card-header__main,
+.n-dialog .n-dialog__title {
+  color: #f3e3b8;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.n-dialog .n-dialog__content {
+  color: #cfc6ae;
+}
+/* 危险确认：红色只用在危险按钮上（positive-button-props type=error），其余保持金线次按钮 */
+.n-button--error-type:not(.n-button--secondary):not(.n-button--quaternary):not(.n-button--tertiary) {
+  background: linear-gradient(180deg, #e0565b, #b3343a) !important;
+  border-color: #f08a8d !important;
 }

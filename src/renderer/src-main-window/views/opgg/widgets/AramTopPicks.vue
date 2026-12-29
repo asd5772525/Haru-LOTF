@@ -84,8 +84,8 @@ const wrClass = (r: number | null | undefined) =>
     background 0.15s;
 }
 .atp-card:hover {
-  border-color: rgba(212, 175, 55, 0.45);
-  background: linear-gradient(180deg, rgba(212, 175, 55, 0.1), rgba(255, 255, 255, 0.02));
+  border-color: rgba(200, 170, 110, 0.45);
+  background: linear-gradient(180deg, rgba(200, 170, 110, 0.1), rgba(255, 255, 255, 0.02));
 }
 .atp-no {
   position: absolute;
@@ -101,7 +101,7 @@ const wrClass = (r: number | null | undefined) =>
   /* 1.6.63：头像改方框（圆角 6px） */
   border-radius: 6px;
   overflow: hidden;
-  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.35);
+  box-shadow: 0 0 0 2px rgba(200, 170, 110, 0.35);
 }
 .atp-text {
   min-width: 0;

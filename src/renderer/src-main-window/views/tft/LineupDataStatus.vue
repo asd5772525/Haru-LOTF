@@ -153,7 +153,7 @@ const cacheAge = computed(() => {
   padding: 12px 14px;
   border-radius: var(--la-radius-m);
   border: 1px solid var(--la-color-popover-border);
-  background: #141310;
+  background: #0e1420;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
   font-size: var(--la-fs-xs);
   color: var(--la-text-1);

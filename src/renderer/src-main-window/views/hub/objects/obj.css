@@ -1,0 +1,55 @@
+/* 1.6.83：场景物件共用：字直接写在场景上（阴影保证可读），一行放不下就省略号 */
+.sh {
+  text-shadow:
+    0 1px 3px #000,
+    0 0 10px rgba(0, 0, 0, 0.8);
+}
+.t1 {
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.serif {
+  font-family:
+    'Noto Serif SC', 'Source Han Serif SC', 'Noto Serif CJK SC', 'Songti SC', STSong, SimSun, serif;
+}
+.por {
+  display: block;
+  border-radius: 50%;
+  object-fit: cover;
+  background: rgba(0, 0, 0, 0.45);
+}
+.lab {
+  position: absolute;
+  white-space: nowrap;
+  font-size: 13px;
+  letter-spacing: 5px;
+  color: var(--rg-accent2);
+}
+.lab small {
+  margin-left: 6px;
+  font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  font-size: 11px;
+  letter-spacing: 1px;
+  opacity: 0.8;
+}
+button {
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+b,
+u,
+em {
+  font-style: normal;
+  text-decoration: none;
+}
+.empty {
+  font-size: 12px;
+  opacity: 0.75;
+  white-space: nowrap;
+}

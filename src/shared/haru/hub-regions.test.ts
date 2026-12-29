@@ -48,7 +48,7 @@ describe('1.6.69 hub regions', () => {
     expect(pickRegion({ manual: 'void', championId: 103, now: NOW })).toBe('void')
     expect(pickRegion({ manual: 'auto', championId: 103, now: NOW })).toBe('ionia')
     expect(pickRegion({ championId: 0, last: 'zaun', now: NOW })).toBe('zaun')
-    expect(REGION_KEYS).toContain(pickRegion({ now: NOW }))
+    expect(pickRegion({ now: NOW })).toBe('runeterra')
     expect(dailyRegion(NOW)).toBe(dailyRegion(NOW + 3600_000))
   })
 
@@ -163,10 +163,12 @@ describe('1.6.79 无归属 / 角饰 / 氛围', () => {
     expect(championRegion(266)).toBe('runeterra')
     expect(championRegion(1)).toBe('runeterra')
   })
-  it('角饰：专属 > 月桂 > 金纹', () => {
+  it('角饰：1.6.81 起 14 城邦都有专属角饰', () => {
     expect(cornerAsset('noxus')).toBe('noxus')
-    expect(cornerAsset('bandle')).toBe('laurel')
-    expect(cornerAsset('shadowisles')).toBe('gold')
+    expect(cornerAsset('bandle')).toBe('bandle')
+    expect(cornerAsset('shadowisles')).toBe('shadowisles')
+    for (const k of Object.keys(REGION_THEMES) as (keyof typeof REGION_THEMES)[])
+      expect(cornerAsset(k)).toBe(k)
   })
   it('氛围件都在舞台内', () => {
     for (const t of Object.values(REGION_THEMES))

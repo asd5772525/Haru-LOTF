@@ -168,7 +168,7 @@ watch(step, (s) => s !== 'done' && focusInput())
   align-items: center;
   justify-content: center;
   background:
-    radial-gradient(800px 500px at 50% 0%, rgba(212, 175, 55, 0.12), transparent 70%),
+    radial-gradient(800px 500px at 50% 0%, rgba(200, 170, 110, 0.12), transparent 70%),
     rgba(6, 6, 8, 0.96);
 }
 .gate-drag {
@@ -188,13 +188,13 @@ watch(step, (s) => s !== 'done' && focusInput())
   gap: 14px;
   box-shadow:
     0 20px 60px rgba(0, 0, 0, 0.6),
-    0 0 40px rgba(212, 175, 55, 0.08);
+    0 0 40px rgba(200, 170, 110, 0.08);
 }
 .gate-title {
   font-size: 22px;
   font-weight: 700;
   letter-spacing: 2px;
-  background: linear-gradient(135deg, #f7e3a3, #d4af37 60%, #a8842a);
+  background: linear-gradient(135deg, #f7e3a3, #c8aa6e 60%, #a8842a);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -225,8 +225,8 @@ watch(step, (s) => s !== 'done' && focusInput())
 }
 .gate-admin.warn {
   color: #f3d58a;
-  background: rgba(212, 175, 55, 0.1);
-  border: 1px solid rgba(212, 175, 55, 0.3);
+  background: rgba(200, 170, 110, 0.1);
+  border: 1px solid rgba(200, 170, 110, 0.3);
 }
 .gate-tip {
   font-size: 13px;
@@ -240,7 +240,7 @@ watch(step, (s) => s !== 'done' && focusInput())
   font-size: 26px;
   font-weight: 700;
   color: var(--la-gold-1);
-  text-shadow: 0 0 18px rgba(212, 175, 55, 0.4);
+  text-shadow: 0 0 18px rgba(200, 170, 110, 0.4);
   letter-spacing: 2px;
 }
 .gate-copyable {

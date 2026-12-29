@@ -114,22 +114,29 @@
             <span v-if="isInPool(c.championId)" class="chip__pool">我的池</span>
             <span class="chip__icw">
               <ChampionIcon class="chip__icon" :champion-id="c.championId" />
+              <img
+                v-if="patchDotBadge(changes.get(c.championId)?.tag)"
+                class="chip__pdi"
+                :src="patchDotBadge(changes.get(c.championId)?.tag)!"
+                :alt="changes.get(c.championId)!.tag ?? '调整'"
+                draggable="false"
+              />
               <span
-                v-if="changes.get(c.championId)"
+                v-else-if="changes.get(c.championId)"
                 class="chip__pd"
                 :class="patchDotClass(changes.get(c.championId)!.tag)"
                 :aria-label="changes.get(c.championId)!.tag ?? '调整'"
-                >{{ patchDotGlyph(changes.get(c.championId)!.tag) }}</span
-              >
+              />
             </span>
             <small>{{ championName(c.championId) }}</small>
             <span v-if="heroInfo(c.championId)" class="chip__meta">
-              <b
+              <img
                 v-if="heroInfo(c.championId)!.label"
                 class="chip__vt"
-                :class="heroInfo(c.championId)!.verdict === 'recommended' ? 'rec' : 'warn'"
-                >{{ heroInfo(c.championId)!.label }}</b
-              >
+                :src="heroInfo(c.championId)!.verdict === 'recommended' ? badgeRecommend : badgeCaution"
+                :alt="heroInfo(c.championId)!.label"
+                draggable="false"
+              />
               {{ (heroInfo(c.championId)!.winRate * 100).toFixed(1) }}%
             </span>
           </button>
@@ -188,6 +195,10 @@
 </template>
 
 <script setup lang="ts">
+import badgeCaution from '@renderer-shared/assets/badges/caution-sm.webp'
+import badgeDown from '@renderer-shared/assets/badges/down-sm.webp'
+import badgeRecommend from '@renderer-shared/assets/badges/recommend-sm.webp'
+import badgeUp from '@renderer-shared/assets/badges/up-sm.webp'
 import { vTip } from '@renderer-shared/components/haru-hints/tip'
 import StreamerModeMaskedText from '@renderer-shared/components/StreamerModeMaskedText.vue'
 import ChampionIcon from '@renderer-shared/components/widgets/ChampionIcon.vue'
@@ -255,8 +266,9 @@ const benchTip = (id: number) => {
 }
 const patchDotClass = (tag: string | null | undefined) =>
   tag === '增强' ? 'buff' : tag === '削弱' ? 'nerf' : 'mid'
-const patchDotGlyph = (tag: string | null | undefined) =>
-  tag === '增强' ? '▲' : tag === '削弱' ? '▼' : ''
+// 1.6.81：加强 / 削弱用美术包三角角标，其它调整仍是金点
+const patchDotBadge = (tag: string | null | undefined) =>
+  tag === '增强' ? badgeUp : tag === '削弱' ? badgeDown : null
 const myInfo = computed(() => heroInfo(myChampionId.value))
 
 // 海克斯大乱斗版本调整（官网版本公告）
@@ -422,7 +434,7 @@ onUnmounted(() => window.clearInterval(resyncTimer))
   background:
     linear-gradient(140deg, rgba(22, 80, 74, 0.35), rgba(18, 18, 21, 0.92) 60%),
     rgba(18, 18, 21, 0.9);
-  border-color: rgba(63, 208, 194, 0.28);
+  border-color: rgba(10, 200, 185, 0.28);
 }
 
 .mine__head {
@@ -603,15 +615,15 @@ onUnmounted(() => window.clearInterval(resyncTimer))
 
 /* 荐 / 慎：卡片描边 + 图标描边（青 / 红），不再在角上压实心标 */
 .chip.rec {
-  border-color: rgba(63, 208, 194, 0.55);
-  background: linear-gradient(180deg, rgba(63, 208, 194, 0.1), var(--la-panel-2) 60%);
+  border-color: rgba(10, 200, 185, 0.55);
+  background: linear-gradient(180deg, rgba(10, 200, 185, 0.1), var(--la-panel-2) 60%);
 }
 .chip.warn {
   border-color: rgba(255, 107, 107, 0.45);
   background: linear-gradient(180deg, rgba(255, 107, 107, 0.08), var(--la-panel-2) 60%);
 }
 .chip.pool {
-  box-shadow: inset 0 2px 0 #d4af37;
+  box-shadow: inset 0 2px 0 #c8aa6e;
 }
 .chip__icw {
   position: relative;
@@ -628,7 +640,7 @@ onUnmounted(() => window.clearInterval(resyncTimer))
   box-shadow: 0 0 0 1.5px var(--vc, transparent);
 }
 .chip.rec .chip__icon {
-  --vc: rgba(63, 208, 194, 0.85);
+  --vc: rgba(10, 200, 185, 0.85);
 }
 .chip.warn .chip__icon {
   --vc: rgba(255, 107, 107, 0.8);
@@ -645,7 +657,7 @@ onUnmounted(() => window.clearInterval(resyncTimer))
   place-items: center;
   font-size: 7px;
   font-weight: 900;
-  color: #0b0b0d;
+  color: #0a0e17;
   box-shadow: 0 0 0 1.5px #16181f;
   z-index: 2;
 }
@@ -668,19 +680,18 @@ onUnmounted(() => window.clearInterval(resyncTimer))
   color: var(--la-dim);
 }
 .chip__vt {
-  font-size: 12px;
-  line-height: 13px;
-  font-weight: 800;
-  padding: 0 4px;
-  border-radius: 3px;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
 }
-.chip__vt.rec {
-  color: #06201d;
-  background: var(--la-teal);
-}
-.chip__vt.warn {
-  color: #2a0507;
-  background: var(--la-red);
+.chip__pdi {
+  position: absolute;
+  right: -7px;
+  top: -7px;
+  width: 18px;
+  height: 18px;
+  z-index: 2;
+  pointer-events: none;
 }
 /* 我的池：卡片顶边中间的金色小牌 */
 .chip__pool {
@@ -694,14 +705,14 @@ onUnmounted(() => window.clearInterval(resyncTimer))
   padding: 0 5px;
   border-radius: 4px;
   color: #1a1408;
-  background: #d4af37;
+  background: #c8aa6e;
   white-space: nowrap;
   z-index: 1;
 }
 
 .verdict.pool {
   color: #f4dc8c;
-  border-color: rgba(212, 175, 55, 0.6);
+  border-color: rgba(200, 170, 110, 0.6);
 }
 
 .chip.off {
@@ -796,14 +807,14 @@ onUnmounted(() => window.clearInterval(resyncTimer))
   width: 100%;
   height: 30px;
   border-radius: 8px;
-  border: 1px solid rgba(212, 175, 55, 0.35);
-  background: rgba(212, 175, 55, 0.06);
+  border: 1px solid rgba(200, 170, 110, 0.35);
+  background: rgba(200, 170, 110, 0.06);
   color: var(--la-gold-1);
   font-size: 13px;
   cursor: pointer;
 }
 .buildlink__btn:hover {
-  border-color: rgba(212, 175, 55, 0.6);
+  border-color: rgba(200, 170, 110, 0.6);
 }
 
 

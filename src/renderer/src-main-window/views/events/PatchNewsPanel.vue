@@ -57,10 +57,15 @@
     <!-- 空 / 失败 -->
     <div v-if="!header" class="la-card pn__empty">
       <template v-if="loading">正在读取官网版本公告…</template>
-      <template v-else>
-        没拿到{{ game === 'aram' ? '大乱斗' : '云顶之弈' }}版本公告{{ errorText ? `（${errorText}）` : '' }}。
+      <EmptyState
+        v-else
+        kind="loadfailed"
+        size="sm"
+        :title="`没拿到${game === 'aram' ? '大乱斗' : '云顶之弈'}版本公告`"
+        :desc="errorText || undefined"
+      >
         <button class="link" @click="reload(true)">重试</button>
-      </template>
+      </EmptyState>
     </div>
     <div v-else-if="!allGroups.length" class="la-card pn__empty">
       {{ game === 'aram' ? '这个版本没有海克斯大乱斗相关的调整。' : '这篇公告里没有解析出改动。' }}
@@ -116,6 +121,7 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@renderer-shared/components/EmptyState.vue'
 import ChampionIcon from '@renderer-shared/components/widgets/ChampionIcon.vue'
 import {
   NEWS_DIR_TEXT,
