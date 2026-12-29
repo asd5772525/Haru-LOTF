@@ -96,6 +96,21 @@ yarn build:win    # 在 Windows 上本地打包
 - `src/main/shards/akari-api/github-release.ts`：从 GitHub Releases 检查更新、远程配置地址
 - `config/`：远程配置
 - `.github/workflows/release.yml`：自动编译发布
+- `src/shared/haru/hub-regions/`：指挥台城邦主题，一个主题一个文件（`themes/<城邦>.ts`，注册在 `themes/index.ts`），专属模块一个一个放在 `modules/`；指挥台页面拆在 `views/hub/parts/`
+- `src/renderer/src-game-hint-window/regions/`：对局内小卡片，每个城邦一个组件（只加载当前城邦那个），共用部分在 `HintCard.vue`
+
+### 发版前自检（1.6.80 起）
+
+```bash
+yarn check        # 主进程类型检查 + 渲染端类型检查 + 单元测试 + electron-vite build（和 CI 一样）
+yarn check:fast   # 同上，但不打包，快一些
+bash scripts/commit-release.sh --dry    # 看提交说明：「<版本>: <CHANGELOG 第一条>」
+bash scripts/commit-release.sh --check  # 先自检再按上面的说明提交（git add -A）
+```
+
+- 推送前自动自检（可选）：执行一次 `git config core.hooksPath .githooks`，之后每次 `git push` 前会跑 `scripts/check.sh`；临时跳过用 `git push --no-verify`。不想要了：`git config --unset core.hooksPath`。
+- 测试里有 IPC 重复注册检查（`src/main/shards/ipc/ipc-registration.test.ts`），1.6.76 那种「already exists」启动报错会在测试阶段就失败。
+- 没装 Electron 本体（例如 Linux 上 `ELECTRON_SKIP_BINARY_DOWNLOAD=1` 安装）时 keyboard-shortcuts 那个测试会失败，属正常；Windows 本机正常安装不受影响。
 
 ## 数据来源
 

@@ -6,5 +6,5 @@
 </template>
 
 <script setup lang="ts">
-import logo from './haru-lotf.png'
+import logo from './haru-lotf.webp'
 </script>

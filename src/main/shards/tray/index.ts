@@ -3,6 +3,7 @@ import { IAkariShardInitDispose, Shard } from '@shared/akari-shard'
 import { AppCommonMain } from '../app-common'
 import { AkariIpcMain } from '../ipc'
 import { MobxUtilsMain } from '../mobx-utils'
+import { SelfUpdateMain } from '../self-update'
 import { WindowManagerMain } from '../window-manager'
 import { TRAY_MAIN_NAMESPACE, type TrayMainContext } from './context'
 import { TrayMenuController } from './tray-menu-controller'
@@ -23,14 +24,16 @@ export class TrayMain implements IAkariShardInitDispose {
     private readonly _windowManager: WindowManagerMain,
     private readonly _mobxUtils: MobxUtilsMain,
     private readonly _appCommon: AppCommonMain,
-    private readonly _ipc: AkariIpcMain
+    private readonly _ipc: AkariIpcMain,
+    private readonly _selfUpdate: SelfUpdateMain
   ) {
     this._context = {
       namespace: TrayMain.id,
       appCommon: this._appCommon,
       ipc: this._ipc,
       mobxUtils: this._mobxUtils,
-      windowManager: this._windowManager
+      windowManager: this._windowManager,
+      selfUpdate: this._selfUpdate
     }
     this._menuController = new TrayMenuController(this._context)
     this._stateWatcher = new TrayStateWatcher(this._context, this._menuController)

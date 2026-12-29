@@ -42,8 +42,8 @@ const card = computed(() => tempoCard(props.lineup))
 .tempo-card {
   padding: 8px 10px;
   border-radius: 8px;
-  background: rgba(212, 175, 55, 0.06);
-  border: 1px solid rgba(212, 175, 55, 0.25);
+  background: rgba(200, 170, 110, 0.06);
+  border: 1px solid rgba(200, 170, 110, 0.25);
 }
 .tempo-card__title {
   font-size: 12px;
@@ -56,7 +56,7 @@ const card = computed(() => tempoCard(props.lineup))
   font-size: 13px;
   font-weight: 700;
   color: #1a1408;
-  background: linear-gradient(135deg, #f7e3a3, #d4af37);
+  background: linear-gradient(135deg, #f7e3a3, #c8aa6e);
 }
 .tempo-card__tag {
   padding: 0 6px;

@@ -5,8 +5,8 @@
   -->
   <div ref="rootEl" class="ml" :class="{ 'is-split': wide }">
     <NScrollbar class="ml__list">
-      <div class="la-page ml__inner">
-        <div class="ml-status" :class="{ 'is-stale': stale }">
+      <div ref="innerEl" class="la-page ml__inner">
+        <div class="ml-status" :class="{ 'is-stale': stale }" :title="statusTitle">
           <i class="la-dot" :class="stale ? 'is-warn' : result ? 'is-ok' : ''" />
           <template v-if="result">
             <span>{{ result.sourceLabel }} · {{ result.tierLabel }}</span>
@@ -31,117 +31,145 @@
         </div>
 
         <div v-if="loading && !metaLineups.length" class="py-10 text-center"><NSpin /></div>
-        <NEmpty v-else-if="!filtered.length && result" description="没有匹配的阵容" class="py-10" />
+        <EmptyState v-else-if="!filtered.length && result" kind="nodata" title="没有匹配的阵容" size="sm" />
 
-        <div class="la-row-list">
+        <!-- 1.6.81 B7 表格（和专家推荐同一套列）：强度评级 / 阵容名 / 棋子头像 / 均名 / 前四 / 吃鸡 / 核心羁绊 / 核心装备 / 操作 -->
+        <div v-if="filtered.length" class="lt-head lt-grid" :style="gridStyle">
+          <span>强度评级</span><span>阵容名</span><span>棋子头像</span>
+          <span class="ml-num">均名</span><span class="ml-num">前四</span><span class="ml-num">吃鸡</span>
+          <span v-if="showTraits">核心羁绊</span><span v-if="showItems">核心装备</span>
+          <span class="lt-c-act">操作</span>
+        </div>
+        <div class="lt-list">
           <div
             v-for="l in filtered"
             :key="l.id"
-            class="lineup-row la-row"
-            :class="[`t-${l.meta.tier}`, { 'is-selected': wide && selected?.id === l.id, 'is-open': !wide && expanded.has(l.id) }]"
-            @click="onRowClick(l)"
+            class="lt-row"
+            :class="{ 'is-selected': selected?.id === l.id }"
+            @click="openDetail(l)"
           >
-            <div class="ml-row">
-              <span class="ml-row__rank">{{ l.meta.rank }}</span>
-              <span class="tier-chip" :class="`t-${l.meta.tier}`">{{ l.meta.tier }}</span>
-              <div class="ml-row__name">
-                <div class="flex min-w-0 items-center gap-1.5">
-                  <span class="lineup-name min-w-0 truncate" :title="l.name">{{ l.name }}</span>
-                  <span v-if="l.meta.trend === 'up'" class="trend is-up" v-tip="trendTip(l)">▲ 上升</span>
-                  <span v-else-if="l.meta.trend === 'down'" class="trend is-down" v-tip="trendTip(l)">▼ 下降</span>
-                  <TempoBadge :lineup="l" />
-                </div>
-                <div class="ml-row__stats">
-                  <span>均名 <b>{{ l.meta.stats.avgRank.toFixed(2) }}</b></span>
-                  <span>前四 <b>{{ pct(l.meta.stats.top4) }}</b></span>
-                  <span>吃鸡 <b>{{ pct(l.meta.stats.top1) }}</b></span>
-                  <span>{{ l.meta.stats.games.toLocaleString('zh-CN') }} 场</span>
-                  <span v-if="l.meta.guide" class="guide-tag" v-tip="`提示借用攻略：${l.meta.guide.name}`">有攻略</span>
-                </div>
+            <div class="lt-grid" :style="gridStyle">
+              <div class="lt-c-tier ml-tier">
+                <span class="ml-rank">{{ l.meta.rank }}</span>
+                <TierBadge :tier="l.meta.tier" :size="34" />
               </div>
-              <div class="ml-row__heroes">
-                <div v-for="h in l.heroes" :key="h.heroId" class="flex flex-col items-center">
-                  <TftChampionAvatar
-                    :champion="chessById.get(h.heroId)"
-                    :fallback="h.heroId"
-                    :size="avatar(36)"
-                    :star="h.star >= 3 ? 3 : undefined"
-                    :star-row="l.heroes.some((x) => x.star >= 3)"
-                    :carry="h.heroId === l.meta.carryHeroId"
+              <div class="lt-c-name">
+                <div class="lt-name">
+                  <span class="lt-name__t" :title="l.name">{{ l.name }}</span>
+                  <img
+                    v-if="l.meta.trend === 'up' || l.meta.trend === 'down'"
+                    class="ml-trend"
+                    :src="l.meta.trend === 'up' ? badgeUp : badgeDown"
+                    :alt="l.meta.trend === 'up' ? '上升' : '下降'"
+                    v-tip="trendTip(l)"
+                    draggable="false"
                   />
-                  <div class="mt-px flex h-[12px] gap-px">
-                    <img
-                      v-for="(e, i) in h.equipment"
-                      :key="i"
-                      :src="equipByKey.get(e)?.image"
-                      :title="equipByKey.get(e)?.name ?? e"
-                      class="h-[12px] w-[12px] rounded-sm"
-                      loading="lazy"
-                    />
-                  </div>
+                </div>
+                <div class="lt-tags">
+                  <TempoBadge :lineup="l" />
+                  <span class="ml-games">{{ l.meta.stats.games.toLocaleString('zh-CN') }} 场</span>
+                  <span
+                    v-if="l.meta.guide"
+                    class="ml-guide"
+                    v-tip="`提示借用攻略：${l.meta.guide.name}`"
+                    >有攻略</span
+                  >
                 </div>
               </div>
-              <div class="ml-row__actions" @click.stop>
-                <CopyButton label="复制码" :action="() => copyQuiet(l.heroes.map((h) => h.heroId))" />
-                <OverlayButton :lineup="l" short />
-                <NButton v-if="!wide" size="tiny" secondary @click="toggle(l)">
-                  {{ expanded.has(l.id) ? '收起' : '详情' }}
-                </NButton>
+              <div class="lt-c-heroes">
+                <TftChampionAvatar
+                  v-for="h in l.heroes"
+                  :key="h.heroId"
+                  class="lt-av"
+                  :champion="chessById.get(h.heroId)"
+                  :fallback="h.heroId"
+                  :size="avatarSize"
+                  :star="h.star >= 3 ? 3 : undefined"
+                  :star-row="false"
+                  :carry="h.heroId === l.meta.carryHeroId"
+                />
+              </div>
+              <span class="ml-num ml-num--v">{{ l.meta.stats.avgRank.toFixed(2) }}</span>
+              <span class="ml-num ml-num--v">{{ pct(l.meta.stats.top4) }}</span>
+              <span class="ml-num ml-num--v">{{ pct(l.meta.stats.top1) }}</span>
+              <CoreTraits v-if="showTraits" :lineup="l" :max="4" />
+              <CoreItems v-if="showItems" :items="carryItems(l)" />
+              <div class="lt-c-act" @click.stop>
+                <CopyButton
+                  label="复制"
+                  done-label="✓"
+                  hint="复制阵容码，到云顶「阵容规划器」粘贴"
+                  :action="() => copyQuiet(l.heroes.map((h) => h.heroId))"
+                />
+                <NPopover trigger="click" placement="bottom-end" :show-arrow="false">
+                  <template #trigger>
+                    <button type="button" class="lt-ib" v-tip="'更多'" aria-label="更多">⋯</button>
+                  </template>
+                  <div class="lt-more">
+                    <OverlayButton :lineup="l" size="small" />
+                    <NButton size="small" @click="openDetail(l)">查看详情</NButton>
+                  </div>
+                </NPopover>
               </div>
             </div>
-            <Transition name="la-expand">
-              <div v-if="!wide && expanded.has(l.id)" class="ml-row__indent mt-3" @click.stop>
-                <MetaStatsBlock :lineup="l" :loading="detailLoading.has(l.meta.key)" />
-                <LineupDetail :lineup="l" hide-routes class="mt-3" />
-              </div>
-            </Transition>
           </div>
         </div>
-        <div v-if="dropped > 0" class="la-meta mt-2 text-xs">
+        <div v-if="dropped > 0" class="la-meta mt-2 truncate text-xs">
           另有 {{ dropped }} 套含棋子表里找不到的棋子（新版本数据还没同步），已隐藏。
         </div>
       </div>
     </NScrollbar>
 
+    <!-- 宽（≥1240）：右侧详情栏；窄：从右侧滑出的抽屉。统计块（等级分布、主C 装备）放在详情头部下面 -->
     <aside v-if="wide" class="ml__side">
-      <NScrollbar class="ml__side-scroll">
-        <div class="side-panel">
-          <template v-if="selected">
-            <div class="flex items-center gap-2">
-              <span class="tier-chip" :class="`t-${selected.meta.tier}`">{{ selected.meta.tier }}</span>
-              <span class="lineup-name lineup-name--lg min-w-0 flex-1 truncate" :title="selected.name">{{
-                selected.name
-              }}</span>
-            </div>
-            <div class="mt-3 flex flex-wrap gap-2">
-              <CopyButton primary size="small" :action="() => copyQuiet(selected!.heroes.map((h) => h.heroId))" />
-              <OverlayButton :lineup="selected" size="small" />
-            </div>
-            <MetaStatsBlock :lineup="selected" :loading="detailLoading.has(selected.meta.key)" class="mt-3" />
-            <div class="side-title">站位与过渡</div>
-            <LineupDetail :lineup="selected" hide-routes />
+      <div class="ml__side-box">
+        <LineupSidePanel v-if="selected" :lineup="selected" :tier="selected.meta.tier" :routes="false">
+          <template #top>
+            <MetaStatsBlock
+              :lineup="selected"
+              :loading="detailLoading.has(selected.meta.key)"
+              class="mt-3"
+            />
           </template>
-          <div v-else class="la-meta py-10 text-center text-sm">点左侧阵容查看详情</div>
-        </div>
-      </NScrollbar>
+        </LineupSidePanel>
+        <div v-else class="la-meta py-10 text-center text-sm">点左侧阵容查看详情</div>
+      </div>
     </aside>
+    <NDrawer v-else v-model:show="drawerOpen" placement="right" :width="drawerWidth" class="lr-drawer">
+      <LineupSidePanel v-if="selected" :lineup="selected" :tier="selected.meta.tier" :routes="false">
+        <template #top>
+          <MetaStatsBlock
+            :lineup="selected"
+            :loading="detailLoading.has(selected.meta.key)"
+            class="mt-3"
+          />
+        </template>
+      </LineupSidePanel>
+    </NDrawer>
   </div>
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@renderer-shared/components/EmptyState.vue'
 import { vTip } from '@renderer-shared/components/haru-hints/tip'
 import { isSplitLayout } from '@shared/tft/lineup-filter'
 import type { MetaTftLineup } from '@shared/tft/meta-normalize'
 import { normalizeCharacterId } from '@shared/tft/team-code'
 import { useElementSize } from '@vueuse/core'
-import { NButton, NEmpty, NScrollbar, NSpin } from 'naive-ui'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import badgeDown from '@renderer-shared/assets/badges/down-sm.webp'
+import badgeUp from '@renderer-shared/assets/badges/up-sm.webp'
+import { NButton, NDrawer, NPopover, NScrollbar, NSpin } from 'naive-ui'
+import { computed, onMounted, ref, watch } from 'vue'
 
 import CopyButton from './CopyButton.vue'
-import LineupDetail from './LineupDetail.vue'
 import MetaStatsBlock from './MetaStatsBlock.vue'
 import OverlayButton from './OverlayButton.vue'
 import TempoBadge from './TempoBadge.vue'
+import CoreItems from './table/CoreItems.vue'
+import CoreTraits from './table/CoreTraits.vue'
+import LineupSidePanel from './table/LineupSidePanel.vue'
+import TierBadge from './table/TierBadge.vue'
+import { useLineupTable } from './table/use-lineup-table'
 import TftChampionAvatar from './TftChampionAvatar.vue'
 import { useDensity } from './use-density'
 import { lineupHeroFilter, lineupKeyword, lineupQuality } from './use-lineup-filters'
@@ -151,16 +179,34 @@ import { useTftMeta } from './use-tft-meta'
 
 defineOptions({ name: 'TftMetaLineups' })
 
-const { chessById, equipByKey, load: loadTft } = useTftData()
+const { chessById, load: loadTft } = useTftData()
 const { result, metaLineups, dropped, age, loading, error, detailLoading, load, ensureDetail } = useTftMeta()
 const { copyQuiet } = useTeamCode()
-const { avatar } = useDensity()
+const { compact } = useDensity()
 
 const rootEl = ref<HTMLElement>()
 const { width: rootWidth } = useElementSize(rootEl)
-const wide = computed(() => isSplitLayout(rootWidth.value))
+// 1.6.81：和专家推荐一致，内容区 ≥1240 时右侧固定详情栏，更窄时点行从右侧滑出抽屉
+const wide = computed(() => isSplitLayout(rootWidth.value, 1240))
+const drawerOpen = ref(false)
+const drawerWidth = computed(() => Math.min(420, Math.round(rootWidth.value * 0.92)))
+const innerEl = ref<HTMLElement>()
+const { width: listWidth } = useElementSize(innerEl)
+
 
 const stale = computed(() => !!result.value && (age.value.stale || !!result.value.fromCache))
+const statusTitle = computed(() => {
+  const r = result.value
+  if (!r) return undefined
+  return [
+    `${r.sourceLabel} · ${r.tierLabel}`,
+    `统计 ${r.statDate || '—'}${r.period ? ` · 版本 ${r.period}` : ''}`,
+    `样本 ${r.sample.toLocaleString('zh-CN')} 场`,
+    r.trendDate ? `趋势取 ${r.trendDate} 当天` : ''
+  ]
+    .filter(Boolean)
+    .join('\n')
+})
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`
 const trendTip = (l: MetaTftLineup) =>
   `今天的分数比版本平均${(l.meta.trendDelta ?? 0) > 0 ? '高' : '低'} ${Math.abs(l.meta.trendDelta ?? 0).toFixed(2)}（当天样本少，仅作参考）`
@@ -190,20 +236,22 @@ watch(
   },
   { immediate: true }
 )
-const expanded = reactive(new Set<string>())
-const toggle = (l: MetaTftLineup) => {
-  if (expanded.has(l.id)) expanded.delete(l.id)
-  else {
-    expanded.add(l.id)
-    ensureDetail(l)
-  }
+const openDetail = (l: MetaTftLineup) => {
+  selectedId.value = l.id
+  ensureDetail(l)
+  if (!wide.value) drawerOpen.value = true
 }
-const onRowClick = (l: MetaTftLineup) => {
-  if (wide.value) {
-    selectedId.value = l.id
-    ensureDetail(l)
-  } else toggle(l)
-}
+/** 核心装备：主 C 的装备（没有就用毕业装） */
+const carryItems = (l: MetaTftLineup) =>
+  l.heroes.find((h) => h.heroId === l.meta.carryHeroId)?.equipment.length
+    ? l.heroes.find((h) => h.heroId === l.meta.carryHeroId)!.equipment
+    : l.meta.bis
+const { avatarSize, showTraits, showItems, gridStyle } = useLineupTable({
+  width: listWidth,
+  rows: computed(() => filtered.value.map((l) => l.heroes.map((h) => h.heroId === l.meta.carryHeroId))),
+  extra: [46, 54, 54],
+  scale: computed(() => (compact.value ? 0.85 : 1))
+})
 
 onMounted(() => {
   void loadTft()
@@ -211,12 +259,14 @@ onMounted(() => {
 })
 </script>
 
+<style scoped src="./table/lineup-table.css"></style>
 <style scoped>
 .ml {
   display: flex;
   width: 100%;
   height: 100%;
   min-height: 0;
+  overflow: hidden;
 }
 .ml__list {
   flex: 1;
@@ -234,34 +284,46 @@ onMounted(() => {
   padding-right: 12px;
 }
 .ml__side {
-  width: 440px;
+  width: 368px;
   flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
   min-height: 0;
+  display: flex;
   padding: 4px var(--la-page-pad) 16px 0;
   box-sizing: border-box;
 }
-.ml__side-scroll {
+.ml__side-box {
   flex: 1;
+  min-width: 0;
   min-height: 0;
-  border-radius: 10px;
-  border: 1px solid rgba(212, 175, 55, 0.25);
-  background: rgba(16, 16, 19, 0.92);
+  border-radius: 4px;
+  border: 1px solid rgba(200, 170, 110, 0.32);
+  background:
+    var(--hx-dots),
+    linear-gradient(180deg, #0e1524, #0a0f1a);
+  overflow: hidden;
 }
+/* 状态条：单行，放不下时省略中间几段（完整内容在悬停） */
 .ml-status {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  gap: 12px;
   margin-bottom: 8px;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: 4px;
   font-size: var(--la-fs-xs);
   color: var(--la-text-2);
-  background: rgba(255, 255, 255, 0.03);
+  white-space: nowrap;
+  background: linear-gradient(90deg, rgba(200, 170, 110, 0.05), rgba(255, 255, 255, 0.02));
   border: 1px solid var(--la-hairline);
+}
+.ml-status > span:not(.flex-1) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ml-status > .ml-warn,
+.ml-status > button {
+  flex-shrink: 0;
 }
 .ml-status.is-stale {
   border-color: rgba(232, 182, 74, 0.45);
@@ -280,117 +342,39 @@ onMounted(() => {
 .ml-note {
   color: var(--la-text-2);
 }
-.lineup-row.la-row {
-  padding-top: max(6px, calc(var(--la-row-pad-y) - 4px));
-  padding-bottom: max(6px, calc(var(--la-row-pad-y) - 4px));
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s;
+.ml-tier {
+  position: relative;
 }
-.lineup-row:hover {
-  background: rgba(255, 255, 255, 0.045);
-}
-.lineup-row.is-selected {
-  background: rgba(212, 175, 55, 0.08);
-  border-top-color: rgba(212, 175, 55, 0.35);
-  border-right-color: rgba(212, 175, 55, 0.35);
-  border-bottom-color: rgba(212, 175, 55, 0.35);
-}
-.ml-row {
-  display: grid;
-  grid-template-columns: 20px auto minmax(200px, 330px) minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: 8px;
-}
-.ml-row__rank {
-  text-align: right;
-  font-size: var(--la-fs-xs);
-  color: var(--la-text-3);
-}
-.ml-row__name {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.ml-row__stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 10px;
-  font-size: var(--la-fs-xs);
+.ml-rank {
+  position: absolute;
+  left: -8px;
+  top: -4px;
+  font-size: 10px;
   color: var(--la-text-3);
   font-variant-numeric: tabular-nums;
 }
-.ml-row__stats b {
-  color: var(--la-text-1);
-  font-weight: 600;
-}
-.ml-row__heroes {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 4px;
-  min-width: 0;
-}
-.ml-row__actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.ml-row__indent {
-  margin-left: 40px;
-}
-.tier-chip {
+.ml-trend {
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
-  min-width: 24px;
-  padding: 0 5px;
-  border-radius: 4px;
-  font-size: var(--la-fs-xs);
-  font-weight: 800;
-  text-align: center;
-  color: #1a1405;
-  background: linear-gradient(180deg, #ddd3b8, #9a8f72);
 }
-.tier-chip.t-S {
-  background: linear-gradient(180deg, #f3d27a, #b8901f);
-}
-.tier-chip.t-A {
-  background: linear-gradient(180deg, #c9a8f3, #8a5cd0);
-}
-.tier-chip.t-B {
-  background: linear-gradient(180deg, #9cc6f5, #4f86c8);
-}
-.trend {
+.ml-games {
   flex-shrink: 0;
-  font-size: var(--la-fs-xs);
-  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ml-guide {
+  flex-shrink: 0;
+  color: var(--la-gold-1);
+}
+.ml-num {
+  text-align: right;
   white-space: nowrap;
 }
-.trend.is-up {
-  color: var(--la-ok);
-}
-.trend.is-down {
-  color: var(--la-bad);
-}
-.guide-tag {
-  color: var(--la-gold-1);
-}
-.lineup-name {
-  font-size: var(--la-fs-title);
-  font-weight: 700;
-  color: #f4ecd6;
-}
-.lineup-name--lg {
-  font-size: var(--la-fs-lg);
-}
-.side-panel {
-  padding: 14px;
-}
-.side-title {
-  margin: 14px 0 6px;
-  font-size: var(--la-fs-xs);
+.ml-num--v {
+  font-size: 13px;
   font-weight: 600;
-  color: var(--la-gold-1);
+  color: #e9e1cc;
+  font-variant-numeric: tabular-nums;
 }
 </style>
+<style src="./table/lineup-drawer.css"></style>

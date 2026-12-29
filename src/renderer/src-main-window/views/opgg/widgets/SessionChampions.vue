@@ -9,7 +9,7 @@
       </div>
     </template>
     <div
-      class="grid grid-cols-5 gap-2 rounded-lg bg-neutral-100 p-3 backdrop-blur-sm dark:bg-neutral-900"
+      class="grid grid-cols-5 gap-2 rounded-lg bg-neutral-100 p-3 dark:bg-neutral-900"
     >
       <ChampionIcon
         class="size-9 cursor-pointer"

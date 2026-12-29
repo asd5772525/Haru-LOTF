@@ -23,7 +23,7 @@
     </div>
 
     <Transition name="la-fade" mode="out-in">
-      <TftBoard :key="stage" :heroes="current.heroes" />
+      <TftBoard :key="stage" :heroes="current.heroes" :cell="boardCell" />
     </Transition>
 
     <div v-if="lineup.hexRecommend.length || lineup.hexReplace.length" class="mt-3">
@@ -90,6 +90,8 @@ const props = defineProps<{
   hideTempo?: boolean
   hideRoutes?: boolean
   routesClickable?: boolean
+  /** 棋盘格子边长（详情栏按宽度算，默认 46） */
+  boardCell?: number
 }>()
 const emit = defineEmits<{ select: [lineup: TftLineup] }>()
 
@@ -147,7 +149,7 @@ defineExpose({ setStage: (s: StageKey) => (stage.value = s) })
   padding: 2px;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(212, 175, 55, 0.18);
+  border: 1px solid rgba(200, 170, 110, 0.18);
 }
 .stage-switch__item {
   appearance: none;
@@ -164,7 +166,7 @@ defineExpose({ setStage: (s: StageKey) => (stage.value = s) })
     transform 0.1s;
 }
 .stage-switch__item:not(:disabled):hover {
-  color: #f3d98b;
+  color: #ecd8a8;
 }
 .stage-switch__item:not(:disabled):active {
   transform: scale(0.96);
@@ -174,7 +176,7 @@ defineExpose({ setStage: (s: StageKey) => (stage.value = s) })
   cursor: not-allowed;
 }
 .stage-switch__item.is-active {
-  background: linear-gradient(180deg, #e7c45d, #b38a1c);
+  background: linear-gradient(180deg, #e3cb92, #a98a52);
   color: #1a1405;
   font-weight: 700;
 }
@@ -189,8 +191,8 @@ defineExpose({ setStage: (s: StageKey) => (stage.value = s) })
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 .hex-chip.is-main {
-  border-color: rgba(212, 175, 55, 0.5);
-  color: #f3d98b;
+  border-color: rgba(200, 170, 110, 0.5);
+  color: #ecd8a8;
 }
 .hex-chip img {
   width: 18px;
@@ -201,7 +203,7 @@ defineExpose({ setStage: (s: StageKey) => (stage.value = s) })
   padding: 8px 10px;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.03);
-  border-left: 2px solid rgba(212, 175, 55, 0.5);
+  border-left: 2px solid rgba(200, 170, 110, 0.5);
 }
 :deep(.info-block__title) {
   margin-bottom: 2px;

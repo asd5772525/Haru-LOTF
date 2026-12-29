@@ -25,7 +25,7 @@ const open = computed(() => settingsNav.openAdvanced.has(props.id))
 <style scoped>
 .settings-adv {
   border-radius: 10px;
-  border: 1px solid rgba(212, 175, 55, 0.14);
+  border: 1px solid rgba(200, 170, 110, 0.14);
   background: rgba(255, 255, 255, 0.02);
 }
 .settings-adv__head {
@@ -41,7 +41,7 @@ const open = computed(() => settingsNav.openAdvanced.has(props.id))
   text-align: left;
 }
 .settings-adv__chev {
-  color: var(--la-gold-2, #d4af37);
+  color: var(--la-gold-2, #c8aa6e);
   width: 10px;
 }
 .settings-adv__title {

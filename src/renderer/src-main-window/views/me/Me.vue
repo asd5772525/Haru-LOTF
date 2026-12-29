@@ -54,7 +54,7 @@
 </template>
 
 <script setup lang="ts">
-import logo from '@renderer-shared/assets/icon/haru-lotf.png'
+import logo from '@renderer-shared/assets/icon/haru-lotf.webp'
 import LcuImage from '@renderer-shared/components/LcuImage.vue'
 import StreamerModeMaskedText from '@renderer-shared/components/StreamerModeMaskedText.vue'
 import { profileIconUri } from '@renderer-shared/shards/league-client/game-data-assets'

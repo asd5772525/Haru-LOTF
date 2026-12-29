@@ -55,8 +55,8 @@ const open = defineModel<boolean>('open', { default: false })
   flex-shrink: 0;
   padding: 0 7px;
   border-radius: 9px;
-  border: 1px solid rgba(212, 175, 55, 0.35);
-  background: rgba(212, 175, 55, 0.06);
+  border: 1px solid rgba(200, 170, 110, 0.35);
+  background: rgba(200, 170, 110, 0.06);
   color: #f1dc9a;
   font-size: 12px;
   line-height: 18px;
@@ -65,13 +65,13 @@ const open = defineModel<boolean>('open', { default: false })
 }
 .scc__chip:hover,
 .scc__chip.is-open {
-  border-color: rgba(212, 175, 55, 0.6);
+  border-color: rgba(200, 170, 110, 0.6);
 }
 .scc__list {
   margin-top: 6px;
   padding: 6px 8px;
   border-radius: 8px;
-  border: 1px dashed rgba(212, 175, 55, 0.25);
+  border: 1px dashed rgba(200, 170, 110, 0.25);
   background: rgba(0, 0, 0, 0.18);
   display: flex;
   flex-direction: column;
@@ -107,7 +107,7 @@ const open = defineModel<boolean>('open', { default: false })
 .scc__go {
   border: 0;
   background: transparent;
-  color: #f3d98b;
+  color: #ecd8a8;
   font-size: 12px;
   cursor: pointer;
   white-space: nowrap;

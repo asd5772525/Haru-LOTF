@@ -163,10 +163,12 @@ describe('1.6.79 无归属 / 角饰 / 氛围', () => {
     expect(championRegion(266)).toBe('runeterra')
     expect(championRegion(1)).toBe('runeterra')
   })
-  it('角饰：专属 > 月桂 > 金纹', () => {
+  it('角饰：1.6.81 起 14 城邦都有专属角饰', () => {
     expect(cornerAsset('noxus')).toBe('noxus')
-    expect(cornerAsset('bandle')).toBe('laurel')
-    expect(cornerAsset('shadowisles')).toBe('gold')
+    expect(cornerAsset('bandle')).toBe('bandle')
+    expect(cornerAsset('shadowisles')).toBe('shadowisles')
+    for (const k of Object.keys(REGION_THEMES) as (keyof typeof REGION_THEMES)[])
+      expect(cornerAsset(k)).toBe(k)
   })
   it('氛围件都在舞台内', () => {
     for (const t of Object.values(REGION_THEMES))

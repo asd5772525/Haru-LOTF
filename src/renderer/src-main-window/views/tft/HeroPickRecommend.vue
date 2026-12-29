@@ -65,7 +65,7 @@
             </div>
           </div>
 
-          <NEmpty v-if="!results.length" description="阵容库里暂时没有带他的阵容" class="py-8" />
+          <EmptyState v-if="!results.length" kind="nodata" title="阵容库里暂时没有带他的阵容" size="sm" />
           <TransitionGroup name="la-list" tag="div" class="la-row-list mt-3">
             <div
               v-for="{ best: r, others } in groupedResults"
@@ -167,6 +167,7 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@renderer-shared/components/EmptyState.vue'
 import { carryHeroIds } from '@shared/tft/lineup-insights'
 import { normalizeCharacterId } from '@shared/tft/team-code'
 import {
@@ -176,7 +177,7 @@ import {
   shopChampions
 } from '@shared/tft/tencent-data'
 import { vTip } from '@renderer-shared/components/haru-hints/tip'
-import { NButton, NCheckbox, NEmpty, NInput, NScrollbar } from 'naive-ui'
+import { NButton, NCheckbox, NInput, NScrollbar } from 'naive-ui'
 import { useElementSize } from '@vueuse/core'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 
@@ -378,7 +379,7 @@ onMounted(() => load())
 }
 .q-chip--mine {
   color: #1a1408;
-  background: linear-gradient(180deg, #e7c45d, #b38a1c);
+  background: linear-gradient(180deg, #e3cb92, #a98a52);
 }
 .thumb-btn {
   position: relative;
@@ -388,7 +389,7 @@ onMounted(() => load())
   padding: 0;
   border-radius: 4px;
   overflow: hidden;
-  border: 1px solid rgba(212, 175, 55, 0.35);
+  border: 1px solid rgba(200, 170, 110, 0.35);
   background: #000;
   cursor: zoom-in;
 }
@@ -431,7 +432,7 @@ onMounted(() => load())
 }
 .pick.is-on {
   border-color: var(--la-gold-2);
-  box-shadow: 0 0 10px rgba(212, 175, 55, 0.45);
+  box-shadow: 0 0 10px rgba(200, 170, 110, 0.45);
 }
 /* 带他的阵容数：头像下方小号金字，0 套变灰（不再压在头像右上角） */
 .pick__cnt {
@@ -457,7 +458,7 @@ onMounted(() => load())
   font-size: 12px;
   font-weight: 700;
   color: #1a1408;
-  background: linear-gradient(135deg, #f7e3a3, #d4af37);
+  background: linear-gradient(135deg, #f7e3a3, #c8aa6e);
 }
 .result-row {
   border-radius: 8px;

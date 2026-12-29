@@ -186,7 +186,7 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
   min-height: var(--la-app-min-height);
 
   &:not(.mica) {
-    background: radial-gradient(1200px 500px at 70% -10%, #1b1810 0, #0b0b0d 55%);
+    background: radial-gradient(1200px 520px at 70% -12%, #15203a 0, #0a0e17 58%), #050a14;
   }
 
   .app-frame__right {

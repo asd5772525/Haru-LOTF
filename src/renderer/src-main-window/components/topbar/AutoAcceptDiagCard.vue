@@ -156,7 +156,7 @@ const costText = computed(() => {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)),
     rgba(18, 17, 15, 0.98);
-  border: 1px solid rgba(212, 175, 55, 0.35);
+  border: 1px solid rgba(200, 170, 110, 0.35);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
   color: #ece6d6;
   cursor: default;
@@ -170,8 +170,8 @@ const costText = computed(() => {
   height: 12px;
   transform: rotate(45deg);
   background: #1a1915;
-  border-left: 1px solid rgba(212, 175, 55, 0.35);
-  border-top: 1px solid rgba(212, 175, 55, 0.35);
+  border-left: 1px solid rgba(200, 170, 110, 0.35);
+  border-top: 1px solid rgba(200, 170, 110, 0.35);
 }
 .diag__ttl {
   display: flex;
@@ -198,13 +198,13 @@ const costText = computed(() => {
   padding: 3px 10px;
   border-radius: 6px;
   font-size: 12px;
-  border: 1px solid rgba(212, 175, 55, 0.4);
+  border: 1px solid rgba(200, 170, 110, 0.4);
   color: #f4dc8c;
-  background: rgba(212, 175, 55, 0.1);
+  background: rgba(200, 170, 110, 0.1);
   cursor: pointer;
 }
 .diag__btn:hover {
-  background: rgba(212, 175, 55, 0.2);
+  background: rgba(200, 170, 110, 0.2);
 }
 .diag__steps {
   display: flex;

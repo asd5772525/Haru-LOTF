@@ -1,6 +1,6 @@
 {
   "name": "haru-lotf",
-  "version": "1.6.79",
+  "version": "1.6.81",
   "productName": "Haru-LOTF",
   "description": "LoL / TFT helper (personal build)",
   "main": "./out/main/main.js",
@@ -11,6 +11,8 @@
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "test": "vitest run",
     "test:watch": "vitest",
+    "check": "bash scripts/check.sh",
+    "check:fast": "bash scripts/check.sh --no-build",
     "start": "electron-vite preview",
     "dev": "electron-vite dev --watch -- --inspect",
     "dev:no-watch": "electron-vite dev -- --inspect",

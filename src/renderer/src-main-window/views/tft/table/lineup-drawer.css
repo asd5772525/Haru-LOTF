@@ -1,0 +1,9 @@
+/* 窄窗口详情抽屉：深海军蓝底 + 金线，内容自己滚动 */
+.lr-drawer.n-drawer {
+  background: linear-gradient(180deg, #0e1524, #0a0f1a) !important;
+  border-left: 1px solid rgba(200, 170, 110, 0.4);
+}
+.lr-drawer .n-drawer-body-content-wrapper {
+  padding: 0 !important;
+  height: 100%;
+}

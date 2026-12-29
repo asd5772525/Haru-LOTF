@@ -13,6 +13,17 @@ export class TrayStateWatcher {
     this._watchAuxWindow()
     this._watchOngoingGameWindow()
     this._watchCdTimerWindow()
+    this._watchUpdate()
+  }
+
+  /** 1.6.81：有新版本时托盘图标换成带红点的版本 */
+  private _watchUpdate() {
+    const { mobxUtils, selfUpdate } = this.context
+    mobxUtils.reaction(
+      () => !!selfUpdate.state.releaseInfo?.isNew,
+      (isNew) => this.menuController.setUpdateDot(isNew),
+      { fireImmediately: true }
+    )
   }
 
   private _watchAuxWindow() {

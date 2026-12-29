@@ -43,7 +43,7 @@
 
     <div v-if="loading" class="msb__note">正在获取等级分布 / 站位（掌盟站位接口较慢）…</div>
     <div v-else-if="!m.detailed && m.source === 'zm'" class="msb__note">详情还没加载</div>
-    <div class="msb__note">
+    <div class="msb__note" :title="noteTitle">
       {{ m.sourceLabel }} · 统计 {{ m.statDate }}<template v-if="m.variants > 1"> · 合并 {{ m.variants }} 个变体</template
       ><template v-if="m.guide"> · 文字思路借用攻略「{{ m.guide.name }}」（{{ m.guide.author }}）</template
       ><template v-else> · 提示由数据生成</template>
@@ -60,6 +60,13 @@ import { useTftData } from './use-tft-data'
 
 const props = defineProps<{ lineup: MetaTftLineup; loading?: boolean }>()
 const m = computed(() => props.lineup.meta)
+const noteTitle = computed(() => {
+  const x = m.value
+  return (
+    `${x.sourceLabel} · 统计 ${x.statDate}${x.variants > 1 ? ` · 合并 ${x.variants} 个变体` : ''}` +
+    (x.guide ? ` · 文字思路借用攻略「${x.guide.name}」（${x.guide.author}）` : ' · 提示由数据生成')
+  )
+})
 const { chessById, equipByKey } = useTftData()
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`
 </script>
@@ -93,6 +100,9 @@ const pct = (x: number) => `${(x * 100).toFixed(1)}%`
 .msb__title {
   margin: 12px 0 6px;
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--la-gold-1);
 }
 .msb__steps {
@@ -103,12 +113,12 @@ const pct = (x: number) => `${(x * 100).toFixed(1)}%`
 .msb__step {
   padding: 1px 7px;
   border-radius: 999px;
-  border: 1px solid rgba(63, 208, 194, 0.35);
-  background: rgba(63, 208, 194, 0.07);
+  border: 1px solid rgba(10, 200, 185, 0.35);
+  background: rgba(10, 200, 185, 0.07);
   white-space: nowrap;
 }
 .msb__step b {
-  color: #3fd0c2;
+  color: #0ac8b9;
 }
 .msb__levels {
   display: flex;
@@ -130,7 +140,7 @@ const pct = (x: number) => `${(x * 100).toFixed(1)}%`
 .msb__lv-bar i {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, #d4af37, #3fd0c2);
+  background: linear-gradient(90deg, #c8aa6e, #0ac8b9);
 }
 .msb__lv-v {
   color: var(--la-text-2);
@@ -171,5 +181,8 @@ const pct = (x: number) => `${(x * 100).toFixed(1)}%`
   margin-top: 8px;
   color: var(--la-text-3);
   line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 </style>

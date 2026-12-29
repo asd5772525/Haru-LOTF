@@ -54,7 +54,7 @@ const onClick = (t: HaruToast) => {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)),
     rgba(20, 19, 16, 0.98);
-  border: 1px solid rgba(212, 175, 55, 0.22);
+  border: 1px solid rgba(200, 170, 110, 0.22);
   border-left: 3px solid var(--c);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
   color: #ece6d6;
@@ -70,7 +70,7 @@ const onClick = (t: HaruToast) => {
   cursor: pointer;
 }
 .haru-toast.is-click:hover {
-  border-color: rgba(212, 175, 55, 0.45);
+  border-color: rgba(200, 170, 110, 0.45);
 }
 .haru-toast__ico {
   flex-shrink: 0;

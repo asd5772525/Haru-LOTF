@@ -179,7 +179,7 @@ watch(
   min-height: 0;
   border-radius: 14px;
   overflow: hidden;
-  border: 1px solid rgba(212, 175, 55, 0.22);
+  border: 1px solid rgba(200, 170, 110, 0.22);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.01)),
     rgba(14, 14, 17, 0.97);
@@ -193,7 +193,7 @@ watch(
   display: flex;
   flex-direction: column;
   padding: 18px 12px 14px;
-  border-right: 1px solid rgba(212, 175, 55, 0.14);
+  border-right: 1px solid rgba(200, 170, 110, 0.14);
   background: rgba(0, 0, 0, 0.18);
 }
 .sm__title {
@@ -226,8 +226,8 @@ watch(
   background: rgba(255, 255, 255, 0.04);
 }
 .sm__tab.is-on {
-  color: #f3d98b;
-  border-color: rgba(212, 175, 55, 0.55);
+  color: #ecd8a8;
+  border-color: rgba(200, 170, 110, 0.55);
   background: linear-gradient(135deg, rgba(58, 47, 21, 0.9), rgba(42, 36, 16, 0.9));
   font-weight: 700;
 }
@@ -267,7 +267,7 @@ watch(
 }
 .sm__result:hover,
 .sm__result:focus-visible {
-  background: rgba(212, 175, 55, 0.1);
+  background: rgba(200, 170, 110, 0.1);
   outline: none;
 }
 .sm__result-label {
@@ -285,13 +285,13 @@ watch(
 .sm__foot {
   margin-top: auto;
   padding: 12px 8px 0;
-  border-top: 1px solid rgba(212, 175, 55, 0.12);
+  border-top: 1px solid rgba(200, 170, 110, 0.12);
   font-size: 12px;
   line-height: 1.7;
   color: rgba(236, 230, 214, 0.5);
 }
 .sm__topbar {
-  color: #3fd0c2;
+  color: #0ac8b9;
 }
 
 .sm__body {
@@ -345,7 +345,7 @@ watch(
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 3px;
-  color: #d4af37;
+  color: #c8aa6e;
 }
 [data-sid].settings-flash {
   animation: settings-row-flash 1.6s ease;

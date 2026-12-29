@@ -67,7 +67,7 @@ const TAG_LABEL = HARU_LOG_TAG_LABEL
 .hlog-btn:hover,
 .hlog-btn.has-unread {
   color: var(--la-teal);
-  border-color: rgba(63, 208, 194, 0.45);
+  border-color: rgba(10, 200, 185, 0.45);
 }
 .hlog-wave {
   display: flex;
@@ -185,7 +185,7 @@ const TAG_LABEL = HARU_LOG_TAG_LABEL
   color: var(--la-teal);
 }
 .hlog__tag.is-warn {
-  color: #d4af37;
+  color: #c8aa6e;
 }
 .hlog__tag.is-bad {
   color: #ff7a7a;

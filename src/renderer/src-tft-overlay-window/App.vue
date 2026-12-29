@@ -189,8 +189,8 @@ const startResize = (e: PointerEvent) => {
   line-height: 18px;
 }
 .ovb-row.is-mine {
-  background: rgba(212, 175, 55, 0.14);
-  outline: 1px solid rgba(212, 175, 55, 0.45);
+  background: rgba(200, 170, 110, 0.14);
+  outline: 1px solid rgba(200, 170, 110, 0.45);
 }
 .ovb-no {
   width: 14px;
@@ -216,7 +216,7 @@ const startResize = (e: PointerEvent) => {
   padding: 0 4px;
   border-radius: 3px;
   color: #1a1408;
-  background: #d4af37;
+  background: #c8aa6e;
 }
 .ovb-tier {
   font-size: 11px;
@@ -258,7 +258,7 @@ const startResize = (e: PointerEvent) => {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  border: 1px solid rgba(212, 175, 55, 0.6);
+  border: 1px solid rgba(200, 170, 110, 0.6);
   margin-right: 6px;
 }
 .ova-body {
@@ -350,7 +350,7 @@ body,
   flex-direction: column;
   height: 100%;
   border-radius: 10px;
-  border: 1px solid rgba(212, 175, 55, 0.35);
+  border: 1px solid rgba(200, 170, 110, 0.35);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)),
     rgba(11, 11, 13, 0.82);
@@ -367,8 +367,8 @@ body,
   gap: 6px;
   padding: 4px 6px 4px 8px;
   font-size: 12px;
-  border-bottom: 1px solid rgba(212, 175, 55, 0.18);
-  background: linear-gradient(180deg, rgba(212, 175, 55, 0.12), rgba(212, 175, 55, 0.03));
+  border-bottom: 1px solid rgba(200, 170, 110, 0.18);
+  background: linear-gradient(180deg, rgba(200, 170, 110, 0.12), rgba(200, 170, 110, 0.03));
   -webkit-app-region: drag;
 }
 .ov-q {
@@ -391,7 +391,7 @@ body,
   border-radius: 4px;
   font-size: 11px;
   border: 1px solid rgba(233, 207, 127, 0.6);
-  color: #f3d98b;
+  color: #ecd8a8;
 }
 .ov-spacer {
   flex: 1;
@@ -400,7 +400,7 @@ body,
   -webkit-app-region: no-drag;
   flex-shrink: 0;
   padding: 1px 6px;
-  border: 1px solid rgba(212, 175, 55, 0.35);
+  border: 1px solid rgba(200, 170, 110, 0.35);
   border-radius: 6px;
   font-size: 11px;
   color: #e9d39a;
@@ -435,7 +435,7 @@ body,
   padding: 10px 16px;
   border-radius: 10px;
   background: rgba(16, 15, 13, 0.95);
-  border: 1px solid rgba(212, 175, 55, 0.5);
+  border: 1px solid rgba(200, 170, 110, 0.5);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
   pointer-events: none;
   text-align: center;
@@ -486,10 +486,10 @@ body,
   z-index: 5;
 }
 .ov-btn:hover {
-  background: rgba(212, 175, 55, 0.12);
+  background: rgba(200, 170, 110, 0.12);
 }
 .ov-btn:focus-visible {
-  outline: 1px solid #d4af37;
+  outline: 1px solid #c8aa6e;
 }
 .ov-mode-wrap {
   flex: 1;
@@ -546,7 +546,7 @@ body,
   padding: 6px;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(212, 175, 55, 0.16);
+  border: 1px solid rgba(200, 170, 110, 0.16);
 }
 .ov-stage-head {
   display: flex;
@@ -598,7 +598,7 @@ body,
   box-shadow: 0 0 6px 1px rgba(127, 224, 184, 0.85);
 }
 .ov-mini.is-carry span {
-  color: #f3d98b;
+  color: #ecd8a8;
 }
 .ov-stage-out {
   margin-top: 4px;
@@ -702,6 +702,6 @@ body,
   font-size: 10px;
   line-height: 1.4;
   color: #a8a18c;
-  border-top: 1px solid rgba(212, 175, 55, 0.18);
+  border-top: 1px solid rgba(200, 170, 110, 0.18);
 }
 </style>

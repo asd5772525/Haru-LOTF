@@ -66,7 +66,7 @@
         </div>
 
         <div v-if="isLoading && !games.length" class="py-10 text-center"><NSpin /></div>
-        <NEmpty v-else-if="puuid && !games.length" description="还没有云顶对局" class="py-10" />
+        <EmptyState v-else-if="puuid && !games.length" kind="nodata" title="还没有云顶对局" />
 
         <div class="tft-list">
           <div
@@ -146,7 +146,7 @@ import {
   tftMatchHistoryPath
 } from '@shared/tft/match-history'
 import dayjs from 'dayjs'
-import { NAlert, NButton, NEmpty, NScrollbar, NSelect, NSpin, NTag } from 'naive-ui'
+import { NAlert, NButton, NScrollbar, NSelect, NSpin, NTag } from 'naive-ui'
 import { useRoute } from 'vue-router'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 

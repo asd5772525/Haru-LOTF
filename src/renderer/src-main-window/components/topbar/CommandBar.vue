@@ -1,31 +1,41 @@
 <template>
   <!-- 1.6.63：顶栏常驻命令栏。1.6.66：改成「功能下拉 + 英雄输入」组合：左边下拉放预设功能（开关 / 操作 / 跳转），右边输入框只搜英雄（「名字#编号」仍可查战绩） -->
-  <div ref="rootEl" class="cmdbar" :class="{ 'is-open': open || menuOpen }">
+  <div
+    ref="rootEl"
+    class="cmdbar"
+    :class="{ 'is-open': open || menuOpen, 'is-compact': compact, 'is-expanded': expanded }"
+  >
+    <!-- 1.6.81：B7/B8 稿 —— 「功能」下拉和「搜索英雄」输入框分成两个金线小框；窄窗口时搜索收成图标 -->
     <button
       type="button"
       class="cmdbar__menu-btn"
       :class="{ 'is-on': menuOpen }"
       @click="toggleMenu"
     >
-      功能
+      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" class="cmdbar__grid">
+        <path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z" fill="currentColor" />
+      </svg>
+      <span>功能</span>
       <svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true">
         <path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.4" />
       </svg>
     </button>
-    <span class="cmdbar__sep" />
-    <svg class="cmdbar__icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
-      <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6" />
-      <path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-    </svg>
-    <input
-      ref="inputEl"
-      v-model="query"
-      class="cmdbar__input"
-      :placeholder="placeholder"
-      spellcheck="false"
-      @focus="onFocus"
-      @keydown="onKeydown"
-    />
+    <div class="cmdbar__field" @click="expandField">
+      <svg class="cmdbar__icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+        <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6" />
+        <path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+      </svg>
+      <input
+        ref="inputEl"
+        v-model="query"
+        class="cmdbar__input"
+        :placeholder="placeholder"
+        :title="placeholder"
+        spellcheck="false"
+        @focus="onFocus"
+        @keydown="onKeydown"
+      />
+    </div>
 
     <!-- 功能下拉 -->
     <div v-if="menuOpen" class="cmdbar__pop cmdbar__pop--menu" @mousedown.prevent>
@@ -71,6 +81,8 @@ const props = defineProps<{
   commands: CommandItem[]
   /** 主播模式下不提供召唤师搜索 */
   allowSummoner: boolean
+  /** 1.6.81：窄窗口时搜索框收成图标，点开再展开 */
+  compact?: boolean
 }>()
 
 const emits = defineEmits<{
@@ -86,8 +98,16 @@ const active = ref(0)
 const menuOpen = ref(false)
 
 const placeholder = computed(() =>
-  props.allowSummoner ? '输入英雄名（或 名字#编号）' : '输入英雄名'
+  props.allowSummoner ? '搜索英雄（或 名字#编号）' : '搜索英雄'
 )
+
+/** 窄窗口：搜索框是否已展开 */
+const expanded = ref(false)
+const expandField = () => {
+  if (!props.compact || expanded.value) return
+  expanded.value = true
+  setTimeout(() => inputEl.value?.focus(), 0)
+}
 
 /** 下拉里的预设功能：除了英雄以外的全部命令，按分组原顺序 */
 const menuItems = computed(() => props.commands.filter((c) => c.group !== '英雄'))
@@ -117,6 +137,7 @@ const onFocus = () => {
 const close = () => {
   open.value = false
   menuOpen.value = false
+  expanded.value = false
   query.value = ''
   inputEl.value?.blur()
 }
@@ -146,6 +167,7 @@ const onKeydown = (e: KeyboardEvent) => {
 
 onClickOutside(rootEl, () => {
   menuOpen.value = false
+  expanded.value = false
   if (open.value) {
     open.value = false
     query.value = ''
@@ -162,56 +184,52 @@ defineExpose({ focus: () => inputEl.value?.focus() })
   position: relative;
   display: flex;
   align-items: center;
-  gap: 7px;
-  flex-shrink: 1;
-  min-width: 140px;
-  width: 300px;
-  height: 28px;
-  padding: 0 10px 0 4px;
-  border: 1px solid var(--la-line);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.03);
+  gap: 8px;
+  min-width: 0;
   color: var(--la-dim);
   font-size: 12px;
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s,
-    width 0.2s;
 }
-.cmdbar:hover {
-  border-color: rgba(212, 175, 55, 0.4);
-}
-.cmdbar.is-open {
-  width: 380px;
-  border-color: rgba(63, 208, 194, 0.55);
-  box-shadow: 0 0 14px rgba(63, 208, 194, 0.18);
-}
-.cmdbar__icon {
-  flex-shrink: 0;
+.cmdbar__menu-btn,
+.cmdbar__field {
+  height: 30px;
+  border: 1px solid rgba(200, 170, 110, 0.28);
+  border-radius: 3px;
+  background: rgba(5, 10, 20, 0.55);
+  transition: border-color 0.15s;
 }
 .cmdbar__menu-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   flex-shrink: 0;
-  height: 22px;
-  padding: 0 8px 0 10px;
-  border: 0;
-  border-radius: 11px;
-  background: rgba(212, 175, 55, 0.1);
-  color: #e9cf7f;
-  font-size: 12px;
+  padding: 0 10px;
+  color: #e8d3a2;
+  font-size: 13px;
+  white-space: nowrap;
   cursor: pointer;
 }
-.cmdbar__menu-btn:hover,
-.cmdbar__menu-btn.is-on {
-  background: rgba(212, 175, 55, 0.22);
+.cmdbar__grid {
+  color: var(--hx-gold);
+  opacity: 0.8;
 }
-.cmdbar__sep {
+.cmdbar__menu-btn:hover,
+.cmdbar__menu-btn.is-on,
+.cmdbar__field:hover {
+  border-color: rgba(200, 170, 110, 0.6);
+}
+.cmdbar__field {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 1 260px;
+  min-width: 150px;
+  padding: 0 10px;
+}
+.cmdbar.is-open .cmdbar__field:focus-within {
+  border-color: rgba(10, 200, 185, 0.6);
+}
+.cmdbar__icon {
   flex-shrink: 0;
-  width: 1px;
-  height: 14px;
-  background: var(--la-line);
 }
 .cmdbar__pop--menu {
   max-height: 60vh;
@@ -226,35 +244,56 @@ defineExpose({ focus: () => inputEl.value?.focus() })
   background: transparent;
   color: #e8edf5;
   font-size: 12px;
+  text-overflow: ellipsis;
 }
 .cmdbar__input::placeholder {
   color: var(--la-dim);
 }
+/* 窄窗口：搜索只留放大镜，点开后盖在右边展开 */
+.cmdbar.is-compact .cmdbar__field {
+  flex: 0 0 30px;
+  min-width: 30px;
+  padding: 0;
+  justify-content: center;
+  cursor: pointer;
+}
+.cmdbar.is-compact:not(.is-expanded) .cmdbar__input {
+  display: none;
+}
+.cmdbar.is-compact.is-expanded .cmdbar__field {
+  position: absolute;
+  z-index: 60;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 240px;
+  padding: 0 10px;
+  justify-content: flex-start;
+  background: #0b111d;
+  cursor: text;
+}
 .cmdbar__pop {
   position: absolute;
   z-index: 50;
-  left: -1px;
-  right: -1px;
+  left: 0;
+  min-width: 280px;
+  width: 100%;
   top: calc(100% + 6px);
   padding: 6px;
-  border: 1px solid rgba(63, 208, 194, 0.35);
-  background: rgba(6, 12, 18, 0.97);
-  clip-path: polygon(
-    10px 0,
-    100% 0,
-    100% calc(100% - 10px),
-    calc(100% - 10px) 100%,
-    0 100%,
-    0 10px
-  );
+  border: 1px solid rgba(200, 170, 110, 0.45);
+  border-radius: 4px;
+  background: var(--hx-dots), #0c1322;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+.cmdbar.is-compact .cmdbar__pop {
+  left: auto;
+  right: 0;
 }
 .cmdbar__group {
   padding: 6px 8px 3px;
-  font-family: Consolas, 'Cascadia Mono', monospace;
-  font-size: 10px;
-  letter-spacing: 2px;
-  color: rgba(92, 200, 255, 0.7);
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: rgba(200, 170, 110, 0.75);
 }
 .cmdbar__item {
   display: flex;
@@ -270,9 +309,10 @@ defineExpose({ focus: () => inputEl.value?.focus() })
   text-align: left;
   cursor: pointer;
 }
+.cmdbar__item:hover,
 .cmdbar__item.is-active {
-  border-left-color: var(--la-teal);
-  background: rgba(63, 208, 194, 0.1);
+  border-left-color: var(--hx-gold);
+  background: rgba(200, 170, 110, 0.1);
   color: #fff;
 }
 .cmdbar__title {
@@ -286,22 +326,24 @@ defineExpose({ focus: () => inputEl.value?.focus() })
   flex-shrink: 0;
   color: var(--la-dim);
   font-size: 11px;
+  white-space: nowrap;
 }
 .cmdbar__foot {
   margin-top: 4px;
   padding: 6px 8px 2px;
   border-top: 1px dashed rgba(255, 255, 255, 0.08);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--la-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .cmdbar__empty {
   padding: 12px;
   font-size: 12px;
   color: var(--la-dim);
-}
-@media (max-width: 1180px) {
-  .cmdbar {
-    width: 180px;
-  }
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 </style>

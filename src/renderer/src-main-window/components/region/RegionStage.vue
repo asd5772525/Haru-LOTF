@@ -15,10 +15,12 @@
 
 <script setup lang="ts">
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
-import { REGION_THEMES, pickRegion, roleAsset } from '@shared/haru/hub-regions'
+import { REGION_THEMES, pickRegion } from '@shared/haru/hub-regions'
 import { computed } from 'vue'
 
 import { hubRegionLast, hubRegionPref } from '@main-window/composables/haru-prefs'
+
+import { regionEmblem } from './emblems'
 
 const lcs = useLeagueClientStore()
 
@@ -38,7 +40,7 @@ const regionKey = computed(() =>
 const theme = computed(() => REGION_THEMES[regionKey.value])
 const asset = (a: string) => ASSETS[`../../assets/hub/regions/${regionKey.value}/${a}.webp`] ?? ''
 const mainUrl = computed(() => asset('main'))
-const crestUrl = computed(() => asset(roleAsset(theme.value, 'crest')))
+const crestUrl = computed(() => regionEmblem(regionKey.value))
 
 const vars = computed(() => {
   const p = theme.value.palette
@@ -131,12 +133,14 @@ const vars = computed(() => {
 .rs :deep(.bp .card),
 .rs :deep(.haru-card),
 .rs :deep(.n-card) {
-  background: var(--rg-panel) !important;
+  /* 1.6.81：去毛玻璃，叠深色渐变代替模糊 */
+  background:
+    linear-gradient(180deg, rgba(6, 9, 15, 0.5), rgba(6, 9, 15, 0.62)),
+    var(--rg-panel) !important;
   border: 1px solid color-mix(in srgb, var(--rg-accent2) 30%, transparent);
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, var(--rg-accent2) 18%, transparent),
     0 10px 24px rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(6px);
 }
 .m-iron :deep(.settings-section-body),
 .m-sandstone :deep(.settings-section-body),
@@ -153,9 +157,10 @@ const vars = computed(() => {
   border-radius: 18px 6px 18px 6px;
 }
 .rs :deep(.haru-subnav) {
-  background: color-mix(in srgb, var(--rg-panel) 80%, transparent);
+  background:
+    linear-gradient(rgba(6, 9, 15, 0.55), rgba(6, 9, 15, 0.55)),
+    color-mix(in srgb, var(--rg-panel) 92%, transparent);
   border-bottom: 1px solid color-mix(in srgb, var(--rg-accent2) 30%, transparent);
-  backdrop-filter: blur(6px);
 }
 .rs :deep(.haru-subnav__tab.is-on) {
   color: var(--rg-accent2);
