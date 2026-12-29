@@ -10,73 +10,29 @@
         <div class="hero__art"><MythicCarousel /></div>
         <div class="hero__frame" aria-hidden="true" />
         <div class="hero__orn" aria-hidden="true" />
-        <div class="hero__left">
-          <div class="st" :title="hintTitle">
-            <img :src="icons.status" alt="" />{{ statusText }}
-          </div>
-          <h1 class="h1">召唤师，欢迎回来</h1>
-          <p class="h2">启动后自动连接，连上即可一键建房</p>
-          <button
-            type="button"
-            class="btnp"
-            :disabled="wegameLaunching"
-            v-tip="'打开 WeGame（已经开着会切到已有窗口）'"
-            @click="launchWeGame"
-          >
-            {{ wegameLaunching ? '启动中…' : '启动 WeGame' }}
-          </button>
-          <div class="row2">
-            <button
-              type="button"
-              class="btns"
-              :disabled="lolLaunching"
-              v-tip="'启动英雄联盟客户端，登录后自动连接'"
-              @click="launchLol"
-            >
-              {{ lolLaunching ? '启动中…' : '启动英雄联盟' }}
-            </button>
-            <button
-              type="button"
-              class="btns"
-              :disabled="wegameLaunching"
-              v-tip="'打开 WeGame 启动云顶之弈独立客户端'"
-              @click="launchTft"
-            >
-              启动云顶之弈
-            </button>
-          </div>
-          <div class="hint">
-            <span class="hint__t" :title="hintTitle">{{ hint }}</span>
-            <span class="hint__sep">·</span>
-            <button
-              type="button"
-              class="hint__btn"
-              :disabled="rescanning"
-              v-tip="'立即重新查找英雄联盟和云顶客户端（平时每隔几秒会自动找）'"
-              @click="rescan"
-            >
-              {{ rescanning ? '扫描中…' : '重新扫描' }}
-            </button>
-            <template v-if="as.isWindows && !as.isElevated">
-              <span class="hint__sep">·</span>
-              <button
-                type="button"
-                class="hint__btn is-warn"
-                v-tip="'连接客户端、全局快捷键等需要管理员权限。点击以管理员身份重新启动'"
-                @click="app.relaunchAsAdministrator()"
-              >
-                以管理员身份重启
-              </button>
-            </template>
-          </div>
-        </div>
+        <HeroLaunch
+          :status-text="statusText"
+          :hint="hint"
+          :hint-title="hintTitle"
+          :found="!!lcuxs.launchedClients.length || !!tftStatus?.processRunning"
+          :wegame-launching="wegameLaunching"
+          :lol-launching="lolLaunching"
+          :rescanning="rescanning"
+          :show-admin="as.isWindows && !as.isElevated"
+          @wegame="launchWeGame"
+          @lol="launchLol"
+          @tft="launchTft"
+          @rescan="rescan"
+          @admin="app.relaunchAsAdministrator()"
+        />
       </div>
 
       <div class="grid">
         <!-- 版本资讯 -->
         <div class="p">
           <div class="ph">
-            <img :src="icons.news" alt="" /><b>版本资讯</b><span :title="newsNote">{{ newsNote }}</span>
+            <img :src="icons.news" alt="" /><b>版本资讯</b
+            ><span :title="newsNote">{{ newsNote }}</span>
           </div>
           <template v-if="newsHead || newsLines.length">
             <button
@@ -96,7 +52,9 @@
             <div v-for="l in newsLines" :key="l" class="li" :title="l">{{ l }}</div>
           </template>
           <div v-else class="empty">
-            <img :src="emptyUrl" alt="" /><span>{{ newsLoading ? '资讯读取中…' : '暂无资讯缓存' }}</span>
+            <img :src="emptyUrl" alt="" /><span>{{
+              newsLoading ? '资讯读取中…' : '暂无资讯缓存'
+            }}</span>
           </div>
         </div>
 
@@ -137,7 +95,7 @@
               type="button"
               class="row is-btn"
               :title="l.name"
-              @click="router.replace({ name: 'tft' }); browseOffline()"
+              @click="openTft"
             >
               <span class="tier">{{ l.tier }}</span>
               <b class="row__n">{{ l.name }}</b>
@@ -180,7 +138,6 @@
 </template>
 
 <script setup lang="ts">
-import { vTip } from '@renderer-shared/components/haru-hints/tip'
 import { toast } from '@renderer-shared/components/haru-hints/toast'
 import ChampionIcon from '@renderer-shared/components/widgets/ChampionIcon.vue'
 import { useInstance } from '@renderer-shared/shards'
@@ -202,14 +159,6 @@ import { computed, onMounted, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 
 import bannerOrn from '@main-window/assets/home/banner-ornament.webp'
-import btnpDisabled from '@main-window/assets/home/btn-primary-disabled.webp'
-import btnpHover from '@main-window/assets/home/btn-primary-hover.webp'
-import btnpNormal from '@main-window/assets/home/btn-primary-normal.webp'
-import btnpPressed from '@main-window/assets/home/btn-primary-pressed.webp'
-import btnsDisabled from '@main-window/assets/home/btn-secondary-disabled.webp'
-import btnsHover from '@main-window/assets/home/btn-secondary-hover.webp'
-import btnsNormal from '@main-window/assets/home/btn-secondary-normal.webp'
-import btnsPressed from '@main-window/assets/home/btn-secondary-pressed.webp'
 import frameBanner from '@main-window/assets/home/frame-banner-plain.webp'
 import frameNews from '@main-window/assets/home/frame-news-image.webp'
 import framePanel from '@main-window/assets/home/frame-panel.webp'
@@ -226,8 +175,14 @@ import { useMainWindowAppContext } from '@main-window/context'
 import { useTftData } from '@main-window/views/tft/use-tft-data'
 import { useTftMeta } from '@main-window/views/tft/use-tft-meta'
 
+import HeroLaunch from './HeroLaunch.vue'
 import MythicCarousel from './MythicCarousel.vue'
-import { homeChampionChanges, homeTierLetter, lcuCardState, tftCardState } from './disconnected-home'
+import {
+  homeChampionChanges,
+  homeTierLetter,
+  lcuCardState,
+  tftCardState
+} from './disconnected-home'
 import { browseOffline } from './use-disconnected-home'
 
 const { openSettingsModal } = useMainWindowAppContext()
@@ -247,15 +202,7 @@ const imgVars = {
   '--f-banner': css(frameBanner),
   '--f-orn': css(bannerOrn),
   '--f-panel': css(framePanel),
-  '--f-news': css(frameNews),
-  '--bp-n': css(btnpNormal),
-  '--bp-h': css(btnpHover),
-  '--bp-p': css(btnpPressed),
-  '--bp-d': css(btnpDisabled),
-  '--bs-n': css(btnsNormal),
-  '--bs-h': css(btnsHover),
-  '--bs-p': css(btnsPressed),
-  '--bs-d': css(btnsDisabled)
+  '--f-news': css(frameNews)
 }
 
 // ===== 两个客户端状态 =====
@@ -372,11 +319,14 @@ const newsLines = computed(() => {
   const acts = (activities.value?.items ?? []).slice(1, 4).map((a) => a.title)
   if (acts.length >= 3) return acts
   const p = patchNotes.value?.patches?.[0]
-  const extra = (p?.groups ?? []).flatMap((g) => g.entries.map((e) => `${e.name} ${e.tag ?? ''}`.trim()))
+  const extra = (p?.groups ?? []).flatMap((g) =>
+    g.entries.map((e) => `${e.name} ${e.tag ?? ''}`.trim())
+  )
   return [...acts, ...extra].slice(0, 3)
 })
 const newsNote = computed(() => patchNotes.value?.patches?.[0]?.version ?? '离线缓存')
-const openNews = (url: string) => void ipc.call(HARU_NEWS_NAMESPACE, 'openExternal', url).catch(() => {})
+const openNews = (url: string) =>
+  void ipc.call(HARU_NEWS_NAMESPACE, 'openExternal', url).catch(() => {})
 
 // ===== 面板：大乱斗本版前五（国服榜，主进程磁盘缓存） =====
 const heroRank = shallowRef<AramHeroRank | null>(null)
@@ -386,8 +336,13 @@ const top = computed(() => {
 })
 const aramNote = computed(() => (heroRank.value ? '国服' : '离线缓存'))
 const champName = (id: number) => lcs.gameData.championName(id) || `#${id}`
-const pct = (r: number | null | undefined) => (typeof r === 'number' ? `${(r * 100).toFixed(1)}%` : '-')
+const pct = (r: number | null | undefined) =>
+  typeof r === 'number' ? `${(r * 100).toFixed(1)}%` : '-'
 const tierLetter = homeTierLetter
+const openTft = () => {
+  void router.replace({ name: 'tft' })
+  browseOffline()
+}
 const openChampion = (id: number) => {
   browseOffline()
   void router.replace({ name: 'aram', query: { champion: String(id) } })
@@ -461,7 +416,7 @@ button {
 }
 .hero__art {
   position: absolute;
-  inset: 6px 6px 6px 38%;
+  inset: 6px 6px 6px 24%;
 }
 .hero__frame {
   position: absolute;
@@ -482,137 +437,6 @@ button {
   z-index: 5;
   pointer-events: none;
 }
-.hero__left {
-  position: absolute;
-  left: 36px;
-  top: 30px;
-  width: 500px;
-  max-width: calc(100% - 72px);
-  z-index: 6;
-}
-.st {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  letter-spacing: 1px;
-  color: var(--gold);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.st img {
-  width: 16px;
-  height: 16px;
-}
-.h1 {
-  margin: 8px 0 2px;
-  font-family: var(--serif);
-  font-size: 30px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-shadow: 0 2px 8px #000;
-}
-.h2 {
-  margin: 0;
-  font-size: 13px;
-  color: var(--ink-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.btnp {
-  display: grid;
-  place-items: center;
-  width: 264px;
-  height: 66px;
-  margin-top: 30px;
-  padding: 0 0 4px;
-  border: 0;
-  cursor: pointer;
-  background: var(--bp-n) center / 100% 100% no-repeat;
-  font-family: var(--serif);
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: 6px;
-  white-space: nowrap;
-  text-shadow: 0 1px 6px #000;
-}
-.btnp:hover:not(:disabled) {
-  background-image: var(--bp-h);
-}
-.btnp:active:not(:disabled) {
-  background-image: var(--bp-p);
-}
-.btnp:disabled {
-  background-image: var(--bp-d);
-  color: var(--ink-2);
-  cursor: default;
-}
-.row2 {
-  display: flex;
-  gap: 12px;
-  margin-top: 14px;
-}
-.btns {
-  display: grid;
-  place-items: center;
-  width: 150px;
-  height: 34px;
-  box-sizing: border-box;
-  border: 8px solid transparent;
-  border-image: var(--bs-n) 16 fill stretch;
-  background: none;
-  padding: 0;
-  cursor: pointer;
-  color: #cdbe91;
-  font-size: 13px;
-  white-space: nowrap;
-}
-.btns:hover:not(:disabled) {
-  border-image-source: var(--bs-h);
-  color: var(--ink);
-}
-.btns:active:not(:disabled) {
-  border-image-source: var(--bs-p);
-}
-.btns:disabled {
-  border-image-source: var(--bs-d);
-  color: #5b5a56;
-  cursor: default;
-}
-.hint {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 14px;
-  font-size: 13px;
-  color: var(--ink-2);
-  white-space: nowrap;
-  overflow: hidden;
-}
-.hint__t {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.hint__btn {
-  flex: none;
-  border: 0;
-  padding: 0;
-  background: none;
-  cursor: pointer;
-  color: var(--teal);
-}
-.hint__btn:hover:not(:disabled) {
-  text-decoration: underline;
-}
-.hint__btn.is-warn {
-  color: #e0b35a;
-}
-
 /* ===== 面板 ===== */
 .grid {
   flex: 1;
