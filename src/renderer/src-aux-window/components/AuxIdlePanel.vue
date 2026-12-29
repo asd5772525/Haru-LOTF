@@ -11,7 +11,9 @@
     <div v-if="meName" class="card me">
       <span class="label">召唤师</span>
       <span class="value" :title="meName">{{ meName }}</span>
-      <span v-if="lcs.summoner.me?.summonerLevel" class="muted">Lv.{{ lcs.summoner.me.summonerLevel }}</span>
+      <span v-if="lcs.summoner.me?.summonerLevel" class="muted"
+        >Lv.{{ lcs.summoner.me.summonerLevel }}</span
+      >
     </div>
 
     <div class="card">
@@ -37,8 +39,8 @@
     <div class="card">
       <span class="title">快捷打开</span>
       <div class="btns">
-        <NButton size="small" secondary @click="go('aram')">大乱斗出装</NButton>
-        <NButton size="small" secondary @click="go('tft')">云顶阵容</NButton>
+        <RgButton kind="ghost" @click="go('aram')">大乱斗出装</RgButton>
+        <RgButton kind="ghost" @click="go('tft')">云顶阵容</RgButton>
       </div>
     </div>
 
@@ -53,7 +55,9 @@ import { useAutoGameflowStore } from '@renderer-shared/shards/auto-gameflow/stor
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import { REGION_NAME, TENCENT_RSO_PLATFORM_NAME } from '@shared/utils/platform-names'
-import { NButton, NSwitch } from 'naive-ui'
+import { NSwitch } from 'naive-ui'
+
+import RgButton from './RgButton.vue'
 import { computed } from 'vue'
 
 const lcs = useLeagueClientStore()
@@ -76,9 +80,7 @@ const PHASE_TEXT: Record<string, string> = {
   WatchInProgress: '观战中'
 }
 
-const dotClass = computed(() =>
-  lcs.isConnected ? 'on' : lcs.isConnecting ? 'pending' : 'off'
-)
+const dotClass = computed(() => (lcs.isConnected ? 'on' : lcs.isConnecting ? 'pending' : 'off'))
 const connText = computed(() =>
   lcs.isConnected ? '已连接' : lcs.isConnecting ? '连接中' : '未连接客户端'
 )
@@ -121,7 +123,7 @@ const go = (name: 'aram' | 'tft') => {
   align-items: center;
   gap: 6px;
   padding: 2px 2px 4px;
-  border-bottom: 1px solid var(--la-hairline, rgba(255, 255, 255, 0.08));
+  border-bottom: 1px solid color-mix(in srgb, var(--rg-accent) 40%, transparent);
 }
 .dot {
   width: 7px;
@@ -145,14 +147,25 @@ const go = (name: 'aram' | 'tft') => {
 .phase {
   margin-left: auto;
   font-size: 12px;
-  color: var(--la-gold-2, #d8b86a);
+  color: var(--rg-accent2);
 }
 
 .card {
-  border-radius: 8px;
-  padding: 9px 10px;
-  background: var(--la-card-muted-surface, rgba(255, 255, 255, 0.04));
-  border: 1px solid rgba(var(--la-card-border-rgb, 255, 255, 255), 0.08);
+  padding: 9px 12px;
+  background: rgba(4, 6, 10, 0.62);
+  clip-path: polygon(
+    10px 0,
+    calc(100% - 10px) 0,
+    100% 10px,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    10px 100%,
+    0 calc(100% - 10px),
+    0 10px
+  );
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--rg-accent) 55%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--rg-accent) 30%, transparent);
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -192,6 +205,9 @@ const go = (name: 'aram' | 'tft') => {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
+}
+.btns > * {
+  width: 100%;
 }
 .muted {
   opacity: 0.6;

@@ -60,7 +60,9 @@ export const useAuxWindowStore = defineStore('shard:window-manager-renderer/aux-
     autoShow: true,
     opacity: 0.9,
     pinned: true,
-    showSkinSelector: false
+    showSkinSelector: false,
+    /** 1.6.85：跟随指挥台城邦 */
+    region: null as string | null
   })
 
   const basicWindowState = useBasicWindowStates()

@@ -57,9 +57,12 @@ export function lcuCardState(i: {
   launched: number
 }): ClientCardState {
   // 1.6.60 文案：「未运行 · 扫描中」太像报错，换成待命语气
-  if (i.connected) return { tone: 'ok', text: '已就绪 · 峡谷连通', short: '已就绪', scanning: false }
-  if (i.connecting) return { tone: 'warn', text: '已发现 · 握手中', short: '握手中', scanning: true }
-  if (i.launched > 0) return { tone: 'warn', text: '已发现 · 等待登录', short: '等待登录', scanning: true }
+  if (i.connected)
+    return { tone: 'ok', text: '已就绪 · 峡谷连通', short: '已就绪', scanning: false }
+  if (i.connecting)
+    return { tone: 'warn', text: '已发现 · 握手中', short: '握手中', scanning: true }
+  if (i.launched > 0)
+    return { tone: 'warn', text: '已发现 · 等待登录', short: '等待登录', scanning: true }
   return { tone: 'scan', text: '待命 · 等候召唤师', short: '待命', scanning: true }
 }
 
@@ -68,8 +71,10 @@ export function tftCardState(
   known: boolean
 ): ClientCardState {
   if (!known) return { tone: 'scan', text: '感应中', short: '感应中', scanning: true }
-  if (st?.clientActive) return { tone: 'ok', text: '已就绪 · 棋盘连通', short: '已就绪', scanning: false }
-  if (st?.processRunning) return { tone: 'warn', text: '已发现 · 识别中', short: '识别中', scanning: true }
+  if (st?.clientActive)
+    return { tone: 'ok', text: '已就绪 · 棋盘连通', short: '已就绪', scanning: false }
+  if (st?.processRunning)
+    return { tone: 'warn', text: '已发现 · 识别中', short: '识别中', scanning: true }
   return { tone: 'scan', text: '待命 · 等候开弈', short: '待命', scanning: true }
 }
 
@@ -80,7 +85,11 @@ const qualityRank = (q: string) => QUALITY_ORDER[q] ?? (q.startsWith('S') ? 1 : 
  * 离线入口「云顶阵容排行」：S 级（含 SS）几套、主 C 头像（按评级排前面的阵容依次取核心棋子，去重）。
  */
 export function lineupSummary(
-  lineups: { quality: string; coreHeroIds: string[]; heroes: { heroId: string; equipment: string[] }[] }[],
+  lineups: {
+    quality: string
+    coreHeroIds: string[]
+    heroes: { heroId: string; equipment: string[] }[]
+  }[],
   maxHeroes = 4
 ) {
   const sCount = lineups.filter((l) => l.quality.startsWith('S')).length
@@ -93,8 +102,9 @@ export function lineupSummary(
     // 核心棋子；没写核心时取带装备最多的
     const carry =
       l.coreHeroIds.find((id) => !heroIds.includes(id)) ??
-      [...l.heroes].sort((a, b) => b.equipment.length - a.equipment.length).find((h) => !heroIds.includes(h.heroId))
-        ?.heroId
+      [...l.heroes]
+        .sort((a, b) => b.equipment.length - a.equipment.length)
+        .find((h) => !heroIds.includes(h.heroId))?.heroId
     if (carry) heroIds.push(carry)
   }
   return { total: lineups.length, sCount, heroIds }
@@ -107,7 +117,9 @@ export function dayTime(ms: number | null | undefined, now = new Date()) {
   const pad = (n: number) => String(n).padStart(2, '0')
   const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`
   const same = (a: Date, b: Date) =>
-    a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
   if (same(d, now)) return `今天 ${hm}`
   if (same(d, new Date(now.getTime() - 86400000))) return `昨天 ${hm}`
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hm}`
@@ -120,7 +132,10 @@ export function shortStatDate(d: string | null | undefined) {
 }
 
 /** 版本资讯卡片：两边改动数相加；某边没拿到就只算拿到的那边，两边都没有时返回 null */
-export function newsSummary(tft: { version: string; count: number } | null, aram: { version: string; count: number } | null) {
+export function newsSummary(
+  tft: { version: string; count: number } | null,
+  aram: { version: string; count: number } | null
+) {
   const parts: string[] = []
   if (tft) parts.push(`云顶 ${tft.version}`)
   if (aram) parts.push(`大乱斗 ${aram.version}`)
@@ -140,7 +155,10 @@ export function homeTierLetter(tier: number | null | undefined) {
 /** 1.6.82 新首页「大乱斗 · 英雄调整」：最新版本公告里带英雄 ID 的条目，去重，最多 max 个 */
 export function homeChampionChanges(
   patch: {
-    groups: { title: string; entries: { championId?: number; tag: string | null; lines: string[] }[] }[]
+    groups: {
+      title: string
+      entries: { championId?: number; tag: string | null; lines: string[] }[]
+    }[]
   } | null,
   max = 8
 ) {

@@ -7,7 +7,10 @@
 import { useInstance } from '@renderer-shared/shards'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
-import { useGameHintWindowStore } from '@renderer-shared/shards/window-manager/store'
+import {
+  useAuxWindowStore,
+  useGameHintWindowStore
+} from '@renderer-shared/shards/window-manager/store'
 import { type RegionKey, pickRegion, regionToSave } from '@shared/haru/hub-regions'
 import { computed, watch } from 'vue'
 
@@ -43,6 +46,7 @@ export function useHubRegionSync() {
   const region = useHubRegion()
   const wmr = useInstance(WindowManagerRenderer)
   const wmHint = useGameHintWindowStore()
+  const wmAux = useAuxWindowStore()
   watch(
     champ,
     (c) => {
@@ -51,11 +55,12 @@ export function useHubRegionSync() {
     },
     { immediate: true }
   )
-  // 对局内提示卡片跟着换城邦样式
+  // 对局内提示卡片、大厅助手跟着换城邦样式
   watch(
     region,
     (k) => {
       if (wmHint.settings.region !== k) void wmr.gameHintWindow.setRegion(k).catch(() => {})
+      if (wmAux.settings.region !== k) void wmr.auxWindow.setRegion(k).catch(() => {})
     },
     { immediate: true }
   )

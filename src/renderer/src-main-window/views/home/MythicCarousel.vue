@@ -1,5 +1,5 @@
 <template>
-  <!-- 1.6.82 臻彩轮播：8 秒一张、0.8 秒渐变，悬停暂停；只预载下一张；都读不到时用兜底原画 -->
+  <!-- 1.6.82 臻彩轮播（1.6.85 起随机顺序）：8 秒一张、0.8 秒渐变，悬停暂停；只预载下一张；都读不到时用兜底原画 -->
   <div class="mc" @mouseenter="hover = true" @mouseleave="hover = false">
     <div class="mc__layer is-fallback" :style="{ backgroundImage: `url(${fallbackUrl})` }" />
     <div
@@ -12,9 +12,6 @@
     <div class="mc__fade" aria-hidden="true" />
     <div class="mc__bar">
       <span class="mc__name" :title="name">{{ name }}</span>
-      <span class="mc__dots" aria-hidden="true">
-        <i v-for="n in 4" :key="n" :class="{ 'is-on': (pos % 4) + 1 === n }" />
-      </span>
       <button
         type="button"
         class="mc__next"
@@ -39,7 +36,7 @@ import {
   type MythicSkin,
   filterMythicSkins,
   mythicLabel,
-  mythicOrder,
+  mythicShuffle,
   mythicSplashSrc
 } from '@shared/haru/mythic-splash'
 import { useDocumentVisibility, useIntervalFn } from '@vueuse/core'
@@ -90,7 +87,8 @@ const next = async (manual = false) => {
         }
         // 预载下一张（只一张）
         const n = list[(i + 1) % list.length]
-        if (n && n.id !== list[i].id) setTimeout(() => void preload(mythicSplashSrc(n.id)), MYTHIC_FADE_MS)
+        if (n && n.id !== list[i].id)
+          setTimeout(() => void preload(mythicSplashSrc(n.id)), MYTHIC_FADE_MS)
         return
       }
     }
@@ -112,8 +110,8 @@ const loadPool = async () => {
   try {
     const list = await ipc.call<MythicSkin[]>(MYTHIC_SPLASH_NAMESPACE, 'getPool')
     if (list?.length) {
-      const day = Math.floor(Date.now() / 86400000)
-      pool.value = mythicOrder(list, day)
+      // 1.6.85：每次打开随机一张起，之后按随机顺序轮播
+      pool.value = mythicShuffle(list)
       if (!shown.value) {
         await next()
         rotate.resume()
@@ -173,14 +171,20 @@ onMounted(() => void loadPool())
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(90deg, #010a13 0%, rgba(1, 10, 19, 0.85) 8%, rgba(1, 10, 19, 0) 34%),
+    linear-gradient(
+      90deg,
+      #010a13 0%,
+      rgba(1, 10, 19, 0.9) 10%,
+      rgba(1, 10, 19, 0.45) 28%,
+      rgba(1, 10, 19, 0) 48%
+    ),
     linear-gradient(0deg, rgba(1, 10, 19, 0.8), rgba(1, 10, 19, 0) 32%);
 }
 .mc__bar {
   position: absolute;
   right: 30px;
   bottom: 24px;
-  left: 38%;
+  left: 30%;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -196,20 +200,6 @@ onMounted(() => void loadPool())
   font-size: 14px;
   color: #f0e6d2;
   text-shadow: 0 1px 4px #000;
-}
-.mc__dots {
-  display: flex;
-  gap: 6px;
-  flex: none;
-}
-.mc__dots i {
-  width: 18px;
-  height: 3px;
-  background: rgba(240, 230, 210, 0.3);
-  transition: background 0.3s;
-}
-.mc__dots i.is-on {
-  background: #c8aa6e;
 }
 .mc__next {
   flex: none;

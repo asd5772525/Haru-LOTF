@@ -12,8 +12,9 @@
       class="flex h-full flex-1 items-center px-2 pt-1 pb-0.5 transition-all"
       :class="{ 'brightness-80': aws.focus === 'blurred' }"
     >
-      <span class="text-xs text-black/90 dark:text-white/90"
-        >{{ t('appName', { ns: 'common' }) }} · 大厅助手</span
+      <img v-if="emblem" :src="emblem" alt="" class="mr-1.5 h-4 w-4" />
+      <span class="text-xs text-white/90"
+        >大厅助手 · <b class="rg-name">{{ theme.name }}</b></span
       >
     </div>
     <div
@@ -61,9 +62,12 @@ import { PinFilled as PinFilledIcon } from '@vicons/carbon'
 import { DividerShort20Regular as DividerShort20RegularIcon } from '@vicons/fluent'
 import { Close as CloseIcon } from '@vicons/ionicons5'
 import { useTranslation } from 'i18next-vue'
+import { useAuxRegion } from '@aux-window/composables/region-skin'
 import { NIcon } from 'naive-ui'
 
 const { t } = useTranslation()
+// 1.6.85：标题栏显示当前城邦
+const { theme, emblem } = useAuxRegion()
 
 const wm = useInstance(WindowManagerRenderer)
 const aws = useAuxWindowStore()
@@ -82,4 +86,9 @@ const handlePin = (b: boolean) => {
 }
 </script>
 
-<style scoped></style>
+<style scoped>
+.rg-name {
+  font-weight: 600;
+  color: var(--rg-accent2);
+}
+</style>

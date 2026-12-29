@@ -36,7 +36,8 @@ export class AkariAuxWindow extends BaseAkariWindow<AuxWindowState, AuxWindowSet
       settingSchema: {
         enabled: { default: settings.enabled, schema: z.boolean() },
         autoShow: { default: settings.autoShow, schema: z.boolean() },
-        showSkinSelector: { default: settings.showSkinSelector, schema: z.boolean() }
+        showSkinSelector: { default: settings.showSkinSelector, schema: z.boolean() },
+        region: { default: settings.region, schema: z.string().nullable() }
       },
       browserWindowOptions: {
         title: AkariAuxWindow.TITLE,
@@ -186,6 +187,6 @@ export class AkariAuxWindow extends BaseAkariWindow<AuxWindowState, AuxWindowSet
   }
 
   protected override getSettingPropKeys() {
-    return ['enabled', 'autoShow', 'showSkinSelector'] as const
+    return ['enabled', 'autoShow', 'showSkinSelector', 'region'] as const
   }
 }

@@ -80,10 +80,20 @@ export function splashEvictions(files: { name: string; at: number }[], keep = MY
 /** 轮播顺序：按天固定的洗牌（同一天打开顺序一样，换天换一批） */
 export function mythicOrder<T>(list: T[], seed: number): T[] {
   const a = [...list]
-  let s = (Math.floor(seed) >>> 0) || 1
+  let s = Math.floor(seed) >>> 0 || 1
   for (let i = a.length - 1; i > 0; i--) {
     s = (s * 1664525 + 1013904223) >>> 0
     const j = s % (i + 1)
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+/** 1.6.85：随机顺序（每次打开都随机，轮播按这个顺序走） */
+export function mythicShuffle<T>(list: T[], rand: () => number = Math.random): T[] {
+  const a = [...list]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1))
     ;[a[i], a[j]] = [a[j], a[i]]
   }
   return a

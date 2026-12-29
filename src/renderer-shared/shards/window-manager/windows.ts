@@ -90,6 +90,11 @@ export class AkariAuxWindow extends BaseAkariWindowRenderer<
     return this._context.setting.set(MAIN_SHARD_NAMESPACE_AUX_WINDOW, 'showSkinSelector', value)
   }
 
+  /** 1.6.85：大厅助手跟随指挥台城邦 */
+  setRegion(region: string | null) {
+    return this._context.setting.set(MAIN_SHARD_NAMESPACE_AUX_WINDOW, 'region', region)
+  }
+
   repositionToAlignLeagueClientUx() {
     return this._context.ipc.call(
       MAIN_SHARD_NAMESPACE_AUX_WINDOW,

@@ -213,7 +213,11 @@ import { RefreshOutline as RefreshOutlineIcon, Share as ShareIcon } from '@vicon
 import { useTranslation } from 'i18next-vue'
 import { NButton, NCard, NDivider, NIcon, NTooltip, useMessage } from 'naive-ui'
 import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
-import { type AramHeroRank, aramHeroVerdict, benchSwapSuggestion } from '@shared/tencent/aram-hero-rank'
+import {
+  type AramHeroRank,
+  aramHeroVerdict,
+  benchSwapSuggestion
+} from '@shared/tencent/aram-hero-rank'
 import { TENCENT_DATA_NAMESPACE } from '@shared/tencent/hextech-rank'
 import { computed, ref, watch } from 'vue'
 

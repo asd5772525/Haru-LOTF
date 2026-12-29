@@ -11,7 +11,13 @@ import {
   tftCardState
 } from './disconnected-home'
 
-const base = { lcuConnected: false, tftActive: false, tftKnown: true, routeName: 'tft', browsingOffline: false }
+const base = {
+  lcuConnected: false,
+  tftActive: false,
+  tftKnown: true,
+  routeName: 'tft',
+  browsingOffline: false
+}
 
 describe('shouldShowDisconnectedHome', () => {
   it('两个客户端都没连、在世界页 → 显示', () => {
@@ -46,9 +52,15 @@ describe('nextBrowsingOffline', () => {
 
 describe('客户端卡片状态', () => {
   it('英雄联盟', () => {
-    expect(lcuCardState({ connected: false, connecting: false, launched: 0 }).text).toBe('待命 · 等候召唤师')
-    expect(lcuCardState({ connected: false, connecting: false, launched: 1 }).text).toBe('已发现 · 等待登录')
-    expect(lcuCardState({ connected: false, connecting: true, launched: 1 }).text).toBe('已发现 · 握手中')
+    expect(lcuCardState({ connected: false, connecting: false, launched: 0 }).text).toBe(
+      '待命 · 等候召唤师'
+    )
+    expect(lcuCardState({ connected: false, connecting: false, launched: 1 }).text).toBe(
+      '已发现 · 等待登录'
+    )
+    expect(lcuCardState({ connected: false, connecting: true, launched: 1 }).text).toBe(
+      '已发现 · 握手中'
+    )
     const ok = lcuCardState({ connected: true, connecting: false, launched: 1 })
     expect(ok.tone).toBe('ok')
     expect(ok.scanning).toBe(false)
@@ -56,7 +68,9 @@ describe('客户端卡片状态', () => {
   it('云顶', () => {
     expect(tftCardState(null, false).text).toBe('感应中')
     expect(tftCardState(null, true).text).toBe('待命 · 等候开弈')
-    expect(tftCardState({ clientActive: false, processRunning: true }, true).text).toBe('已发现 · 识别中')
+    expect(tftCardState({ clientActive: false, processRunning: true }, true).text).toBe(
+      '已发现 · 识别中'
+    )
     expect(tftCardState({ clientActive: true }, true).tone).toBe('ok')
   })
 })
@@ -73,20 +87,30 @@ describe('lineupSummary', () => {
       L('S', ['s1']),
       L('SS', ['ss1']),
       L('S', ['s1', 's2']),
-      L('B', [], [
-        ['b1', 1],
-        ['b2', 3]
-      ])
+      L(
+        'B',
+        [],
+        [
+          ['b1', 1],
+          ['b2', 3]
+        ]
+      )
     ])
     expect(r.total).toBe(5)
     expect(r.sCount).toBe(3)
     expect(r.heroIds).toEqual(['ss1', 's1', 's2', 'a1'])
   })
   it('没写核心时取装备最多的棋子', () => {
-    const r = lineupSummary([L('B', [], [
-      ['b1', 1],
-      ['b2', 3]
-    ])])
+    const r = lineupSummary([
+      L(
+        'B',
+        [],
+        [
+          ['b1', 1],
+          ['b2', 3]
+        ]
+      )
+    ])
     expect(r.heroIds).toEqual(['b2'])
   })
   it('空数据', () => {
@@ -112,7 +136,10 @@ describe('格式化', () => {
       label: '云顶 19.2 · 大乱斗 16.24 改动',
       total: 23
     })
-    expect(newsSummary(null, { version: '16.24', count: 8 })).toEqual({ label: '大乱斗 16.24 改动', total: 8 })
+    expect(newsSummary(null, { version: '16.24', count: 8 })).toEqual({
+      label: '大乱斗 16.24 改动',
+      total: 8
+    })
   })
 })
 

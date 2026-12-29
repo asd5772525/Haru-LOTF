@@ -7,6 +7,8 @@ export class AuxWindowSettings {
   opacity: number = 1
   pinned: boolean = true
   showSkinSelector: boolean = false
+  /** 1.6.85：样式跟随指挥台当前城邦 */
+  region: string | null = null
 
   setOpacity(opacity: number) {
     this.opacity = opacity

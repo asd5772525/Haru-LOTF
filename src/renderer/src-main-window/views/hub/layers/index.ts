@@ -13,6 +13,8 @@ export interface HubLayerSet {
   core: { base: string; ring: string; emblem: string; ready: string }
   /** 1.6.84：obj/<名>.webp → 地址（record、record-win/loss、top5、skin-frame、friend、link、bullet、seal） */
   obj: Record<string, string>
+  /** 1.6.85：kit/<名>.webp → 地址（btn-ok/no-normal/hover：大厅助手按钮） */
+  kit: Record<string, string>
 }
 
 type Files = Record<string, string>
@@ -54,14 +56,17 @@ export function toLayerSet(key: RegionKey, own: Files, base: Files): HubLayerSet
   const get = (rel: string, relBase = rel) =>
     pick(own, rel, key) ?? pick(base, relBase, 'runeterra') ?? ''
   const obj: Record<string, string> = {}
+  const kit: Record<string, string> = {}
   for (const [m, k] of [
     [base, 'runeterra'],
     [own, key]
   ] as const) {
     const pre = `../../../assets/hub/layer/${k}/obj/`
+    const preKit = `../../../assets/hub/layer/${k}/kit/`
     for (const [p, url] of Object.entries(m)) {
-      if (!p.startsWith(pre)) continue
-      obj[p.slice(pre.length, -5)] = url
+      if (p.startsWith(pre)) obj[p.slice(pre.length, -5)] = url
+      // 按钮不从符文之地兜底：缺了就用程序画的
+      else if (k === key && p.startsWith(preKit)) kit[p.slice(preKit.length, -5)] = url
     }
   }
   return {
@@ -75,7 +80,8 @@ export function toLayerSet(key: RegionKey, own: Files, base: Files): HubLayerSet
       emblem: get('core/core-emblem'),
       ready: get('core/core-ready') || get('core/core-emblem')
     },
-    obj
+    obj,
+    kit
   }
 }
 

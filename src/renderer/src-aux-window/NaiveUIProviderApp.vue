@@ -35,12 +35,26 @@ import { NConfigProvider, NDialogProvider, NMessageProvider, NNotificationProvid
 import { computed } from 'vue'
 
 import App from './App.vue'
+import { useAuxRegion } from './composables/region-skin'
 
 const as = useAppCommonStore()
 const gameResourceProvider = createAkariGameResourceProvider()
 
+// 1.6.85：开关、按钮等主色跟随城邦
+const { theme: region } = useAuxRegion()
 const themeOverrides = computed(() => {
-  return getNaiveUiThemeOverrides(as.themeId, true)
+  const base = getNaiveUiThemeOverrides(as.themeId, true)
+  const c = region.value.palette.accent
+  return {
+    ...base,
+    common: {
+      ...(base?.common ?? {}),
+      primaryColor: c,
+      primaryColorHover: c,
+      primaryColorPressed: c,
+      primaryColorSuppl: c
+    }
+  }
 })
 
 const naiveUiLocale = computed(() => {
