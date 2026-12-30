@@ -5,7 +5,7 @@
     <div class="st" :title="hintTitle"><i class="st__gem" />{{ statusText }}</div>
     <h1 class="h1">召唤师，欢迎回来</h1>
     <div class="orn" aria-hidden="true"><i /></div>
-    <p class="h2">启动后自动连接，连上即可一键建房</p>
+    <p class="h2">启动后自动连接，连上后点核心开始匹配</p>
 
     <div class="acts">
       <button

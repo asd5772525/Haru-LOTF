@@ -173,9 +173,17 @@ const ASSETS = import.meta.glob('../src-main-window/assets/hub/regions/*/*.webp'
 }) as Record<string, string>
 const asset = (key: string, name: string) =>
   ASSETS[`../src-main-window/assets/hub/regions/${key}/${name}.webp`] ?? null
+// 1.6.87：主图改用指挥台 layer 背景，去掉重复的 main.webp
+const BGS = import.meta.glob('../src-main-window/assets/hub/layer/*/region-*-bg.webp', {
+  eager: true,
+  import: 'default'
+}) as Record<string, string>
 const art = computed(() => {
   const t = theme.value
-  return { main: asset(t.key, 'main'), crest: regionEmblem(t.key) }
+  return {
+    main: BGS[`../src-main-window/assets/hub/layer/${t.key}/region-${t.key}-bg.webp`] ?? null,
+    crest: regionEmblem(t.key)
+  }
 })
 
 const decor = computed(() => {

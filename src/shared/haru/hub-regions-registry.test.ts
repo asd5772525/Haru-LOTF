@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  MODULES,
-  REGION_KEYS,
-  REGION_THEMES,
-  championRegion,
-  cornerAsset,
-  pickRegion
-} from './hub-regions'
+import { REGION_KEYS, REGION_THEMES, championRegion, pickRegion } from './hub-regions'
 
 /** 1.6.79：没有城邦的 21 位英雄（宇宙站阵营「符文之地」） */
 const RUNETERRA = {
@@ -42,7 +35,6 @@ describe('1.6.80 城邦注册表（数据驱动）', () => {
     for (const k of REGION_KEYS) {
       expect(REGION_THEMES[k].key).toBe(k)
       expect(REGION_THEMES[k].champions.length).toBeGreaterThan(0)
-      expect(MODULES[REGION_THEMES[k].module]).toBeTypeOf('function')
     }
   })
 
@@ -78,12 +70,5 @@ describe('1.6.80 城邦注册表（数据驱动）', () => {
     expect(pickRegion({ championId: 266, last: 'noxus', now: 0 })).toBe('runeterra')
     expect(pickRegion({ championId: 0, last: 'noxus', now: 0 })).toBe('noxus')
     expect(pickRegion({ championId: 0, last: 'not-a-region', now: 0 })).toBe('runeterra')
-  })
-
-  it('角饰按主题里的 corner 选', () => {
-    for (const k of REGION_KEYS) {
-      const c = REGION_THEMES[k].corner
-      expect(cornerAsset(k)).toBe(c === 'city' ? k : c)
-    }
   })
 })

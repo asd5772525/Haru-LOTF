@@ -184,7 +184,8 @@ import { useRouter } from 'vue-router'
 import bannerOrn from '@main-window/assets/home/banner-ornament.webp'
 import frameBanner from '@main-window/assets/home/frame-banner-plain.webp'
 import frameNews from '@main-window/assets/home/frame-news-image.webp'
-import framePanel from '@main-window/assets/home/frame-panel.webp'
+import colDivider from '@main-window/assets/home/col-divider.webp'
+import titleLine from '@main-window/assets/home/title-line.webp'
 import iconFree from '@main-window/assets/home/icon-free.webp'
 import iconNews from '@main-window/assets/home/icon-news.webp'
 import iconStatus from '@main-window/assets/home/icon-status.webp'
@@ -224,8 +225,10 @@ const css = (u: string) => `url(${u})`
 const imgVars = {
   '--f-banner': css(frameBanner),
   '--f-orn': css(bannerOrn),
-  '--f-panel': css(framePanel),
-  '--f-news': css(frameNews)
+  '--f-news': css(frameNews),
+  // 1.6.88：画师饰线（标题下横线、列间竖线）
+  '--f-title': css(titleLine),
+  '--f-col': css(colDivider)
 }
 
 // ===== 两个客户端状态 =====
@@ -340,13 +343,13 @@ const newsLoading = computed(() => patchLoading.value || activitiesLoading.value
 const newsHead = computed(() => activities.value?.items?.[0] ?? null)
 const newsLines = computed(() => {
   // 1.6.86：多列几条，把面板填满
-  const acts = (activities.value?.items ?? []).slice(1, 7).map((a) => a.title)
-  if (acts.length >= 6) return acts
+  const acts = (activities.value?.items ?? []).slice(1, 6).map((a) => a.title)
+  if (acts.length >= 5) return acts
   const p = patchNotes.value?.patches?.[0]
   const extra = (p?.groups ?? []).flatMap((g) =>
     g.entries.map((e) => `${e.name} ${e.tag ?? ''}`.trim())
   )
-  return [...acts, ...extra].slice(0, 6)
+  return [...acts, ...extra].slice(0, 5)
 })
 const newsNote = computed(() => patchNotes.value?.patches?.[0]?.version ?? '离线缓存')
 const openNews = (url: string) =>
@@ -359,7 +362,7 @@ const boardThreshold = computed(() => lowSampleThreshold(boardRows.value.map((r)
 // 1.6.86：前八（原来前五，下面留白太多）
 const top = computed(() => topPicks(boardRows.value, boardThreshold.value, 8))
 /** 英雄调整没缓存时：冷门黑马（登场率不高但胜率高） */
-const horses = computed(() => darkHorses(boardRows.value, boardThreshold.value, 8))
+const horses = computed(() => darkHorses(boardRows.value, boardThreshold.value, 7))
 const aramNote = computed(() => (heroRank.value ? '国服' : '离线缓存'))
 const champName = (id: number) => lcs.gameData.championName(id) || `#${id}`
 const pct = (r: number | null | undefined) =>
@@ -413,8 +416,9 @@ onMounted(() => {
   overflow: hidden auto;
   color: #f0e6d2;
   background: radial-gradient(ellipse at 70% 0%, #0a1e32 0, #010a13 65%);
-  --gold: #c8aa6e;
-  --gold-d: #785a28;
+  /* 1.6.87：读全局主题变量，和顶栏同一套金色 */
+  --gold: var(--la-gold-2);
+  --gold-d: var(--la-gold-3);
   --ink: #f0e6d2;
   --ink-2: #a09b8c;
   --teal: #0ac8b9;
@@ -472,21 +476,50 @@ button {
   min-height: 300px;
 }
 .p {
+  /* 1.6.87：去掉矩形框和实心底，只留标题饰线、行分隔和列间竖向金线 */
   position: relative;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
   overflow: hidden;
-  padding: 4px;
-  border: 14px solid transparent;
-  border-image: var(--f-panel) 48 fill stretch;
-  background: linear-gradient(180deg, rgba(10, 20, 40, 0.9), rgba(1, 10, 19, 0.95)) padding-box;
+  padding: 10px 14px 8px;
+}
+.p + .p::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: 8%;
+  bottom: 8%;
+  width: 1px;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    var(--gold-d) 30%,
+    var(--gold-d) 70%,
+    transparent
+  );
+  opacity: 0.6;
 }
 .ph {
+  position: relative;
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
+  padding-bottom: 7px;
   white-space: nowrap;
   min-width: 0;
+}
+.ph::after {
+  content: '';
+  position: absolute;
+  left: -4px;
+  right: 0;
+  bottom: -5px;
+  height: 12px;
+  background: var(--f-title) left center / auto 12px no-repeat;
 }
 .ph img {
   width: 18px;
@@ -516,7 +549,9 @@ button {
   align-items: center;
   gap: 8px;
   width: 100%;
-  height: 36px;
+  /* 1.6.87：按面板高度伸缩（36 → 最小 26），默认窗口下 8 行放得下 */
+  flex: 0 1 36px;
+  min-height: 26px;
   font-size: 12.5px;
   border: 0;
   border-top: 1px solid #1e2328;
@@ -563,7 +598,7 @@ button {
   font-size: 11px;
   font-weight: 800;
   color: #010a13;
-  background: linear-gradient(#f0e6d2, #c8aa6e);
+  background: linear-gradient(var(--la-gold-1), var(--gold));
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
 }
 .chips {
@@ -583,7 +618,8 @@ button {
   position: relative;
   display: block;
   width: 100%;
-  height: 110px;
+  flex: 0 1 110px;
+  min-height: 84px;
   margin-bottom: 8px;
   border: 0;
   padding: 0;
@@ -613,14 +649,17 @@ button {
   text-shadow: 0 1px 4px #000;
 }
 .li {
+  flex: 0 1 24px;
+  min-height: 20px;
   font-size: 12px;
-  line-height: 24px;
+  line-height: 22px;
   color: var(--ink-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .sub {
+  flex: none;
   margin: -2px 0 4px;
   font-size: 11px;
   color: #5b5a56;
@@ -680,7 +719,7 @@ button {
   background: var(--teal);
 }
 .free__tag.is-down {
-  background: #e07a7a;
+  background: var(--la-red);
 }
 .empty {
   display: flex;
@@ -712,9 +751,6 @@ button {
   }
   .p {
     height: 300px;
-  }
-  .hero__left {
-    width: 420px;
   }
 }
 </style>

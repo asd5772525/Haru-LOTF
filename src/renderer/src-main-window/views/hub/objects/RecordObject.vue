@@ -14,6 +14,16 @@
         draggable="false"
         decoding="async"
       />
+      <!-- 1.6.87：皮尔特沃夫仪表指针：按近十场胜率转（0% 左 70°，100% 右 70°） -->
+      <img
+        v-if="obj.needle"
+        class="needle"
+        :src="obj.needle"
+        :style="needleStyle"
+        alt=""
+        draggable="false"
+        decoding="async"
+      />
       <div class="txt" :style="area">
         <template v-if="has">
           <b class="big serif sh t1"
@@ -40,7 +50,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import type { StageRecord } from './types'
 
@@ -66,6 +76,25 @@ const head = computed(() =>
 const ten = computed<(boolean | null)[]>(() =>
   Array.from({ length: 10 }, (_, i) => props.record.games[i] ?? null).reverse()
 )
+// 指针：图 120×120，轴心约 (51, 90)，针本身向右偏约 18.6°，轴心到针尖约 91px
+const NEEDLE_TILT = 18.6
+const mounted = ref(false)
+onMounted(() => requestAnimationFrame(() => (mounted.value = true)))
+const needleDeg = computed(() => {
+  if (!mounted.value || !has.value) return -70
+  const r = props.record.wins / props.record.total
+  return Math.round((r - 0.5) * 140)
+})
+const needleStyle = computed(() => {
+  const n = props.size * 0.21
+  return {
+    width: `${n}px`,
+    height: `${n}px`,
+    left: `calc(50% - ${(n * 51) / 120}px)`,
+    top: `calc(74% - ${(n * 90) / 120}px)`,
+    transform: `rotate(${needleDeg.value - NEEDLE_TILT}deg)`
+  }
+})
 const icon = (win: boolean) => props.obj[win ? 'record-win' : 'record-loss'] ?? ''
 </script>
 
@@ -92,6 +121,18 @@ const icon = (win: boolean) => props.obj[win ? 'record-win' : 'record-loss'] ?? 
   width: 100%;
   height: 100%;
   filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.55));
+}
+.needle {
+  position: absolute;
+  transform-origin: 42.5% 75%;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .needle {
+    transition: none;
+  }
 }
 /* 干净区：画布 400×400 里的 x110–290、y150–260 */
 .txt {

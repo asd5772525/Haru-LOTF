@@ -497,8 +497,10 @@ const skinData = shallowRef<{ champ: number; items: ChampionSkinItem[]; owned: b
   items: [],
   owned: true
 })
+// 1.6.87：刷新计数，清空列表后靠它触发重新请求（原来只看英雄和召唤师，不变就不重取）
+const skinRefetch = ref(0)
 watch(
-  () => [skinChamp.value, lcs.summoner.me?.summonerId ?? 0] as const,
+  () => [skinChamp.value, lcs.summoner.me?.summonerId ?? 0, skinRefetch.value] as const,
   async ([champ, sid]) => {
     if (!champ || !sid) {
       skinData.value = { champ: 0, items: [], owned: true }
@@ -539,8 +541,10 @@ const mySkins = computed(() => {
 })
 // 换了皮肤但兜底列表里没有它：重新取一次
 watch(equippedSkin, (id) => {
-  if (id && !skinData.value.owned && !skinData.value.items.some((s) => s.id === id))
+  if (id && !skinData.value.owned && !skinData.value.items.some((s) => s.id === id)) {
     skinData.value = { ...skinData.value, items: [] }
+    skinRefetch.value++
+  }
 })
 // 1.6.83：皮肤三联（当前英雄已有皮肤里的 3 款，一样大）；选人中点一下 = 在客户端里换上
 const canApplySkin = computed(

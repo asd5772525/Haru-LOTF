@@ -23,6 +23,8 @@ const props = withDefaults(
 // 1.6.85：城邦有画师按钮（kit/btn-ok|no-normal|hover）就用图，没有就用程序画的切角按钮
 const { layers } = useAuxRegion()
 const art = computed(() => {
+  // 1.6.87：ghost 固定走程序描边版，不和主按钮长一样
+  if (props.kind === 'ghost') return undefined
   const kit = layers.value?.kit ?? {}
   const t = props.kind === 'warn' ? 'no' : 'ok'
   const n = kit[`btn-${t}-normal`]
@@ -88,7 +90,7 @@ const art = computed(() => {
   );
 }
 .k-warn {
-  --c: #d0683a;
+  --c: var(--la-red, #e5484d);
 }
 .rgb.art {
   height: 30px;

@@ -20,16 +20,17 @@ import { computed } from 'vue'
 
 import { regionEmblem } from './emblems'
 
-const ASSETS = import.meta.glob('../../assets/hub/regions/*/*.webp', {
-  eager: true,
-  import: 'default'
-}) as Record<string, string>
-
 // 1.6.82：和指挥台同一个城邦（拿到的英雄的出身，存下来）
 const regionKey = useHubRegion()
 const theme = computed(() => REGION_THEMES[regionKey.value])
-const asset = (a: string) => ASSETS[`../../assets/hub/regions/${regionKey.value}/${a}.webp`] ?? ''
-const mainUrl = computed(() => asset('main'))
+// 1.6.87：背景改用指挥台的 layer 背景（同一张图），删掉重复的 regions/*/main.webp
+const BGS = import.meta.glob('../../assets/hub/layer/*/region-*-bg.webp', {
+  eager: true,
+  import: 'default'
+}) as Record<string, string>
+const mainUrl = computed(
+  () => BGS[`../../assets/hub/layer/${regionKey.value}/region-${regionKey.value}-bg.webp`] ?? ''
+)
 const crestUrl = computed(() => regionEmblem(regionKey.value))
 
 const vars = computed(() => {
@@ -125,8 +126,7 @@ const vars = computed(() => {
 .rs :deep(.n-card) {
   /* 1.6.81：去毛玻璃，叠深色渐变代替模糊 */
   background:
-    linear-gradient(180deg, rgba(6, 9, 15, 0.5), rgba(6, 9, 15, 0.62)),
-    var(--rg-panel) !important;
+    linear-gradient(180deg, rgba(6, 9, 15, 0.5), rgba(6, 9, 15, 0.62)), var(--rg-panel) !important;
   border: 1px solid color-mix(in srgb, var(--rg-accent2) 30%, transparent);
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, var(--rg-accent2) 18%, transparent),
