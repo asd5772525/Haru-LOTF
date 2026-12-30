@@ -238,7 +238,7 @@ const setRegion = (k: string) => {
   display: flex;
   align-items: flex-start;
   gap: 14px;
-  z-index: 6;
+  z-index: 30;
 }
 .who {
   position: relative;

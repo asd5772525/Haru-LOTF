@@ -66,15 +66,22 @@ const shown = computed(() => props.friends.slice(0, 4))
 .pic {
   position: relative;
   display: block;
-  width: 56px;
-  height: 56px;
+  width: 68px;
+  height: 68px;
 }
 .por {
+  /* 1.6.89：头像压在物件上面、比孔大一圈 */
   position: absolute;
-  left: 23.3%;
-  top: 23.3%;
-  width: 53.4%;
-  height: 53.4%;
+  z-index: 1;
+  left: 18%;
+  top: 18%;
+  width: 64%;
+  height: 64%;
+  border-radius: 50%;
+  border: 2px solid var(--rg-accent2);
+  box-sizing: border-box;
+  object-fit: cover;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
 }
 .art {
   position: absolute;

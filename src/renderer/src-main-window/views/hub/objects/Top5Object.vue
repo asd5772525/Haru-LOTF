@@ -64,7 +64,7 @@ const cells = computed<(StageChamp | null)[]>(() =>
   justify-content: space-between;
 }
 .it {
-  width: 62px;
+  width: 66px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -77,19 +77,26 @@ const cells = computed<(StageChamp | null)[]>(() =>
 .pic {
   position: relative;
   display: block;
-  width: 62px;
-  height: 93px;
+  width: 66px;
+  height: 99px;
   transition: transform 0.2s;
 }
 .it:not(:disabled):hover .pic {
   transform: translateY(-3px);
 }
 .por {
+  /* 1.6.89：头像压在物件上面、比孔大一圈（原来缩在孔里看不清） */
   position: absolute;
-  left: 22.5%;
-  top: 15%;
-  width: 55%;
-  height: 36.7%;
+  z-index: 1;
+  left: 15%;
+  top: 10%;
+  width: 70%;
+  height: 46.7%;
+  border-radius: 50%;
+  border: 2px solid var(--rg-accent2);
+  box-sizing: border-box;
+  object-fit: cover;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
 }
 .art {
   position: absolute;

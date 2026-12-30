@@ -66,7 +66,17 @@ const resources = useGameResourceProvider()
 // 1.6.60：英雄榜只剩大乱斗（mode 固定 aram，排位分路的分支去掉了）；行数据来自 useAramBoard（国服默认 / OP.GG 对照）
 const { isLoading, cancel, setTab } = useOpgg()
 const board = useAramBoard()
-const { rows, source, prevRanks, lowSampleThreshold, classFilter, ownedOnly, owned, myRecord, pins } = board
+const {
+  rows,
+  source,
+  prevRanks,
+  lowSampleThreshold,
+  classFilter,
+  ownedOnly,
+  owned,
+  myRecord,
+  pins
+} = board
 
 const otherLabel = computed(() => (source.value === 'tencent' ? '全球' : '国服'))
 const pct = (r: number, d = 1) => `${(r * 100).toFixed(d)}%`
@@ -77,7 +87,7 @@ const tierBadge = (tier: number | null | undefined) => {
   return (
     <span
       class={[
-        'inline-block min-w-[30px] rounded px-1.5 py-[1px] text-[12px] font-bold ring-1 ring-inset bg-white/5',
+        'inline-block min-w-[30px] rounded bg-white/5 px-1.5 py-[1px] text-[12px] font-bold ring-1 ring-inset',
         getTierTextColorClass(tier),
         getTierRingColorClass(tier)
       ]}
@@ -87,12 +97,21 @@ const tierBadge = (tier: number | null | undefined) => {
   )
 }
 
-const winColor = (r: number) => (r >= 0.53 ? 'bg-[#6fdc8c]' : r < 0.48 ? 'bg-[#ff7a7a]' : 'bg-white/45')
+const winColor = (r: number) =>
+  r >= 0.53 ? 'bg-[#6fdc8c]' : r < 0.48 ? 'bg-[#ff7a7a]' : 'bg-white/45'
 const winBarWidth = (r: number) => Math.max(4, Math.min(100, ((r - 0.44) / 0.14) * 100))
 const maxPick = computed(() => Math.max(0.0001, ...rows.value.map((c) => c.pickRate || 0)))
 const pickBarWidth = (r: number) => Math.max(4, Math.min(100, (r / maxPick.value) * 100))
-const rateCell = (text: string, width: number, color: string, opts: { faded?: boolean; title?: string } = {}) => (
-  <div class={['mx-auto flex w-[104px] flex-col items-end gap-[3px]', opts.faded && 'opacity-45']} title={opts.title}>
+const rateCell = (
+  text: string,
+  width: number,
+  color: string,
+  opts: { faded?: boolean; title?: string } = {}
+) => (
+  <div
+    class={['mx-auto flex w-[104px] flex-col items-end gap-[3px]', opts.faded && 'opacity-45']}
+    title={opts.title}
+  >
     <span class="text-[13px] tabular-nums">{text}</span>
     <span class="block h-[3px] w-full overflow-hidden rounded bg-white/8">
       <span class={['block h-full rounded', color]} style={{ width: `${width}%` }} />
@@ -107,7 +126,9 @@ const rankChangeTag = (row: BoardRow) => {
   if (!c || (c.kind !== 'new' && c.n === 0)) return null
   if (c.kind === 'new') return <span class="text-[10px] font-semibold text-[#e9cf7f]">NEW</span>
   return (
-    <span class={['text-[10px] tabular-nums', c.kind === 'up' ? 'text-[#6fdc8c]' : 'text-[#ff7a7a]']}>
+    <span
+      class={['text-[10px] tabular-nums', c.kind === 'up' ? 'text-[#6fdc8c]' : 'text-[#ff7a7a]']}
+    >
       {c.kind === 'up' ? `↑${c.n}` : `↓${c.n}`}
     </span>
   )
@@ -130,17 +151,20 @@ const quickCell = (id: number) => {
   if (v === null) return null
   return (
     <div class="flex items-center gap-2" onClick={(e: MouseEvent) => e.stopPropagation()}>
-      <div class="flex items-center gap-1">
+      <div class="flex items-center gap-1.5">
         {v.augments.map((a) => (
-          <span class="relative inline-block size-[22px] shrink-0" title={`${augName(a.id)}（${a.tier} 级）`}>
+          <span
+            class="relative inline-block size-[30px] shrink-0"
+            title={`${augName(a.id)}（${a.tier} 级）`}
+          >
             {augIcon(a.id) ? (
-              <LcuImage class="size-[22px] rounded" src={augIcon(a.id)!} />
+              <LcuImage class="size-[30px] rounded" src={augIcon(a.id)!} />
             ) : (
-              <span class="block size-[22px] rounded bg-white/10" />
+              <span class="block size-[30px] rounded bg-white/10" />
             )}
             <span
               class={[
-                'absolute -right-1 -bottom-1 rounded-sm px-[2px] text-[9px] leading-[11px] font-bold',
+                'absolute -right-1 -bottom-1 rounded-sm px-[3px] text-[10px] leading-[12px] font-bold',
                 AUG_TIER_COLOR[a.tier] ?? AUG_TIER_COLOR.C
               ]}
             >
@@ -152,7 +176,7 @@ const quickCell = (id: number) => {
       {v.items.length > 0 && <span class="h-4 w-px bg-white/10" />}
       <div class="flex items-center gap-0.5">
         {v.items.map((i) => (
-          <ItemDisplay size={22} itemId={i} />
+          <ItemDisplay size={30} itemId={i} />
         ))}
       </div>
     </div>
@@ -163,7 +187,9 @@ const pinLabel = (id: number) => {
   const i = pins.value.indexOf(id)
   if (i === -1) return null
   return (
-    <span class="shrink-0 rounded bg-[#c8aa6e]/20 px-1 text-[10px] text-[#e9cf7f]">{i === 0 ? '当前' : '替补'}</span>
+    <span class="shrink-0 rounded bg-[#c8aa6e]/20 px-1 text-[10px] text-[#e9cf7f]">
+      {i === 0 ? '当前' : '替补'}
+    </span>
   )
 }
 
@@ -199,7 +225,10 @@ const columns: DataTableColumns<BoardRow> = [
       const ownedRow = isOwned(row.id)
       return (
         <div class="flex items-center gap-3 overflow-hidden">
-          <div class={['flex w-[180px] shrink-0 items-center', !ownedRow && 'opacity-40 grayscale']} title={ownedRow ? undefined : '没有这个英雄'}>
+          <div
+            class={['flex w-[180px] shrink-0 items-center', !ownedRow && 'opacity-40 grayscale']}
+            title={ownedRow ? undefined : '没有这个英雄'}
+          >
             <ChampionIcon class="size-8! shrink-0 overflow-hidden rounded-md" championId={row.id} />
             <div class="ml-2.5 flex min-w-0 flex-col">
               <div class="flex min-w-0 items-center gap-1">
@@ -253,7 +282,10 @@ const columns: DataTableColumns<BoardRow> = [
           )}
           {row.altWinRate !== null && (
             <span
-              class={['w-[104px] text-right text-[10.5px] tabular-nums', gap !== null ? 'text-[#f0b54a]' : 'opacity-45']}
+              class={[
+                'w-[104px] text-right text-[10.5px] tabular-nums',
+                gap !== null ? 'text-[#f0b54a]' : 'opacity-45'
+              ]}
               title={
                 gap !== null
                   ? `${source.value === 'tencent' ? '国服' : '全球'}比${otherLabel.value}${gap > 0 ? '高' : '低'} ${(Math.abs(gap) * 100).toFixed(1)} 个百分点`
@@ -288,14 +320,23 @@ const myColumn: DataTableColumn<BoardRow> = {
   align: 'center',
   width: 84,
   className: 'text-[12px] dark:text-white/80 text-black/80',
-  sorter: (a, b) => (myRecord.value?.get(a.id)?.games ?? 0) - (myRecord.value?.get(b.id)?.games ?? 0),
+  sorter: (a, b) =>
+    (myRecord.value?.get(a.id)?.games ?? 0) - (myRecord.value?.get(b.id)?.games ?? 0),
   render: (row) => {
     const r = myRecord.value?.get(row.id)
     if (!r) return <span class="opacity-30">-</span>
     const wr = r.wins / r.games
     return (
-      <div class="flex flex-col items-center leading-tight" title={`最近大乱斗 ${r.games} 局 ${r.wins} 胜`}>
-        <span class={['tabular-nums', r.games >= 3 && (wr >= 0.55 ? 'text-[#6fdc8c]' : wr < 0.45 ? 'text-[#ff7a7a]' : '')]}>
+      <div
+        class="flex flex-col items-center leading-tight"
+        title={`最近大乱斗 ${r.games} 局 ${r.wins} 胜`}
+      >
+        <span
+          class={[
+            'tabular-nums',
+            r.games >= 3 && (wr >= 0.55 ? 'text-[#6fdc8c]' : wr < 0.45 ? 'text-[#ff7a7a]' : '')
+          ]}
+        >
           {pct(wr, 0)}
         </span>
         <span class="text-[10.5px] opacity-50">{`${r.games} 局`}</span>
@@ -313,7 +354,11 @@ const { match } = useChampionNameMatch()
 
 const data = computed(() => {
   const list = rows.value.filter((row) => {
-    if (filterText.value !== '' && !match(filterText.value, lcs.gameData.championName(row.id), row.id)) return false
+    if (
+      filterText.value !== '' &&
+      !match(filterText.value, lcs.gameData.championName(row.id), row.id)
+    )
+      return false
     if (!matchesClass(lcs.gameData.champions[row.id]?.roles, classFilter.value)) return false
     if (ownedOnly.value && owned.value && !owned.value.has(row.id)) return false
     return true
