@@ -49,7 +49,11 @@ export function useHubRegionSync() {
   const wmAux = useAuxWindowStore()
   watch(
     champ,
-    (c) => {
+    (c, old) => {
+      // 1.6.90：手动选的城邦只管到拿到下一个英雄为止，拿到新英雄就回到「跟随英雄」
+      if (c > 0 && old !== undefined && c !== old && hubRegionPref.value !== 'auto') {
+        hubRegionPref.value = 'auto'
+      }
       const next = regionToSave(c, hubRegionLast.value)
       if (next && next !== hubRegionLast.value) hubRegionLast.value = next
     },

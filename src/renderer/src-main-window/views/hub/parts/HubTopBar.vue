@@ -57,7 +57,7 @@
         <img :src="crest" alt="" class="region__crest" />
         <span class="region__txt">
           <b>{{ theme.name }}</b>
-          <small>{{ theme.place }} · {{ hubRegionPref === 'auto' ? '跟随英雄' : '已固定' }}</small>
+          <small>{{ theme.place }} · {{ hubRegionPref === 'auto' ? '跟随英雄' : '手动·拿到新英雄后恢复' }}</small>
         </span>
         ▾
       </button>

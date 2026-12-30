@@ -1,6 +1,6 @@
 {
   "name": "haru-lotf",
-  "version": "1.6.89",
+  "version": "1.6.90",
   "productName": "Haru-LOTF",
   "description": "LoL / TFT helper (personal build)",
   "main": "./out/main/main.js",
