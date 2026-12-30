@@ -17,7 +17,8 @@ export function pickEnterConfirmTarget(root: ParentNode): HTMLElement | null {
       ? // 只接管主按钮（primary）；警告 / 危险类（卸载、导入覆盖、关硬件加速）必须用鼠标点，避免误触
         top.querySelector<HTMLElement>('.n-dialog__action .n-button--primary-type')
       : null)
-  if (!btn || btn.hasAttribute('disabled') || btn.classList.contains('n-button--disabled')) return null
+  if (!btn || btn.hasAttribute('disabled') || btn.classList.contains('n-button--disabled'))
+    return null
   return btn
 }
 
@@ -25,7 +26,13 @@ export function useEnterConfirm() {
   useEventListener(window, 'keydown', (e: KeyboardEvent) => {
     if (e.key !== 'Enter' || e.isComposing || e.repeat || e.defaultPrevented) return
     const t = e.target as HTMLElement | null
-    if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'BUTTON' || t.tagName === 'A' || t.isContentEditable))
+    if (
+      t &&
+      (t.tagName === 'TEXTAREA' ||
+        t.tagName === 'BUTTON' ||
+        t.tagName === 'A' ||
+        t.isContentEditable)
+    )
       return
     const btn = pickEnterConfirmTarget(document)
     if (!btn) return

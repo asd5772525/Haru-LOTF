@@ -57,7 +57,10 @@
         <img :src="crest" alt="" class="region__crest" />
         <span class="region__txt">
           <b>{{ theme.name }}</b>
-          <small>{{ theme.place }} · {{ hubRegionPref === 'auto' ? '跟随英雄' : '手动·拿到新英雄后恢复' }}</small>
+          <small
+            >{{ theme.place }} ·
+            {{ hubRegionPref === 'auto' ? '跟随英雄' : '手动 · 换英雄后恢复' }}</small
+          >
         </span>
         ▾
       </button>
@@ -129,6 +132,7 @@ import { computed, ref, watch } from 'vue'
 
 import { pushLog } from '@main-window/composables/haru-log'
 import { hubRegionPref, voiceLevel } from '@main-window/composables/haru-prefs'
+import { setHubRegionPref, useObtainedChampion } from '@main-window/composables/hub-region'
 import { errText } from './hub-utils'
 
 const props = defineProps<{
@@ -217,11 +221,12 @@ const cycleVoice = () => {
 }
 
 // ===== 城邦选择 =====
+const obtainedChamp = useObtainedChampion()
 const regionMenu = ref(false)
 const regionEl = ref<HTMLElement>()
 onClickOutside(regionEl, () => (regionMenu.value = false))
 const setRegion = (k: string) => {
-  hubRegionPref.value = k
+  setHubRegionPref(k, obtainedChamp.value)
   regionMenu.value = false
 }
 </script>

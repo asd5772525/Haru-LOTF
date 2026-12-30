@@ -35,4 +35,6 @@ export const voiceLevel = useLocalStorage<'quiet' | 'normal' | 'chatty'>(
 )
 /** 1.6.69：指挥台城邦主题（'auto' = 跟随英雄出身）与上次显示的城邦 */
 export const hubRegionPref = useLocalStorage<string>('haru-hub-region-v1', 'auto')
+/** 1.6.91：手动选城邦时拿着的英雄（0 = 没英雄）；拿到别的英雄 = 手动失效 */
+export const hubRegionPinChamp = useLocalStorage<number>('haru-hub-region-pin-champ-v1', 0)
 export const hubRegionLast = useLocalStorage<string | null>('haru-hub-region-last-v1', null)

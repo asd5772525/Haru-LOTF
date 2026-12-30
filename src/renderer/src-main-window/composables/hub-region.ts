@@ -14,7 +14,7 @@ import {
 import { type RegionKey, pickRegion, regionToSave } from '@shared/haru/hub-regions'
 import { computed, watch } from 'vue'
 
-import { hubRegionLast, hubRegionPref } from './haru-prefs'
+import { hubRegionLast, hubRegionPinChamp, hubRegionPref } from './haru-prefs'
 
 /** 这局拿到的英雄：选人阶段 = 分到 / 锁定的英雄；对局中 = 这局的英雄 */
 export function useObtainedChampion() {
@@ -24,20 +24,36 @@ export function useObtainedChampion() {
     const c = lcs.champSelect.currentChampion || 0
     if (c > 0) return c
     const gd = lcs.gameflow.session?.gameData
-    const puuid = lcs.summoner.me?.puuid
-    if (!gd || !puuid) return 0
+    const me = lcs.summoner.me
+    if (!gd || !me) return 0
+    const puuid = me.puuid
+    const team = [...(gd.teamOne ?? []), ...(gd.teamTwo ?? [])]
+    // 1.6.91：国服部分模式这里 puuid 是空的，再按召唤师编号找一次
     return (
-      gd.playerChampionSelections?.find((p) => p.puuid === puuid)?.championId ||
-      [...(gd.teamOne ?? []), ...(gd.teamTwo ?? [])].find((p) => p.puuid === puuid)?.championId ||
+      (puuid && gd.playerChampionSelections?.find((p) => p.puuid === puuid)?.championId) ||
+      (puuid && team.find((p) => p.puuid === puuid)?.championId) ||
+      (me.summonerId && team.find((p) => p.summonerId === me.summonerId)?.championId) ||
       0
     )
   })
 }
 
+/** 顶栏手动选城邦：记下当时的英雄 */
+export function setHubRegionPref(k: string, champ: number) {
+  hubRegionPref.value = k
+  hubRegionPinChamp.value = k === 'auto' ? 0 : champ
+}
+
 export function useHubRegion() {
   const champ = useObtainedChampion()
   return computed<RegionKey>(() =>
-    pickRegion({ manual: hubRegionPref.value, championId: champ.value, last: hubRegionLast.value })
+    pickRegion({
+      // 1.6.91：手动选的城邦只在「没英雄」或「还是选的时候那个英雄」时生效
+      manual:
+        champ.value > 0 && champ.value !== hubRegionPinChamp.value ? 'auto' : hubRegionPref.value,
+      championId: champ.value,
+      last: hubRegionLast.value
+    })
   )
 }
 
@@ -49,9 +65,9 @@ export function useHubRegionSync() {
   const wmAux = useAuxWindowStore()
   watch(
     champ,
-    (c, old) => {
-      // 1.6.90：手动选的城邦只管到拿到下一个英雄为止，拿到新英雄就回到「跟随英雄」
-      if (c > 0 && old !== undefined && c !== old && hubRegionPref.value !== 'auto') {
+    (c) => {
+      // 1.6.90/91：手动选的城邦只管到拿到另一个英雄为止（重启后也算），之后回到「跟随英雄」
+      if (c > 0 && c !== hubRegionPinChamp.value && hubRegionPref.value !== 'auto') {
         hubRegionPref.value = 'auto'
       }
       const next = regionToSave(c, hubRegionLast.value)
