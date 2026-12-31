@@ -216,7 +216,7 @@ const startResize = (e: PointerEvent) => {
   padding: 0 4px;
   border-radius: 3px;
   color: #1a1408;
-  background: #c8aa6e;
+  background: var(--la-gold, #c8aa6e);
 }
 .ovb-tier {
   font-size: 11px;
@@ -489,7 +489,7 @@ body,
   background: rgba(200, 170, 110, 0.12);
 }
 .ov-btn:focus-visible {
-  outline: 1px solid #c8aa6e;
+  outline: 1px solid var(--la-gold, #c8aa6e);
 }
 .ov-mode-wrap {
   flex: 1;

@@ -53,6 +53,8 @@ export interface TftPatchNotes {
   changes: TftPatchChange[]
   /** 强化符文 / 装备 / 神器 / 系统 / 小型改动 / BUG 修复（1.6.33 起；旧缓存没有） */
   extras?: TftPatchExtra[]
+  /** 1.6.93：已并进 changes 的版本内热补丁（新到旧） */
+  hotfixes?: { title: string; date: string; docId: string; url: string; publishedAt: string }[]
 }
 
 export interface TftPatchNotesResult {
@@ -337,4 +339,100 @@ export function matchPatchChampion<T extends { name: string; races?: string; job
   const same = chess.filter((c) => normalizePatchName(c.name) === m[1])
   if (same.length <= 1) return same[0] ?? null
   return same.find((c) => `${c.races ?? ''} ${c.jobs ?? ''}`.includes(m[2])) ?? same[0]
+}
+
+// ===========================================================================
+// 1.6.93：版本内的「不停机更新」热补丁（如「12月21日云顶之弈不停机更新」）
+// 正文是「2费弈子」小节 + 「● 【安妮】 护盾值：325/… → 300/…」一行一条，和大版本公告格式不同。
+
+const TFT_HOTFIX_TITLE = /^(\d{1,2})月(\d{1,2})日\s*云顶之弈.*不停机更新/
+
+export interface TftHotfixNotes {
+  title: string
+  /** 「12月21日」 */
+  date: string
+  docId: string
+  url: string
+  publishedAt: string
+  changes: TftPatchChange[]
+}
+
+/** 云顶热补丁公告，按发布时间从新到旧 */
+export function findTftHotfixNotes(items: NewsListItem[]) {
+  return items
+    .map((item) => ({ item, m: TFT_HOTFIX_TITLE.exec(item.title.trim()) }))
+    .filter((x): x is { item: NewsListItem; m: RegExpExecArray } => !!x.m)
+    .sort((a, b) => String(b.item.time).localeCompare(String(a.item.time)))
+    .map(({ item, m }) => ({ item, date: `${Number(m[1])}月${Number(m[2])}日` }))
+}
+
+const HF_CHAMP = /^(?:(\d)费)?弈子(?:[：:]\s*\d费?)?$/
+const HF_TRAIT = /^羁绊$/
+const HF_END = /^(BUG修复|错误修复|强化符文|海克斯强化|装备|神器|系统改动|小型改动)$/
+const HF_ITEM = /^[●•·\-\s]*【([^】]+)】\s*(.+)$/
+
+export function parseTftHotfixLines(lines: string[]): TftPatchChange[] {
+  const out = new Map<string, TftPatchChange>()
+  let section: 'trait' | 'champion' | null = null
+  let cost: number | undefined
+  for (const raw of lines) {
+    const line = raw.trim()
+    if (!line) continue
+    const cs = HF_CHAMP.exec(line)
+    if (cs) {
+      section = 'champion'
+      cost = cs[1] ? Math.min(5, Number(cs[1])) : undefined
+      continue
+    }
+    if (HF_TRAIT.test(line)) {
+      section = 'trait'
+      cost = undefined
+      continue
+    }
+    if (HF_END.test(line)) {
+      section = null
+      continue
+    }
+    if (!section) continue
+    const m = HF_ITEM.exec(line)
+    // 只收带数值箭头的行（说明段里也有【名字】）
+    if (!m || !ARROW.test(m[2])) continue
+    const name = normalizePatchName(m[1])
+    const key = `${section}:${name}`
+    let c = out.get(key)
+    if (!c) {
+      c = { name, kind: section, dir: 'adjust', lines: [] }
+      if (section === 'champion' && cost) c.cost = cost
+      out.set(key, c)
+    }
+    c.lines.push(m[2].trim())
+  }
+  for (const c of out.values()) {
+    const score = c.lines.reduce((s, l) => s + lineDirection(l), 0)
+    c.dir = score > 0 ? 'buff' : score < 0 ? 'nerf' : 'adjust'
+  }
+  return [...out.values()]
+}
+
+/** 把热补丁并进大版本的改动：同一个弈子 / 羁绊追加「热补丁」行，方向以热补丁为准（相反则记调整） */
+export function mergeTftHotfixes(
+  changes: TftPatchChange[],
+  hotfixes: Pick<TftHotfixNotes, 'date' | 'changes'>[]
+): TftPatchChange[] {
+  const out = changes.map((c) => ({ ...c, lines: [...c.lines] }))
+  // 旧的先并，新的后并
+  for (const hf of [...hotfixes].reverse()) {
+    for (const h of hf.changes) {
+      const tagged = h.lines.map((l) => `热补丁 ${hf.date}：${l}`)
+      const cur = out.find((c) => c.kind === h.kind && c.name === h.name)
+      if (!cur) {
+        out.push({ ...h, lines: tagged })
+        continue
+      }
+      cur.lines.push(...tagged)
+      if (cur.dir === 'adjust') cur.dir = h.dir
+      else if (h.dir !== 'adjust' && h.dir !== cur.dir) cur.dir = 'adjust'
+    }
+  }
+  return out
 }

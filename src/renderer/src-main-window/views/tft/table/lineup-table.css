@@ -146,7 +146,7 @@
   font-size: 11px;
   line-height: 18px;
   color: #1a1408;
-  background: linear-gradient(135deg, #f0dca8, #c8aa6e);
+  background: linear-gradient(135deg, #f0dca8, var(--la-gold, #c8aa6e));
 }
 /* 表格行里不显示来源日期（详情栏有），避免标签行被挤出格子 */
 .lt-src :deep(.src-line__date) {

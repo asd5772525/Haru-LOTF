@@ -65,7 +65,6 @@ import { buildBoardRows, lowSampleThreshold, topPicks } from '@shared/haru/aram-
 import {
   type HubRecord,
   onlineFriends,
-  pickOwnedSkins,
   quickQueues,
   quickQueuesFromGameQueues,
   type HubGameQueueLike,
@@ -84,9 +83,11 @@ import { useRouter } from 'vue-router'
 import { LCU_PHASE_TEXT, mmss } from '@main-window/components/topbar/hint-status'
 import { pushLog, useHaruLog } from '@main-window/composables/haru-log'
 import { useHubRegion } from '@main-window/composables/hub-region'
+import { useCreateLobby } from '@main-window/composables/useCreateLobby'
 import { useTftClientStatus } from '@main-window/composables/useTftClientStatus'
 import { regionEmblem } from '@main-window/components/region/emblems'
 import { errText } from './parts/hub-utils'
+import { useHubSkins } from './useHubSkins'
 import HubCore, { type CoreState } from './parts/HubCore.vue'
 import HubScene from './parts/HubScene.vue'
 import HubTopBar from './parts/HubTopBar.vue'
@@ -195,6 +196,7 @@ const status = computed(() => {
 })
 
 // ===== 快速开房 / 房间操作 =====
+const { create: createLobbyVia } = useCreateLobby()
 const eligible = shallowRef<Set<number> | null>(null)
 watch(
   () => lcs.isConnected,
@@ -258,7 +260,7 @@ const createLobby = (queueId: number, label: string, candidates: number[] = [que
     let last: unknown = null
     for (const id of ids) {
       try {
-        await lc.api.lobby.createQueueLobby(id)
+        await createLobbyVia(id)
         pushLog('LOBBY', `已创建房间 · ${label}`, 'ok')
         return
       } catch (e) {
@@ -438,132 +440,15 @@ const goMyHistory = () => void router.replace({ name: 'player-tabs' })
 const openChampion = (id: number) =>
   void router.replace({ name: 'aram', query: { champion: String(id) } })
 
-// ===== 1.6.68：我的皮肤（跟着选的英雄走；没选人时用近期本命） =====
-// 1.6.71：皮肤跟着当前英雄走（大乱斗随机到的 / 手选的 / 换过的），进游戏后也保持这局的英雄和皮肤，
-// 不再在没有英雄时轮播
-const lastChamp = ref(0)
-const lastSkinId = ref<number | null>(null)
-watch(
-  () => lcs.champSelect.currentChampion || 0,
-  (c) => {
-    if (c > 0) {
-      if (c !== lastChamp.value) lastSkinId.value = null
-      lastChamp.value = c
-    }
-  },
-  { immediate: true }
-)
-watch(
-  () => lcs.champSelect.skinSelectorInfo?.selectedSkinId ?? null,
-  (id) => {
-    if (id && myChamp.value) lastSkinId.value = id
-  },
-  { immediate: true }
-)
-watch(
-  () => lcs.isConnected,
-  (c) => {
-    if (!c) {
-      lastChamp.value = 0
-      lastSkinId.value = null
-    }
-  }
-)
-// 1.6.75：开着游戏时启动 Haru（没经过选人）也能拿到这局的英雄
-const gameChamp = computed(() => {
-  const gd = lcs.gameflow.session?.gameData
-  const puuid = lcs.summoner.me?.puuid
-  if (!gd || !puuid) return 0
-  return (
-    gd.playerChampionSelections?.find((p) => p.puuid === puuid)?.championId ||
-    [...(gd.teamOne ?? []), ...(gd.teamTwo ?? [])].find((p) => p.puuid === puuid)?.championId ||
-    0
-  )
-})
-const skinChamp = computed(() =>
-  lcs.isConnected
-    ? myChamp.value || lastChamp.value || gameChamp.value || record.value.topChampion?.id || 0
-    : 0
-)
-const equippedSkin = computed(() =>
-  myChamp.value
-    ? (lcs.champSelect.skinSelectorInfo?.selectedSkinId ?? lastSkinId.value)
-    : skinChamp.value === lastChamp.value
-      ? lastSkinId.value
-      : null
-)
-const skinData = shallowRef<{ champ: number; items: ChampionSkinItem[]; owned: boolean }>({
-  champ: 0,
-  items: [],
-  owned: true
-})
-// 1.6.87：刷新计数，清空列表后靠它触发重新请求（原来只看英雄和召唤师，不变就不重取）
-const skinRefetch = ref(0)
-watch(
-  () => [skinChamp.value, lcs.summoner.me?.summonerId ?? 0, skinRefetch.value] as const,
-  async ([champ, sid]) => {
-    if (!champ || !sid) {
-      skinData.value = { champ: 0, items: [], owned: true }
-      return
-    }
-    if (skinData.value.champ === champ && skinData.value.items.length) return
-    let items: ChampionSkinItem[] = []
-    let owned = true
-    try {
-      const { data } = await lc.api.champions.getChampionSkins(sid, champ)
-      items = data ?? []
-    } catch {
-      items = []
-    }
-    // 拿不到已拥有皮肤（接口失败或这个英雄一个都没有）时，用游戏数据里这个英雄的皮肤：
-    // 正在用的那款 + 经典，保证展示的一定是当前英雄
-    if (!items.some((s) => s?.ownership?.owned)) {
-      try {
-        const { data } = await lc.api.gameData.getChampDetails(champ)
-        const all = (data?.skins ?? []) as unknown as ChampionSkinItem[]
-        const pick = all.filter((s) => s.isBase || s.id === equippedSkin.value)
-        items = (pick.length ? pick : all.slice(0, 1)).map((s) => ({
-          ...s,
-          ownership: { owned: true }
-        }))
-        owned = false
-      } catch {
-        // 保持空
-      }
-    }
-    if (skinChamp.value === champ) skinData.value = { champ, items, owned }
-  },
-  { immediate: true }
-)
-const mySkins = computed(() => {
-  const r = pickOwnedSkins(skinData.value.items, equippedSkin.value, 3)
-  return skinData.value.owned ? r : { total: 0, list: r.list }
-})
-// 换了皮肤但兜底列表里没有它：重新取一次
-watch(equippedSkin, (id) => {
-  if (id && !skinData.value.owned && !skinData.value.items.some((s) => s.id === id)) {
-    skinData.value = { ...skinData.value, items: [] }
-    skinRefetch.value++
-  }
-})
-// 1.6.83：皮肤三联（当前英雄已有皮肤里的 3 款，一样大）；选人中点一下 = 在客户端里换上
-const canApplySkin = computed(
-  () => phase.value === 'ChampSelect' && !!myChamp.value && myChamp.value === skinData.value.champ
-)
-const onPickSkin = (id: number) => {
-  if (!canApplySkin.value) return
-  void guard(async () => {
-    await lc.api.champSelect.setSkin(id)
-    lastSkinId.value = id
-  }, '换皮肤失败')
-}
-const skinLabel = (name: string) => {
-  // 1.6.75：皮肤名里带的可能是英雄名也可能是称号（如「冰雪女神 辛德拉」），两个都去掉
-  const c = champName(skinChamp.value)
-  if (name.includes(c)) return name.replace(c, '').trim() || name
-  const i = name.lastIndexOf(' ')
-  return i > 0 ? name.slice(0, i).trim() : name
-}
+// ===== 1.6.68：我的皮肤（1.6.95 拆到 useHubSkins） =====
+const { skinChamp, equippedSkin, skinData, mySkins, canApplySkin, onPickSkin, skinLabel } =
+  useHubSkins({
+    myChamp,
+    phase,
+    topChampionId: () => record.value.topChampion?.id || 0,
+    champName,
+    guard
+  })
 
 // ===== 1.6.82：城邦（拿到的英雄的出身，存在本机；App 里 useHubRegionSync 负责记下来） =====
 const regionKey = useHubRegion()

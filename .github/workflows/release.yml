@@ -181,9 +181,9 @@ jobs:
           console.log('update repository', repo)
           NODE
 
-      # 1.6.43：原生模块（native/win32-x64）在 Windows 上现编，云顶「画面点击兜底」的找窗口 / 截图 / 点击在里面。
-      # 用 node-gyp + 构建机自带的 VS 2022 生成工具（N-API，和 Electron 版本无关）。
-      # 编译失败不挡发版：退回仓库里的预编译 .node（没有云顶窗口函数 → 软件里画面点击兜底自动停用），并在 Actions 里标黄。
+      # 原生模块（native/win32-x64）在 Windows 上现编（node-gyp + VS 2022 生成工具，N-API）。
+      # 1.6.93：云顶找窗口 / 截图 / 点击（tft_window.cc）已删，现编出来的 .node 里不应再有这些函数。
+      # 编译失败不挡发版：退回仓库里的预编译 .node（旧的那份还带着那几个函数，但软件里没有任何代码调用），并在 Actions 里标黄。
       - name: Build native addons
         id: native
         continue-on-error: true
@@ -192,9 +192,11 @@ jobs:
           node native/win32-x64/scripts/build.js
           node -e "
             const t = require('./native/win32-x64/addons/akari-tools-win64.node');
-            const need = ['findTftWindow', 'verifyTftWindow', 'grabTftRegion', 'clickTftWindow', 'isElevated'];
+            const need = ['isElevated', 'getPidsByName', 'isProcessRunning'];
             const missing = need.filter((n) => typeof t[n] !== 'function');
             if (missing.length) { console.error('missing exports: ' + missing.join(', ')); process.exit(1) }
+            const gone = ['findTftWindow', 'verifyTftWindow', 'grabTftRegion', 'clickTftWindow'].filter((n) => n in t);
+            if (gone.length) { console.error('screen/click exports still present: ' + gone.join(', ')); process.exit(1) }
             console.log('native tools exports ok:', Object.keys(t).join(', '));
           "
 
@@ -204,7 +206,7 @@ jobs:
         run: |
           git checkout -- native/win32-x64/addons native/win32-x64/dist
           rm -rf native/win32-x64/build
-          echo "::warning::原生模块编译失败，已退回仓库里的预编译 .node；这一版的「画面点击兜底」会自动停用。看上一步日志。"
+          echo "::warning::原生模块编译失败，已退回仓库里的预编译 .node（旧二进制仍含已不用的云顶窗口函数）。看上一步日志。"
 
       - name: Build package
         run: |

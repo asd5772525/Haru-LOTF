@@ -16,25 +16,31 @@ import { computed, watch } from 'vue'
 
 import { hubRegionLast, hubRegionPinChamp, hubRegionPref } from './haru-prefs'
 
-/** 这局拿到的英雄：选人阶段 = 分到 / 锁定的英雄；对局中 = 这局的英雄 */
-export function useObtainedChampion() {
+/** 1.6.93：这局对局里自己的英雄（指挥台皮肤和城邦共用；国服 puuid 为空时按召唤师编号找） */
+export function useGameChampion() {
   const lcs = useLeagueClientStore()
   return computed(() => {
-    if (!lcs.isConnected) return 0
-    const c = lcs.champSelect.currentChampion || 0
-    if (c > 0) return c
     const gd = lcs.gameflow.session?.gameData
     const me = lcs.summoner.me
     if (!gd || !me) return 0
     const puuid = me.puuid
     const team = [...(gd.teamOne ?? []), ...(gd.teamTwo ?? [])]
-    // 1.6.91：国服部分模式这里 puuid 是空的，再按召唤师编号找一次
     return (
       (puuid && gd.playerChampionSelections?.find((p) => p.puuid === puuid)?.championId) ||
       (puuid && team.find((p) => p.puuid === puuid)?.championId) ||
       (me.summonerId && team.find((p) => p.summonerId === me.summonerId)?.championId) ||
       0
     )
+  })
+}
+
+/** 这局拿到的英雄：选人阶段 = 分到 / 锁定的英雄；对局中 = 这局的英雄 */
+export function useObtainedChampion() {
+  const lcs = useLeagueClientStore()
+  const game = useGameChampion()
+  return computed(() => {
+    if (!lcs.isConnected) return 0
+    return lcs.champSelect.currentChampion || game.value || 0
   })
 }
 

@@ -12,6 +12,7 @@
       @click="emit('activate')"
     >
       <i class="core__glow" />
+      <i v-if="state === 'ready'" class="core__ripple" />
       <img v-if="base" class="core__base" :src="base" alt="" draggable="false" @error="hide" />
       <img v-if="ring" class="core__ring" :src="ring" alt="" draggable="false" @error="hide" />
       <img
@@ -126,7 +127,18 @@ const hide = (e: Event) => ((e.target as HTMLElement).style.visibility = 'hidden
 }
 .is-ready .core__glow {
   opacity: 0.6;
-  animation: glow 1s ease-in-out infinite;
+  animation: glow 1.6s ease-in-out infinite;
+}
+/* 1.6.95：可接受时一圈扩散环，只动 transform/opacity */
+.core__ripple {
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  border: 2px solid var(--rg-accent2);
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: ripple 1.6s ease-out infinite;
 }
 .core__ring {
   animation: spin 48s linear infinite;
@@ -140,7 +152,7 @@ const hide = (e: Event) => ((e.target as HTMLElement).style.visibility = 'hidden
   height: 56%;
 }
 .is-ready .core__emblem {
-  animation: pulse 1s ease-in-out infinite;
+  animation: pulse 1.6s ease-in-out infinite;
 }
 .core__status {
   position: absolute;
@@ -171,6 +183,16 @@ const hide = (e: Event) => ((e.target as HTMLElement).style.visibility = 'hidden
     transform: scale(1.07);
   }
 }
+@keyframes ripple {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
 @keyframes glow {
   0%,
   100% {
@@ -187,6 +209,9 @@ const hide = (e: Event) => ((e.target as HTMLElement).style.visibility = 'hidden
   .is-queue .core__glow,
   .is-ready .core__glow {
     animation: none;
+  }
+  .core__ripple {
+    display: none;
   }
 }
 </style>

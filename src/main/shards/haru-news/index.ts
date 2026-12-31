@@ -10,11 +10,12 @@ import {
   TENCENT_HERO_LIST_URL,
   TENCENT_NEWS_CONTENT_URL,
   TENCENT_NEWS_DETAIL_URL,
-  TENCENT_NEWS_LIST_URL,
   TENCENT_NEWS_EXTRA_TARGETS,
+  TENCENT_NEWS_LIST_URL,
   TENCENT_NEWS_TARGETS,
   attachChampionIds,
   dedupeNews,
+  detectFreebie,
   extractActivityPeriod,
   findPatchNotes,
   htmlToText,
@@ -22,7 +23,6 @@ import {
   isTrustedExternalUrl,
   normalizeUrl,
   parseHeroList,
-  detectFreebie,
   parseNewsList,
   parsePatchPage,
   sniffCharset,
@@ -30,11 +30,22 @@ import {
   summarize
 } from '@shared/haru/news'
 import {
+  type TftHotfixNotes,
+  type TftPatchNotes,
+  type TftPatchNotesResult,
+  findTftHotfixNotes,
+  findTftPatchNotes,
+  mergeTftHotfixes,
+  parseTftHotfixLines,
+  parseTftPatchExtras,
+  parseTftPatchLines
+} from '@shared/haru/tft-patch'
+import {
   type WechatArticle,
   isWechatArticleUrl,
-  unwrapWechatUrl,
   isWechatBlockedPage,
-  parseWechatArticle
+  parseWechatArticle,
+  unwrapWechatUrl
 } from '@shared/haru/wechat'
 import {
   type WechatAlbum,
@@ -45,16 +56,6 @@ import {
   parseAlbumUrl,
   shouldLoadMore
 } from '@shared/haru/wechat-album'
-
-/** 合集网页加载完（验证通过）的判断 */
-const ALBUM_READY_JS = `!!document.querySelector('.album__list, .album_list, [data-link], .album__item')`
-import {
-  type TftPatchNotes,
-  type TftPatchNotesResult,
-  findTftPatchNotes,
-  parseTftPatchExtras,
-  parseTftPatchLines
-} from '@shared/haru/tft-patch'
 import { parsePatchReleaseAt } from '@shared/tft/lineup-freshness'
 import axios from 'axios'
 import { BrowserWindow, app, session, shell } from 'electron'
@@ -63,6 +64,13 @@ import { join } from 'node:path'
 
 import { AkariIpcMain } from '../ipc'
 import { AkariLogger, LoggerFactoryMain } from '../logger-factory'
+
+/** 合集网页加载完（验证通过）的判断 */
+const ALBUM_READY_JS = `!!document.querySelector('.album__list, .album_list, [data-link], .album__item')`
+
+/** 1.6.93：缓存里记的热补丁和现在列表里的是否同一批 */
+const sameIds = (a: { docId: string }[] | undefined, b: { item: { docId: string } }[]) =>
+  !!a && a.length === Math.min(b.length, 3) && a.every((x, i) => x.docId === b[i]?.item.docId)
 
 const CACHE_TTL = 30 * 60 * 1000
 const DISK_CACHE_FILE = 'haru-news-cache.json'
@@ -127,7 +135,12 @@ export class HaruNewsMain implements IAkariShardInitDispose {
       if (!album && !isWechatArticleUrl(url)) return false
       try {
         // 只打开窗口让用户自己完成验证（不绕过），完成后窗口自动关闭
-        await this._loadInWindow(url.trim(), true, 3 * 60 * 1000, album ? ALBUM_READY_JS : undefined)
+        await this._loadInWindow(
+          url.trim(),
+          true,
+          3 * 60 * 1000,
+          album ? ALBUM_READY_JS : undefined
+        )
         return true
       } catch {
         return false
@@ -252,7 +265,9 @@ export class HaruNewsMain implements IAkariShardInitDispose {
       return Promise.resolve(cached)
     }
     if (!this._patchesPending) {
-      this._patchesPending = this._loadPatchNotes(force).finally(() => (this._patchesPending = null))
+      this._patchesPending = this._loadPatchNotes(force).finally(
+        () => (this._patchesPending = null)
+      )
     }
     return this._patchesPending
   }
@@ -334,10 +349,18 @@ export class HaruNewsMain implements IAkariShardInitDispose {
   private async _loadTftPatch(force: boolean): Promise<TftPatchNotesResult> {
     const prev = this._disk.tftPatch
     try {
-      let candidates = findTftPatchNotes(await this._listNews(1))
-      if (!candidates.length) candidates = findTftPatchNotes(await this._listNews(3))
+      let list = await this._listNews(1)
+      let candidates = findTftPatchNotes(list)
+      if (!candidates.length) {
+        list = await this._listNews(3)
+        candidates = findTftPatchNotes(list)
+      }
       if (!candidates.length) throw new Error('没有在官网公告里找到云顶之弈版本更新公告')
       const c = candidates[0]
+      // 1.6.93：这个版本之后发的「不停机更新」热补丁
+      const hotfixItems = findTftHotfixNotes(list).filter(
+        (h) => String(h.item.time) > String(c.item.time)
+      )
       // 同一篇公告解析过就不再重新取正文
       if (
         !force &&
@@ -345,7 +368,8 @@ export class HaruNewsMain implements IAkariShardInitDispose {
         prev.patch.docId === c.item.docId &&
         prev.patch.changes.length &&
         prev.patch.releaseAt !== undefined &&
-        prev.patch.extras !== undefined
+        prev.patch.extras !== undefined &&
+        sameIds(prev.patch.hotfixes, hotfixItems)
       ) {
         const result = { ...prev, fetchedAt: Date.now(), stale: false, error: undefined }
         this._disk.tftPatch = result
@@ -355,8 +379,25 @@ export class HaruNewsMain implements IAkariShardInitDispose {
       const { html, redirect } = await this._content(c.item.docId)
       const text = htmlToText(html)
       const lines = text.split('\n')
-      const changes = parseTftPatchLines(lines)
+      let changes = parseTftPatchLines(lines)
       if (!changes.length) throw new Error(`${c.version} 云顶公告里没有解析出弈子 / 羁绊改动`)
+      const hotfixes: TftHotfixNotes[] = []
+      for (const h of hotfixItems.slice(0, 3)) {
+        try {
+          const r = await this._content(h.item.docId)
+          hotfixes.push({
+            title: h.item.title,
+            date: h.date,
+            docId: h.item.docId,
+            url: r.redirect ?? TENCENT_NEWS_DETAIL_URL(h.item.docId),
+            publishedAt: h.item.time,
+            changes: parseTftHotfixLines(htmlToText(r.html).split('\n'))
+          })
+        } catch (e: any) {
+          this._logger.warn(`TFT hotfix ${h.item.title} failed`, e?.message)
+        }
+      }
+      changes = mergeTftHotfixes(changes, hotfixes)
       const patch: TftPatchNotes = {
         version: c.version,
         docId: c.item.docId,
@@ -364,7 +405,8 @@ export class HaruNewsMain implements IAkariShardInitDispose {
         publishedAt: c.item.time,
         releaseAt: parsePatchReleaseAt(text, c.item.time),
         changes,
-        extras: parseTftPatchExtras(lines)
+        extras: parseTftPatchExtras(lines),
+        hotfixes: hotfixes.map(({ changes: _c, ...h }) => h)
       }
       const result: TftPatchNotesResult = { patch, fetchedAt: Date.now(), stale: false }
       this._disk.tftPatch = result
@@ -409,7 +451,9 @@ export class HaruNewsMain implements IAkariShardInitDispose {
     const period = text ? extractActivityPeriod(text, publishedYear) : null
     // 跳到活动页本身（/act/）更直接；跳到新闻页的就用新闻详情
     const url =
-      redirect && /\/act\//.test(redirect) ? normalizeUrl(redirect) : TENCENT_NEWS_DETAIL_URL(item.docId)
+      redirect && /\/act\//.test(redirect)
+        ? normalizeUrl(redirect)
+        : TENCENT_NEWS_DETAIL_URL(item.docId)
     return {
       docId: item.docId,
       title: item.title,
@@ -448,7 +492,8 @@ export class HaruNewsMain implements IAkariShardInitDispose {
           const item = candidates[cursor++]
           // 已经解析出截止时间的公告不用重复抓正文
           const prev = prevById.get(item.docId)
-          const act = prev?.endAt && prev.freebie !== undefined ? prev : await this._activityOf(item)
+          const act =
+            prev?.endAt && prev.freebie !== undefined ? prev : await this._activityOf(item)
           if (act) out.push(act)
         }
       }
@@ -586,7 +631,8 @@ export class HaruNewsMain implements IAkariShardInitDispose {
       try {
         data = JSON.parse(text)
       } catch {
-        if (isWechatBlockedPage(text) || /验证|captcha/i.test(text)) throw new Error('NEED_VERIFY:微信要求验证')
+        if (isWechatBlockedPage(text) || /验证|captcha/i.test(text))
+          throw new Error('NEED_VERIFY:微信要求验证')
         throw new Error('微信合集返回的不是 JSON')
       }
       const page = parseAlbumJson(data, ref)

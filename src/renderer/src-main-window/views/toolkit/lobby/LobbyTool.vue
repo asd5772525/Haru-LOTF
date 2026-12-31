@@ -23,6 +23,7 @@
             :title="q.ok ? `点击创建房间 · 队列 ${q.id}` : `当前账号不满足条件 · 队列 ${q.id}`"
             @click="create(q.id, q.name)"
           >
+            <LcuImage v-if="iconOf(q)" :src="iconOf(q)" class="lt-mode__ico" />
             <span class="lt-mode__n">{{ q.name }}</span>
             <span class="lt-mode__id">{{ q.id }}</span>
           </button>
@@ -55,6 +56,7 @@
 </template>
 
 <script setup lang="ts">
+import LcuImage from '@renderer-shared/components/LcuImage.vue'
 import SettingsRow from '@renderer-shared/components/SettingsRow.vue'
 import SettingsSection from '@renderer-shared/components/SettingsSection.vue'
 import { useComponentName } from '@renderer-shared/composables/useComponentName'
@@ -67,6 +69,9 @@ import { useTranslation } from 'i18next-vue'
 import { NButton, NInputNumber, useMessage } from 'naive-ui'
 import { computed, ref, shallowRef, watch } from 'vue'
 
+import { useCreateLobby } from '@main-window/composables/useCreateLobby'
+import { useMapAssets } from '@main-window/composables/useMapAssets'
+import { useTftClientStatus } from '@main-window/composables/useTftClientStatus'
 import { errText } from '@main-window/views/hub/parts/hub-utils'
 
 const { t } = useTranslation()
@@ -76,6 +81,8 @@ const lcs = useLeagueClientStore()
 const lc = useInstance(LeagueClientRenderer)
 const logger = useInstance(LoggerRenderer)
 const message = useMessage()
+const { create: createLobby, isTftQueue } = useCreateLobby()
+const tft = useTftClientStatus()
 
 const queues = shallowRef<LobbyQueueLike[]>([])
 const eligible = shallowRef<Set<number> | null>(null)
@@ -116,6 +123,22 @@ watch(
 
 const groups = computed(() => groupLobbyQueues(queues.value, eligible.value))
 
+// 1.6.93：模式块加官方模式图标（客户端地图资源里的 game-select-icon）
+const mapAssets = useMapAssets()
+const iconMap = computed(() => {
+  const m: Record<string, string> = {}
+  for (const [mapId, list] of Object.entries(mapAssets.value ?? {})) {
+    for (const item of list) {
+      const k = `${mapId}_${item.gameMode}`
+      if (!m[k] && item.assets?.['game-select-icon-hover'])
+        m[k] = item.assets['game-select-icon-hover']
+    }
+  }
+  return m
+})
+const iconOf = (q: { mapId?: number; gameMode?: string }) =>
+  q.mapId !== undefined && q.gameMode ? iconMap.value[`${q.mapId}_${q.gameMode}`] : undefined
+
 const busyId = ref<number | null>(null)
 const idInput = ref<number | null>(null)
 
@@ -123,15 +146,17 @@ const create = async (id: number, name: string) => {
   if (busyId.value !== null) return
   busyId.value = id
   try {
-    await lc.api.lobby.createQueueLobby(id)
-    message.success(`已创建房间 · ${name}`)
+    const gm = queues.value.find((q) => q.id === id)?.gameMode
+    const via = await createLobby(id, gm)
+    message.success(`已创建房间 · ${name}${via === 'tft' ? '（云顶客户端）' : ''}`)
   } catch (e) {
     logger.warn(componentName, 'Failed to create queue lobby', e)
-    const tft = queues.value.find((q) => q.id === id)?.gameMode === 'TFT'
-    message.warning(
-      `${name} 建房失败：${errText(e)}${tft ? '（云顶已改用独立客户端，可能要在云顶客户端里建房）' : ''}`,
-      { duration: 6000 }
-    )
+    const tftIdle =
+      isTftQueue(id, queues.value.find((q) => q.id === id)?.gameMode) &&
+      !(tft.status.value?.processRunning || tft.status.value?.clientActive)
+    message.warning(`${name} 建房失败：${errText(e)}${tftIdle ? '（先打开云顶客户端再建）' : ''}`, {
+      duration: 6000
+    })
   } finally {
     busyId.value = null
   }
@@ -199,6 +224,12 @@ const create = async (id: number, name: string) => {
 }
 .lt-mode.off {
   opacity: 0.45;
+}
+.lt-mode__ico {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
 }
 .lt-mode__n {
   flex: 1;

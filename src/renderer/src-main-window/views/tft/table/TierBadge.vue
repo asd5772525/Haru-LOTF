@@ -61,7 +61,7 @@ const tone = computed(() =>
   color: var(--tb-t);
 }
 .tb--s {
-  --tb-c: #c8aa6e;
+  --tb-c: var(--la-gold, #c8aa6e);
   --tb-bg: #2a2212;
   --tb-t: #f0d9a4;
 }

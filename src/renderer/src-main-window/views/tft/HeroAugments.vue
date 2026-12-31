@@ -210,7 +210,7 @@ onMounted(async () => {
   border-color: var(--la-gold-border, rgba(200, 170, 110, 0.5));
 }
 .ha__chip.is-on {
-  border-color: var(--la-gold-2, #c8aa6e);
+  border-color: var(--la-gold-2, var(--la-gold, #c8aa6e));
   background: var(--la-gold-soft, rgba(200, 170, 110, 0.14));
 }
 .ha__result {
@@ -233,6 +233,6 @@ onMounted(async () => {
   border-radius: 4px;
   font-size: 12px;
   color: #1a1408;
-  background: linear-gradient(135deg, #f7e3a3, #c8aa6e);
+  background: linear-gradient(135deg, #f7e3a3, var(--la-gold, #c8aa6e));
 }
 </style>

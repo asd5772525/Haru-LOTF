@@ -19,7 +19,7 @@ export interface LobbyQueueGroup {
   key: string
   label: string
   note?: string
-  items: { id: number; name: string; ok: boolean }[]
+  items: { id: number; name: string; ok: boolean; mapId?: number; gameMode?: string }[]
 }
 
 const GROUPS: {
@@ -41,7 +41,7 @@ const GROUPS: {
   {
     key: 'tft',
     label: '云顶之弈',
-    note: '新版云顶用独立客户端，这里可能建不了',
+    note: '开着云顶客户端时直接在云顶里建房',
     test: (q) => q.gameMode === 'TFT'
   },
   { key: 'other', label: '轮换 / 其他', test: () => true }
@@ -69,7 +69,13 @@ export function groupLobbyQueues(
       .map((q) => {
         used.add(q.id)
         const ok = eligible === null || eligible.has(q.id)
-        return { id: q.id, name: (q.name || q.shortName || `队列 ${q.id}`).trim(), ok }
+        return {
+          id: q.id,
+          name: (q.name || q.shortName || `队列 ${q.id}`).trim(),
+          ok,
+          mapId: q.mapId,
+          gameMode: q.gameMode
+        }
       })
       .sort((a, b) => Number(b.ok) - Number(a.ok) || a.id - b.id)
     if (items.length) out.push({ key: g.key, label: g.label, note: g.note, items })

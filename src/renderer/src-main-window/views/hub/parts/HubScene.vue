@@ -7,7 +7,10 @@
   </div>
   <div class="scene" :class="{ 'is-switching': switching }" aria-hidden="true">
     <div v-if="layers?.landmark" class="l1" :style="box(landmark)">
-      <img :src="layers.landmark" alt="" draggable="false" decoding="async" @error="hide" />
+      <!-- 1.6.95：漂浮动画放在外层，阴影图层不随帧重算 -->
+      <span class="l1__float">
+        <img :src="layers.landmark" alt="" draggable="false" decoding="async" @error="hide" />
+      </span>
     </div>
     <div class="particles" :class="`p-${particle}`">
       <i
@@ -134,6 +137,12 @@ const particles = Array.from({ length: 18 }, (_, i) => {
   object-fit: contain;
   object-position: center top;
   filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.55));
+}
+.l1__float {
+  display: block;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
   animation: float 6s ease-in-out infinite alternate;
 }
 @keyframes float {
@@ -298,7 +307,7 @@ const particles = Array.from({ length: 18 }, (_, i) => {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .l1 img,
+  .l1__float,
   .particles i,
   .is-switching .l0,
   .is-switching .l1,

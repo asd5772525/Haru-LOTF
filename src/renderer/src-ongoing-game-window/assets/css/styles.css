@@ -4,6 +4,10 @@
 }
 
 :root {
+  /* 1.6.95：常用金、红统一变量 */
+  --la-gold: #c8aa6e;
+  --la-red: #e07a7a;
+  --la-red-deep: #d0683a;
   --la-mac-titlebar-safe-left: 76px;
   --la-background-color-primary: var(--la-color-bg-primary);
   --la-app-min-height: 520px;

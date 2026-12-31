@@ -990,9 +990,9 @@ const goMe = () => {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    var(--band, #c8aa6e) 18%,
+    var(--band, var(--la-gold, #c8aa6e)) 18%,
     var(--band2, #0ac8b9) 60%,
-    var(--band, #c8aa6e) 86%,
+    var(--band, var(--la-gold, #c8aa6e)) 86%,
     transparent 100%
   );
   opacity: 0.75;

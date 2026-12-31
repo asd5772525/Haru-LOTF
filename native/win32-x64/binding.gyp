@@ -19,8 +19,7 @@
         {
             "target_name": "akari-tools-win64",
             "sources": [
-                "./src/tools/tools.cc",
-                "./src/tools/tft_window.cc"
+                "./src/tools/tools.cc"
             ],
             "cflags!": ["-fno-exceptions"],
             "cflags_cc!": ["-fno-exceptions"],

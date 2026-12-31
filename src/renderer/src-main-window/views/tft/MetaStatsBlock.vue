@@ -140,7 +140,7 @@ const pct = (x: number) => `${(x * 100).toFixed(1)}%`
 .msb__lv-bar i {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, #c8aa6e, #0ac8b9);
+  background: linear-gradient(90deg, var(--la-gold, #c8aa6e), #0ac8b9);
 }
 .msb__lv-v {
   color: var(--la-text-2);

@@ -109,7 +109,7 @@ const getSvgClass = (perkstyleId: number) => {
   --la-perks-color-inspiration-light: #49aab9;
   --la-perks-color-inspiration-dark: #48b4be;
   --la-perks-color-precision-light: #aea789;
-  --la-perks-color-precision-dark: #c8aa6e;
+  --la-perks-color-precision-dark: var(--la-gold, #c8aa6e);
   --la-perks-color-resolve-light: #a1d586;
   --la-perks-color-resolve-dark: #a4d08d;
   --la-perks-color-sorcery-light: #9faafc;

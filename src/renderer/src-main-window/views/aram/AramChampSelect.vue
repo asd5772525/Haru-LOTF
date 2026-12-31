@@ -623,7 +623,7 @@ onUnmounted(() => window.clearInterval(resyncTimer))
   background: linear-gradient(180deg, rgba(255, 107, 107, 0.08), var(--la-panel-2) 60%);
 }
 .chip.pool {
-  box-shadow: inset 0 2px 0 #c8aa6e;
+  box-shadow: inset 0 2px 0 var(--la-gold, #c8aa6e);
 }
 .chip__icw {
   position: relative;
@@ -705,7 +705,7 @@ onUnmounted(() => window.clearInterval(resyncTimer))
   padding: 0 5px;
   border-radius: 4px;
   color: #1a1408;
-  background: #c8aa6e;
+  background: var(--la-gold, #c8aa6e);
   white-space: nowrap;
   z-index: 1;
 }
@@ -782,7 +782,7 @@ onUnmounted(() => window.clearInterval(resyncTimer))
   background: transparent;
   padding: 0;
   font-size: 12px;
-  color: var(--la-gold-2, #c8aa6e);
+  color: var(--la-gold-2, var(--la-gold, #c8aa6e));
   cursor: pointer;
 }
 

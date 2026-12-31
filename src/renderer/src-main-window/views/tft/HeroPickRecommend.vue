@@ -458,7 +458,7 @@ onMounted(() => load())
   font-size: 12px;
   font-weight: 700;
   color: #1a1408;
-  background: linear-gradient(135deg, #f7e3a3, #c8aa6e);
+  background: linear-gradient(135deg, #f7e3a3, var(--la-gold, #c8aa6e));
 }
 .result-row {
   border-radius: 8px;

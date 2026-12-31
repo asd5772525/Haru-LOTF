@@ -626,7 +626,7 @@ const startResize = (e: PointerEvent) => {
   --line-strong: rgba(200, 170, 110, 0.42);
   --line-2: rgba(255, 255, 255, 0.08);
   --gold-1: #f1dc9a;
-  --gold-2: #c8aa6e;
+  --gold-2: var(--la-gold, #c8aa6e);
   --gold-bg: rgba(200, 170, 110, 0.13);
   --t1: #ece6d6;
   --t2: #b3ad98;

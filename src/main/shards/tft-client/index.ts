@@ -1,4 +1,6 @@
+import { execFileHelper, stopAllHelpers } from '@main/utils/helper-proc'
 import { IAkariShardInitDispose, Shard } from '@shared/akari-shard'
+import { TftAcceptController, normalizeSession } from '@shared/haru/tft-accept'
 import {
   type LocalApiCredential,
   TFT_CLIENT_NAMESPACE,
@@ -16,9 +18,15 @@ import {
   phaseOfTftLobbyState,
   pickReadyCheckPaths
 } from '@shared/haru/tft-client'
-import { TftAcceptController, normalizeSession } from '@shared/haru/tft-accept'
+import {
+  type TftCreateLobbyResult,
+  gameModeBody,
+  maxPartySizeOf,
+  pickTftParty,
+  sgpErrorText,
+  tftPartyPaths
+} from '@shared/haru/tft-party'
 import axios, { type AxiosInstance } from 'axios'
-import { execFileHelper, stopAllHelpers } from '@main/utils/helper-proc'
 import { readFile, readdir, stat } from 'node:fs/promises'
 import https from 'node:https'
 import path from 'node:path'
@@ -105,7 +113,8 @@ export class TftClientMain implements IAkariShardInitDispose {
       },
       log: (msg) => this._trace(msg),
       onResult: (r) => {
-        if (r.ok) this._ipc.sendEvent(TftClientMain.id, 'tft-accepted', { via: 'api', at: Date.now() })
+        if (r.ok)
+          this._ipc.sendEvent(TftClientMain.id, 'tft-accepted', { via: 'api', at: Date.now() })
       }
     })
     // 1.6.60：移除「画面点击兜底（云顶）」（读取画面 + 模拟点击），只保留本机接口接受
@@ -121,6 +130,9 @@ export class TftClientMain implements IAkariShardInitDispose {
 
   async onInit() {
     this._ipc.onCall(TftClientMain.id, 'getStatus', () => this.getStatus())
+    this._ipc.onCall(TftClientMain.id, 'createLobby', (_, queueId: number) =>
+      this.createLobby(queueId)
+    )
     this._ipc.onCall(TftClientMain.id, 'rescan', async () => {
       await this._checkTftProcess()
       return this._scan()
@@ -140,12 +152,15 @@ export class TftClientMain implements IAkariShardInitDispose {
   private _procTimer: NodeJS.Timeout | null = null
   private _scheduleProcCheck() {
     const running = !!this._windowManager.state.tftClientRunning
-    this._procTimer = setTimeout(async () => {
-      const was = !!this._windowManager.state.tftClientRunning
-      await this._checkTftProcess()
-      if (!was && this._windowManager.state.tftClientRunning) void this._scan()
-      this._scheduleProcCheck()
-    }, running ? PROC_CHECK_RUNNING_MS : PROC_CHECK_IDLE_MS)
+    this._procTimer = setTimeout(
+      async () => {
+        const was = !!this._windowManager.state.tftClientRunning
+        await this._checkTftProcess()
+        if (!was && this._windowManager.state.tftClientRunning) void this._scan()
+        this._scheduleProcCheck()
+      },
+      running ? PROC_CHECK_RUNNING_MS : PROC_CHECK_IDLE_MS
+    )
   }
 
   async onDispose() {
@@ -201,6 +216,66 @@ export class TftClientMain implements IAkariShardInitDispose {
     }
   }
 
+  /**
+   * 1.6.92：云顶独立客户端建房（选模式）：大区服务的小队接口，不走 /lol-lobby。
+   * 只记接口名和状态码，不记令牌、puuid、小队编号。
+   */
+  async createLobby(queueId: number): Promise<TftCreateLobbyResult> {
+    if (!Number.isInteger(queueId) || queueId <= 0) return { ok: false, reason: '队列编号不对' }
+    let http
+    try {
+      http = this._leagueClient.http
+    } catch {
+      return { ok: false, reason: '英雄联盟客户端没开（云顶建房要用它的登录会话）' }
+    }
+    try {
+      const [sess, me, queue] = await Promise.all([
+        this._fetchSession(),
+        http.get('/lol-summoner/v1/current-summoner', { timeout: 2500 }).then((r) => r.data),
+        http
+          .get(`/lol-game-queues/v1/queues/${queueId}`, { timeout: 2500 })
+          .then((r) => r.data)
+          .catch(() => null)
+      ])
+      const puuid = (me as { puuid?: string } | null)?.puuid
+      if (!puuid) return { ok: false, reason: '读不到当前账号' }
+      const sgp = (method: 'GET' | 'PUT', p: string, data?: unknown) =>
+        axios.request({
+          method,
+          url: sess.edge + p,
+          data,
+          timeout: 6000,
+          proxy: false,
+          validateStatus: () => true,
+          headers: { Authorization: `Bearer ${sess.token}`, Accept: 'application/json' }
+        })
+      const players = await sgp('GET', tftPartyPaths.players(puuid))
+      if (players.status < 200 || players.status >= 300) {
+        this._logger.warn(`云顶建房：players ${players.status}`)
+        return {
+          ok: false,
+          reason: `读不到云顶小队（${sgpErrorText(players.status, players.data)}）`
+        }
+      }
+      const party = pickTftParty(players.data)
+      if (!party) return { ok: false, reason: '没找到云顶小队，确认云顶客户端已经登录' }
+      const res = await sgp(
+        'PUT',
+        tftPartyPaths.gameMode(party.partyId),
+        gameModeBody(queueId, maxPartySizeOf(queue))
+      )
+      this._logger.info(`云顶建房：gamemode ${queueId} → ${res.status}`)
+      if (res.status < 200 || res.status >= 300) {
+        return { ok: false, reason: sgpErrorText(res.status, res.data) }
+      }
+      return { ok: true }
+    } catch (e) {
+      const msg = axios.isAxiosError(e) ? (e.code ?? e.message) : (e as Error)?.message || String(e)
+      this._logger.warn(`云顶建房失败：${msg}`)
+      return { ok: false, reason: String(msg).slice(0, 160) }
+    }
+  }
+
   /** 现从英雄联盟客户端取「大区服务地址 + 会话令牌」（令牌是 10 分钟有效的 JWT，LCU 自己续期，每次现取） */
   private async _fetchSession() {
     let http
@@ -211,7 +286,9 @@ export class TftClientMain implements IAkariShardInitDispose {
     }
     const [edge, token] = await Promise.all([
       http
-        .get('/lol-client-config/v3/client-config/lol.client_settings.league_edge.url', { timeout: 2500 })
+        .get('/lol-client-config/v3/client-config/lol.client_settings.league_edge.url', {
+          timeout: 2500
+        })
         .then((r) => r.data),
       http.get('/lol-league-session/v1/league-session-token', { timeout: 2500 }).then((r) => r.data)
     ])
@@ -286,7 +363,9 @@ export class TftClientMain implements IAkariShardInitDispose {
     const log = this._log
     if (!initial) {
       // 认出的每一行都记下来（诊断导出能看到），方便对照真机日志
-      this._trace(`TFT.log line [${ev.kind}${ev.kind === 'party' ? ` ${ev.name}` : ev.kind === 'lobby' ? ` ${ev.state}` : ''}] (lobby=${log.lobbyState ?? '-'}): ${line.trim().slice(0, 240)}`)
+      this._trace(
+        `TFT.log line [${ev.kind}${ev.kind === 'party' ? ` ${ev.name}` : ev.kind === 'lobby' ? ` ${ev.state}` : ''}] (lobby=${log.lobbyState ?? '-'}): ${line.trim().slice(0, 240)}`
+      )
       // 接受逻辑：AFK_CHECK 一定接受（不看大厅状态）；只有客户端退出 / 已在连游戏服务器才取消
       this._accept.onEvent(ev)
     }
@@ -333,7 +412,7 @@ export class TftClientMain implements IAkariShardInitDispose {
     // 2) 所有带本机接口令牌的进程（云顶客户端进程名未知，按命令行参数找）
     try {
       const ps =
-        "Get-CimInstance Win32_Process -Filter \"CommandLine like '%auth-token%'\" | Select-Object Name,ProcessId,CommandLine | ConvertTo-Json -Compress"
+        'Get-CimInstance Win32_Process -Filter "CommandLine like \'%auth-token%\'" | Select-Object Name,ProcessId,CommandLine | ConvertTo-Json -Compress'
       const { stdout } = await execFileAsync(
         'powershell.exe',
         ['-NoProfile', '-NonInteractive', '-Command', ps],
@@ -342,7 +421,11 @@ export class TftClientMain implements IAkariShardInitDispose {
       const raw = stdout.trim() ? JSON.parse(stdout) : []
       for (const p of Array.isArray(raw) ? raw : [raw]) {
         if (!p?.CommandLine) continue
-        for (const c of parseCommandLineCredentials(String(p.Name), String(p.CommandLine), p.ProcessId)) {
+        for (const c of parseCommandLineCredentials(
+          String(p.Name),
+          String(p.CommandLine),
+          p.ProcessId
+        )) {
           // 英雄联盟客户端自己的接口由原有逻辑处理，这里只要它带出来的 Riot Client 接口
           if (/LeagueClientUx/i.test(c.source) && !/RiotClient/.test(c.source)) continue
           out.push(c)
@@ -392,11 +475,11 @@ export class TftClientMain implements IAkariShardInitDispose {
   /** 云顶独立客户端进程（TFT.exe / TFT-Win64-Shipping.exe）是否在运行 */
   private async _checkTftProcess() {
     try {
-      const { stdout } = await execFileAsync(
-        'tasklist.exe',
-        ['/FO', 'CSV', '/NH'],
-        { windowsHide: true, timeout: 5000, maxBuffer: 4 * 1024 * 1024 }
-      )
+      const { stdout } = await execFileAsync('tasklist.exe', ['/FO', 'CSV', '/NH'], {
+        windowsHide: true,
+        timeout: 5000,
+        maxBuffer: 4 * 1024 * 1024
+      })
       // 虚幻引擎打包后可能叫 TFT.exe 或 TFT-Win64-Shipping.exe
       const names = [...stdout.matchAll(/^"(TFT[\w-]*\.exe)"/gim)].map((m) => m[1])
       // 进程名没对上时，云顶日志 2 分钟内还在写也算开着
@@ -561,7 +644,9 @@ export class TftClientMain implements IAkariShardInitDispose {
           return
         } catch (e: any) {
           this._status.lastAcceptResult = `fail ${e?.response?.status ?? e?.code ?? e?.message} ${target}`
-          this._logger.warn(`TFT accept failed (attempt ${attempt + 1}): ${this._status.lastAcceptResult}`)
+          this._logger.warn(
+            `TFT accept failed (attempt ${attempt + 1}): ${this._status.lastAcceptResult}`
+          )
           await new Promise((r) => setTimeout(r, 400))
         }
       }

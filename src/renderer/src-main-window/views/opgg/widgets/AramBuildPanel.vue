@@ -782,7 +782,7 @@ const SKILL_ROWS = ['Q', 'W', 'E', 'R']
 <style scoped>
 .bp {
   --gold-1: #ecd8a8;
-  --gold-2: #c8aa6e;
+  --gold-2: var(--la-gold, #c8aa6e);
   --gold-3: #a8842a;
   --hair: rgba(200, 170, 110, 0.18);
   --green: #5fd38a;
