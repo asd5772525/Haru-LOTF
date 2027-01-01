@@ -52,7 +52,7 @@ module.exports = {
     target: [
       // 安装包（首次安装用）
       'nsis',
-      // 压缩包（软件内在线更新用，akari-updater 解压覆盖）
+      // 压缩包（软件内在线更新用，haru-updater 解压覆盖）
       '7z'
     ],
     executableName: 'Haru-LOTF',

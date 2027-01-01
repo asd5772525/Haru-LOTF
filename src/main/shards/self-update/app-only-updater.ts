@@ -5,7 +5,7 @@ import path from 'node:path'
 /**
  * 1.6.62：小更新包（只含 resources 目录）的应用脚本。
  *
- * akari-updater.exe 的 apply 会用压缩包内容整体替换安装目录，没法只换一部分，
+ * haru-updater.exe 的 apply 会用压缩包内容整体替换安装目录，没法只换一部分，
  * 所以小更新包由这段 PowerShell 在程序退出后执行：
  *   1. 等主进程及安装目录下的所有进程退出
  *   2. 用系统自带的 tar.exe（Windows 10 1803+）解压到安装目录下的临时目录

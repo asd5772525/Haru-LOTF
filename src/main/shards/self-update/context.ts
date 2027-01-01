@@ -10,7 +10,7 @@ import type { SelfUpdateSettings, SelfUpdateState } from './state'
 export const SELF_UPDATE_MAIN_NAMESPACE = 'self-update-main'
 
 export const DOWNLOAD_DIR_NAME = 'NewUpdates'
-export const UPDATE_EXECUTABLE_NAME = 'akari-updater.exe'
+export const UPDATE_EXECUTABLE_NAME = 'haru-updater.exe'
 export const NEW_VERSION_FLAG = 'NEW_VERSION_FLAG'
 /** 1.6.62：小更新包应用失败时由更新脚本写入（内容是失败的版本号），这个版本改走完整包 */
 export const APP_ONLY_UPDATE_FAILED_FLAG = 'APP_ONLY_UPDATE_FAILED'

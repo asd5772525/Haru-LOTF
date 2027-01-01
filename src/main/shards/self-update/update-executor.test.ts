@@ -32,7 +32,7 @@ vi.mock('@main/i18n', () => ({
 }))
 
 vi.mock('@resources/HARU_ICON.ico?asset', () => ({ default: 'icon' }))
-vi.mock('@resources/akari-updater.exe?asset', () => ({ default: 'akari-updater.exe' }))
+vi.mock('@resources/haru-updater.exe?asset', () => ({ default: 'haru-updater.exe' }))
 vi.mock('node:child_process', () => ({
   default: {
     spawn: vi.fn()

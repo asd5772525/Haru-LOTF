@@ -20,7 +20,7 @@ export class AkariTftOverlayWindow extends BaseAkariWindow<
 > {
   static readonly NAMESPACE_SUFFIX = 'tft-overlay-window'
   static readonly HTML_ENTRY = 'tft-overlay-window.html'
-  static readonly TITLE = 'TFT Overlay'
+  static readonly TITLE = 'Haru TFT'
   /** 1.6.42 设计 B：收起 = 一行 340×40，展开 = 单列 340×724 */
   static readonly BASE_WIDTH = 340
   static readonly BASE_HEIGHT = 40

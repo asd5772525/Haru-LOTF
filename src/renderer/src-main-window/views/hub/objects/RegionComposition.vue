@@ -46,6 +46,7 @@
       :champ="data.champName"
       :word="comp.skinWord"
       :obj="data.obj"
+      :region-key="regionKey"
       @pick="(id) => emit('pick', id)"
     />
     <LogObject

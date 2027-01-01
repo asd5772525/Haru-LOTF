@@ -69,7 +69,7 @@ export class LastUpdateChecker {
 
   /**
    * 1.6.66：小更新包有自己的日志；有失败标记说明走的是小更新包，读日志给出原因。
-   * 走完整包（akari-updater）时没有日志可读，只说没装上。
+   * 走完整包（haru-updater）时没有日志可读，只说没装上。
    */
   private async _failureReason(version: string) {
     const userData = app.getPath('userData')

@@ -1,5 +1,5 @@
 import { DEEP_LINK_PROTOCOL_DEV, DEEP_LINK_PROTOCOL_PROD } from '@main/utils/deep-link'
-import updateExecutablePath from '@resources/akari-updater.exe?asset'
+import updateExecutablePath from '@resources/haru-updater.exe?asset'
 import { app } from 'electron'
 import cp from 'node:child_process'
 import ofs from 'node:original-fs'

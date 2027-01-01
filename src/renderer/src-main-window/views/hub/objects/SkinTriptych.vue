@@ -15,7 +15,7 @@
         @click="s && emit('pick', s.id)"
       >
         <span class="frw" :style="{ height: `${h}px` }">
-          <i class="art" :style="bg(s?.art)" />
+          <i class="art" :style="[artBox, bg(s?.art)]" />
           <img
             v-if="obj['skin-frame']"
             class="fr"
@@ -42,6 +42,7 @@
 </template>
 
 <script setup lang="ts">
+import { skinArtBox } from '@shared/haru/hub-regions/skin-frame-window'
 import { computed } from 'vue'
 
 import type { StageSkin } from './types'
@@ -59,9 +60,12 @@ const props = defineProps<{
   /** 说明前缀（诺克萨斯：战甲） */
   word?: string
   obj: Record<string, string>
+  /** 1.6.100：城邦 key，原画按该城邦框的透明窗口铺 */
+  regionKey?: string
 }>()
 const emit = defineEmits<{ pick: [id: number] }>()
 
+const artBox = computed(() => skinArtBox(props.regionKey))
 const bg = (u?: string) => (u ? { backgroundImage: `url("${u}")` } : undefined)
 const cells = computed<(StageSkin | null)[]>(() => [0, 1, 2].map((i) => props.skins[i] ?? null))
 const hint = computed(() => {
@@ -104,14 +108,10 @@ const head = computed(() => `${props.word ?? '皮肤'} · ${props.champ || '当�
 .sk:not(:disabled):hover .frw {
   transform: translateY(-3px);
 }
-/* 画布 260×400，透明窗口 x30–230、y30–370（稍放大一点，边缘压在框下） */
+/* 1.6.100：位置按各城邦框的透明窗口（skin-frame-window.ts），整身居中、偏上 */
 .art {
   position: absolute;
-  left: 10.5%;
-  top: 6.8%;
-  width: 79%;
-  height: 86.4%;
-  background: color-mix(in srgb, var(--rg-accent) 18%, #050608) 50% 10% / cover no-repeat;
+  background: color-mix(in srgb, var(--rg-accent) 18%, #050608) 50% 18% / cover no-repeat;
 }
 .fr {
   position: absolute;
