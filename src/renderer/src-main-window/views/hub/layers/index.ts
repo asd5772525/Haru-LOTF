@@ -10,7 +10,8 @@ export interface HubLayerSet {
   bg: string
   landmark: string
   fg: string
-  core: { base: string; ring: string; emblem: string; ready: string }
+  /** 1.6.97：ringLit = 整圈点亮的光环（程序用圆锥遮罩露出进度）；plinth = 核心下的托台（两行状态字） */
+  core: { base: string; ring: string; ringLit: string; emblem: string; ready: string; plinth: string }
   /** 1.6.84：obj/<名>.webp → 地址（record、record-win/loss、top5、skin-frame、friend、link、bullet、seal） */
   obj: Record<string, string>
   /** 1.6.85：kit/<名>.webp → 地址（btn-ok/no-normal/hover：大厅助手按钮） */
@@ -77,8 +78,10 @@ export function toLayerSet(key: RegionKey, own: Files, base: Files): HubLayerSet
     core: {
       base: get('core/core-base'),
       ring: get('core/core-ring'),
+      ringLit: get('core/core-ring-lit'),
       emblem: get('core/core-emblem'),
-      ready: get('core/core-ready') || get('core/core-emblem')
+      ready: get('core/core-ready') || get('core/core-emblem'),
+      plinth: get('core/core-plinth')
     },
     obj,
     kit

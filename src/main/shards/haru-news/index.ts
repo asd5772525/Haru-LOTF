@@ -58,15 +58,12 @@ import {
 } from '@shared/haru/wechat-album'
 import { parsePatchReleaseAt } from '@shared/tft/lineup-freshness'
 import axios from 'axios'
-import { BrowserWindow, app, session, shell } from 'electron'
+import { app, session, shell } from 'electron'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { AkariIpcMain } from '../ipc'
 import { AkariLogger, LoggerFactoryMain } from '../logger-factory'
-
-/** 合集网页加载完（验证通过）的判断 */
-const ALBUM_READY_JS = `!!document.querySelector('.album__list, .album_list, [data-link], .album__item')`
 
 /** 1.6.93：缓存里记的热补丁和现在列表里的是否同一批 */
 const sameIds = (a: { docId: string }[] | undefined, b: { item: { docId: string } }[]) =>
@@ -129,22 +126,14 @@ export class HaruNewsMain implements IAkariShardInitDispose {
     this._ipc.onCall(HaruNewsMain.id, 'getActivities', (_, force?: boolean) =>
       this.getActivities(!!force)
     )
+    // 1.6.97：「去验证」= 在外部浏览器打开原文，由用户自己处理（不在应用里开验证窗口、不解验证码）
     this._ipc.onCall(HaruNewsMain.id, 'openWechatVerify', async (_, rawUrl: string) => {
       const album = parseAlbumUrl(String(rawUrl))
       const url = album ? albumPageUrl(album) : (unwrapWechatUrl(rawUrl) ?? rawUrl)
       if (!album && !isWechatArticleUrl(url)) return false
-      try {
-        // 只打开窗口让用户自己完成验证（不绕过），完成后窗口自动关闭
-        await this._loadInWindow(
-          url.trim(),
-          true,
-          3 * 60 * 1000,
-          album ? ALBUM_READY_JS : undefined
-        )
-        return true
-      } catch {
-        return false
-      }
+      if (!isTrustedExternalUrl(url.trim())) return false
+      await shell.openExternal(url.trim())
+      return true
     })
     this._ipc.onCall(HaruNewsMain.id, 'openExternal', (_, url: string) => {
       if (isTrustedExternalUrl(String(url).trim())) void shell.openExternal(String(url).trim())
@@ -547,74 +536,6 @@ export class HaruNewsMain implements IAkariShardInitDispose {
     }
   }
 
-  private _verifying: Promise<string> | null = null
-
-  /**
-   * 用浏览器窗口打开文章，等正文出来后读取页面并关闭窗口。
-   * visible=false：后台隐藏窗口，超时就放弃；visible=true：验证窗口，用户完成验证后自动关闭。
-   */
-  private _loadInWindow(
-    url: string,
-    visible: boolean,
-    timeoutMs: number,
-    readyJs = `!!document.getElementById('js_content')`
-  ) {
-    if (visible && this._verifying) return this._verifying.then(() => this._fetchWechatHtml(url))
-    const job = new Promise<string>((resolve, reject) => {
-      const win = new BrowserWindow({
-        show: visible,
-        width: 460,
-        height: 760,
-        title: '微信要求验证：完成后会自动关闭并继续',
-        autoHideMenuBar: true,
-        alwaysOnTop: visible,
-        webPreferences: {
-          partition: 'persist:haru-wechat',
-          sandbox: true,
-          contextIsolation: true,
-          nodeIntegration: false
-        }
-      })
-      win.webContents.setUserAgent(UA)
-      win.webContents.setAudioMuted(true)
-      win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-      let done = false
-      const finish = (err: Error | null, html?: string) => {
-        if (done) return
-        done = true
-        clearInterval(poll)
-        clearTimeout(timeout)
-        if (!win.isDestroyed()) win.destroy()
-        err ? reject(err) : resolve(html!)
-      }
-      const poll = setInterval(async () => {
-        if (win.isDestroyed()) return
-        try {
-          const ready = await win.webContents.executeJavaScript(readyJs)
-          if (ready) {
-            const html = await win.webContents.executeJavaScript(
-              'document.documentElement.outerHTML'
-            )
-            if (visible) this._logger.info('Wechat verification passed')
-            finish(null, String(html))
-          }
-        } catch {
-          // 页面跳转中，下次再看
-        }
-      }, 700)
-      const timeout = setTimeout(() => finish(new Error('微信验证未完成')), timeoutMs)
-      win.on('closed', () => finish(new Error('微信验证未完成')))
-      win.loadURL(url).catch(() => {})
-    })
-    if (visible) {
-      this._verifying = job.finally(() => {
-        this._verifying = null
-      })
-      return this._verifying
-    }
-    return job
-  }
-
   /**
    * 读公众号合集（专辑）的文章列表，最新在前。时间窗口内的文章翻页最多 3 页（每页 20 篇，间隔 800ms）。
    * 微信返回验证页时抛 NEED_VERIFY（界面显示「去验证」，用户自己完成，不绕过）。
@@ -656,13 +577,10 @@ export class HaruNewsMain implements IAkariShardInitDispose {
     if (!isWechatArticleUrl(url)) throw new Error('不是公众号文章链接（mp.weixin.qq.com/s/…）')
     let html = await this._fetchWechatHtml(url.trim())
     if (isWechatBlockedPage(html)) {
-      // 先在后台隐藏窗口里用完整浏览器打开一次（会跑页面脚本），很多时候这样就过了，用户无感
-      this._logger.info(`Wechat blocked, retry in hidden window: ${url}`)
-      html = await this._loadInWindow(url.trim(), false, 15000).catch(() => '')
-      if (!html || isWechatBlockedPage(html)) {
-        // 还是要验证：不弹窗，交给界面显示「去验证」，用户点了才打开验证窗口
-        throw new Error('NEED_VERIFY:微信要求验证')
-      }
+      // 1.6.97：被微信拦下就直接交给界面显示「去验证」（在外部浏览器打开原文），
+      // 不再在后台隐藏窗口里重试，也不解验证码
+      this._logger.info(`Wechat blocked: ${url}`)
+      throw new Error('NEED_VERIFY:微信要求验证')
     }
     const article = parseWechatArticle(String(html), url.trim())
     if (!article.title && !article.imageUrls.length) {

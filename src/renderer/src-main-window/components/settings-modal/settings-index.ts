@@ -45,7 +45,6 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: 'general.updateSound', tab: 'general', section: '客户端连接', label: '语音提示 · 新版本可用', keywords: ['声音', '提示音', '音效', '语音', '语音提示', '新版本', '更新', 'update', 'sound'] },
   { id: 'general.praiseSound', tab: 'general', section: '客户端连接', label: '语音提示 · 启动问候', keywords: ['问候', '欢迎', '声音', '提示音', '音效', '语音', '语音提示', '哈鲁哥真帅', '启动', '打开', '彩蛋', 'sound'] },
   { id: 'general.wegamePath', tab: 'general', section: '客户端连接', label: 'WeGame 路径', keywords: ['wegame', '启动', 'wegame.exe', '腾讯', '图标'] },
-  { id: 'general.respawnTimer', tab: 'general', section: '对局中', label: '复活倒计时', keywords: ['重生'], topbar: true },
   { id: 'general.streamerMode', tab: 'general', section: '隐私', label: '直播模式（隐藏敏感信息）', keywords: ['主播', '隐私', '名字'] },
   { id: 'general.streamerStyledName', tab: 'general', section: '隐私', label: '使用风格化的名字', keywords: ['直播'] },
   { id: 'general.contentProtection', tab: 'general', section: '隐私', label: '内容保护', keywords: ['录屏', '截图'] },
@@ -104,16 +103,9 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: 'win.auxOpacity', tab: 'windows', section: '大厅助手', label: '大厅助手不透明度', keywords: ['透明'] },
   { id: 'win.auxSkin', tab: 'windows', section: '大厅助手', label: '皮肤设置器', keywords: ['皮肤'] },
   { id: 'win.auxReset', tab: 'windows', section: '大厅助手', label: '重置大厅助手位置', keywords: ['位置'] },
-  { id: 'win.ogWindow', tab: 'windows', section: '对局叠加窗口', label: '启用对局叠加窗口', keywords: ['叠加', '游戏内'] },
   { id: 'win.keyOverlay', tab: 'windows', section: '快捷键', label: '开关云顶小窗', keywords: ['alt+shift+t', '快捷键'] },
   { id: 'win.keyPrev', tab: 'windows', section: '快捷键', label: '小窗上一个阵容', keywords: ['快捷键'] },
   { id: 'win.keyNext', tab: 'windows', section: '快捷键', label: '小窗下一个阵容', keywords: ['快捷键'] },
-  { id: 'win.keyOgWindow', tab: 'windows', section: '快捷键', label: '显示对局叠加窗口', keywords: ['快捷键'] },
-  { id: 'win.cdEnabled', tab: 'windows', section: '技能计时器窗口', label: '启用技能计时器窗口', keywords: ['计时器', '召唤师技能'], advanced: 'win-cdtimer' },
-  { id: 'win.cdKey', tab: 'windows', section: '技能计时器窗口', label: '计时器窗口快捷键', keywords: ['快捷键'], advanced: 'win-cdtimer' },
-  { id: 'win.cdReset', tab: 'windows', section: '技能计时器窗口', label: '重置计时器窗口位置', advanced: 'win-cdtimer' },
-  { id: 'win.cdType', tab: 'windows', section: '技能计时器窗口', label: '计时器类型', advanced: 'win-cdtimer' },
-  { id: 'win.cdReverse', tab: 'windows', section: '技能计时器窗口', label: '反转时间调整方向', advanced: 'win-cdtimer' },
 
   // 关于与更新
   { id: 'about.version', tab: 'about', section: '关于', label: '版本与许可', keywords: ['关于', 'mit'] },
@@ -130,7 +122,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: 'about.logLevel', tab: 'about', section: '高级', label: '日志级别', keywords: ['log'], advanced: 'about-adv' },
   { id: 'about.proxy', tab: 'about', section: '高级', label: 'HTTP 代理', keywords: ['proxy', '代理主机', '端口'], advanced: 'about-adv' },
   { id: 'about.hwAccel', tab: 'about', section: '高级', label: '禁用硬件加速', keywords: ['gpu'], advanced: 'about-adv' },
-  { id: 'about.dev', tab: 'about', section: '高级', label: '开发者（日志 / 数据目录、LCU 事件、运行信息）', keywords: ['调试', 'debug', '目录'], advanced: 'about-adv' },
+  { id: 'about.dev', tab: 'about', section: '高级', label: '开发者（日志 / 数据目录、运行信息）', keywords: ['调试', 'debug', '目录'], advanced: 'about-adv' },
   { id: 'about.uninstall', tab: 'about', section: '卸载', label: '卸载应用' }
 ]
 

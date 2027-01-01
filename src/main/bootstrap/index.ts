@@ -21,8 +21,6 @@ import { LeagueClientUxMain } from '@main/shards/league-client-ux'
 import { LoggerFactoryMain } from '@main/shards/logger-factory'
 import { MobxUtilsMain } from '@main/shards/mobx-utils'
 import { OngoingGameMain } from '@main/shards/ongoing-game'
-import { RendererDebugMain } from '@main/shards/renderer-debug'
-import { RespawnTimerMain } from '@main/shards/respawn-timer'
 import { RiotClientMain } from '@main/shards/riot-client'
 import { SavedPlayerMain } from '@main/shards/saved-player'
 import { SelfUpdateMain } from '@main/shards/self-update'
@@ -339,13 +337,11 @@ export function bootstrap() {
     manager.use(TftClientMain)
     manager.use(AutoSelectMain)
     manager.use(OngoingGameMain)
-    manager.use(RespawnTimerMain)
     manager.use(SavedPlayerMain)
     manager.use(SgpMain)
 
     // other
     manager.use(ExtraAssetsMain)
-    manager.use(RendererDebugMain)
 
     // external shards
     const shardsDir = path.join(app.getPath('exe'), '..', 'shards')

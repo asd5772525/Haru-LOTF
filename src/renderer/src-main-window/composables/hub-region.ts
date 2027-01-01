@@ -12,9 +12,12 @@ import {
   useGameHintWindowStore
 } from '@renderer-shared/shards/window-manager/store'
 import { type RegionKey, pickRegion, regionToSave } from '@shared/haru/hub-regions'
-import { computed, watch } from 'vue'
+import { type EffectScope, type Ref, computed, effectScope, ref, watch } from 'vue'
 
 import { hubRegionLast, hubRegionPinChamp, hubRegionPref } from './haru-prefs'
+import { settleDelay } from './hub-region-settle'
+
+export { CHAMP_SETTLE_MS, settleDelay } from './hub-region-settle'
 
 /** 1.6.93：这局对局里自己的英雄（指挥台皮肤和城邦共用；国服 puuid 为空时按召唤师编号找） */
 export function useGameChampion() {
@@ -34,14 +37,57 @@ export function useGameChampion() {
   })
 }
 
-/** 这局拿到的英雄：选人阶段 = 分到 / 锁定的英雄；对局中 = 这局的英雄 */
-export function useObtainedChampion() {
+/** 这局拿到的英雄（原始值，随时在变）：选人阶段 = 分到 / 锁定的英雄；对局中 = 这局的英雄 */
+export function useRawObtainedChampion() {
   const lcs = useLeagueClientStore()
   const game = useGameChampion()
   return computed(() => {
     if (!lcs.isConnected) return 0
     return lcs.champSelect.currentChampion || game.value || 0
   })
+}
+
+let settledScope: EffectScope | null = null
+let settledRef: Ref<number> | null = null
+
+/**
+ * 拿到的英雄（城邦用）：1.6.97 起大乱斗选人中换替补 / 重随不立刻算，
+ * 到选人最后阶段、英雄 4 秒不变或进入对局才算。全应用一份。
+ */
+export function useObtainedChampion(): Readonly<Ref<number>> {
+  if (settledRef) return settledRef
+  settledScope = effectScope(true)
+  settledRef = settledScope.run(() => {
+    const lcs = useLeagueClientStore()
+    const raw = useRawObtainedChampion()
+    const settled = ref(raw.value)
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const apply = () => {
+      if (timer) clearTimeout(timer)
+      timer = null
+      const delay = settleDelay({
+        phase: lcs.gameflow.phase,
+        timerPhase: lcs.champSelect.session?.timer?.phase
+      })
+      if (!raw.value || raw.value === settled.value || delay === 0) {
+        // 没英雄时也直接跟（城邦会用上次存的）；同一个英雄不用等
+        if (delay === 0 || !raw.value) settled.value = raw.value
+        return
+      }
+      const want = raw.value
+      timer = setTimeout(() => {
+        timer = null
+        if (raw.value === want) settled.value = want
+      }, delay)
+    }
+    watch(
+      () => [raw.value, lcs.gameflow.phase, lcs.champSelect.session?.timer?.phase] as const,
+      apply,
+      { immediate: true }
+    )
+    return settled
+  })!
+  return settledRef
 }
 
 /** 顶栏手动选城邦：记下当时的英雄 */

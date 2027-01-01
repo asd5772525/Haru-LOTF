@@ -142,21 +142,6 @@
       </SettingsRow>
     </SettingsSection>
 
-    <SettingsSection title="对局中">
-      <SettingsRow
-        data-sid="general.respawnTimer"
-        label="复活倒计时"
-        topbar
-        :label-description="t('settings.misc.respawnTimer.enabled.description')"
-        :label-width="400"
-      >
-        <NSwitch
-          size="small"
-          :value="rts.settings.enabled"
-          @update:value="(val) => rt.setEnabled(val)"
-        />
-      </SettingsRow>
-    </SettingsSection>
 
     <SettingsSection title="隐私">
       <SettingsRow
@@ -209,8 +194,6 @@ import { AppCommonRenderer } from '@renderer-shared/shards/app-common'
 import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
 import { LeagueClientRenderer } from '@renderer-shared/shards/league-client'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
-import { RespawnTimerRenderer } from '@renderer-shared/shards/respawn-timer'
-import { useRespawnTimerStore } from '@renderer-shared/shards/respawn-timer/store'
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import {
   useMainWindowStore,
@@ -263,8 +246,6 @@ const as = useAppCommonStore()
 const app = useInstance(AppCommonRenderer)
 const lcs = useLeagueClientStore()
 const lc = useInstance(LeagueClientRenderer)
-const rts = useRespawnTimerStore()
-const rt = useInstance(RespawnTimerRenderer)
 const wms = useWindowManagerStore()
 const mws = useMainWindowStore()
 const wm = useInstance(WindowManagerRenderer)

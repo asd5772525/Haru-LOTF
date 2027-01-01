@@ -14,12 +14,10 @@ import { SettingFactoryMain } from '../setting-factory'
 import { SetterSettingService } from '../setting-factory/setter-setting-service'
 import { AkariAuxWindow } from './aux-window/window'
 import { settingToNativeBackgroundMaterial } from './background-material-resolver'
-import { AkariCdTimerWindow } from './cd-timer-window/windows'
 import { WINDOW_MANAGER_MAIN_NAMESPACE, type WindowManagerMainContext } from './context'
 import { AkariGameHintWindow } from './game-hint-window/window'
 import { WindowManagerLifecycleController } from './lifecycle-controller'
 import { AkariMainWindow } from './main-window/window'
-import { AkariOngoingGameWindow } from './ongoing-game-window/window'
 import { WindowManagerSettings, WindowManagerState } from './state'
 import { AkariTftOverlayWindow } from './tft-overlay-window/window'
 
@@ -37,8 +35,6 @@ export class WindowManagerMain implements IAkariShardInitDispose {
 
   public readonly mainWindow: AkariMainWindow
   public readonly auxWindow: AkariAuxWindow
-  public readonly ongoingGameWindow: AkariOngoingGameWindow
-  public readonly cdTimerWindow: AkariCdTimerWindow
   public readonly tftOverlayWindow: AkariTftOverlayWindow
   public readonly gameHintWindow: AkariGameHintWindow
 
@@ -71,15 +67,11 @@ export class WindowManagerMain implements IAkariShardInitDispose {
     this._context = this.getContext()
     this.mainWindow = new AkariMainWindow(this._context)
     this.auxWindow = new AkariAuxWindow(this._context)
-    this.ongoingGameWindow = new AkariOngoingGameWindow(this._context)
-    this.cdTimerWindow = new AkariCdTimerWindow(this._context)
     this.tftOverlayWindow = new AkariTftOverlayWindow(this._context)
     this.gameHintWindow = new AkariGameHintWindow(this._context)
     this._lifecycleController = new WindowManagerLifecycleController(this._context, {
       mainWindow: this.mainWindow,
       auxWindow: this.auxWindow,
-      ongoingGameWindow: this.ongoingGameWindow,
-      cdTimerWindow: this.cdTimerWindow,
       tftOverlayWindow: this.tftOverlayWindow,
       gameHintWindow: this.gameHintWindow
     })

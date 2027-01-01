@@ -1,7 +1,6 @@
 import commonZhCN from '@shared/i18n/zh-CN/common.yaml'
 import automationZhCN from '@shared/i18n/zh-CN/renderer/automation.yaml'
 import auxWindowZhCN from '@shared/i18n/zh-CN/renderer/aux-window.yaml'
-import cdTimerZhCN from '@shared/i18n/zh-CN/renderer/cd-timer.yaml'
 import gameAssetsZhCN from '@shared/i18n/zh-CN/renderer/game-assets.yaml'
 import leagueClientZhCN from '@shared/i18n/zh-CN/renderer/league-client.yaml'
 import matchCardZhCN from '@shared/i18n/zh-CN/renderer/match-card.yaml'
@@ -44,7 +43,6 @@ const rendererZhCN = mergeRendererResources(
   ongoingGameZhCN,
   auxWindowZhCN,
   opggZhCN,
-  cdTimerZhCN,
   notificationsZhCN
 )
 

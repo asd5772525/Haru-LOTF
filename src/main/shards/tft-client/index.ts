@@ -26,6 +26,7 @@ import {
   sgpErrorText,
   tftPartyPaths
 } from '@shared/haru/tft-party'
+import { TFT_PROCESS_NAMES, runningProcessNames, tasklistCsv } from '@main/utils/procs'
 import axios, { type AxiosInstance } from 'axios'
 import { readFile, readdir, stat } from 'node:fs/promises'
 import https from 'node:https'
@@ -47,6 +48,12 @@ const SCAN_INTERVAL = 10_000
 const PROC_CHECK_IDLE_MS = 2_500
 const PROC_CHECK_RUNNING_MS = 10_000
 const POLL_INTERVAL = 1_000
+/** 1.6.97：事件 WS 在线时确认框轮询只做兜底，放慢到 4 秒 */
+const POLL_INTERVAL_WS_ALIVE = 4_000
+/** 1.6.97：云顶日志在写、native 没认出进程名时，最多每分钟用 tasklist 认一次新名字 */
+const PROC_NAME_LEARN_MS = 60_000
+/** 1.6.97：状态有变化时推给渲染进程；日志写入时间按 5 秒取整，免得云顶在写日志时每秒都推 */
+const STATUS_PUSH_CHECK_MS = 1_000
 const ACCEPT_COOLDOWN = 8_000
 const LOG_POLL_INTERVAL = 300
 /** 日志多久没写就当客户端没开（云顶客户端在大厅时也会不停写日志） */
@@ -55,6 +62,9 @@ const LOG_IDLE_MS = 10 * 60_000
 interface ApiConn {
   cred: LocalApiCredential
   http: AxiosInstance
+  agent: https.Agent
+  /** 1.6.97：从进程命令行（CIM 扫描）找到的，不是 lockfile */
+  fromCim: boolean
   ws: WebSocket | null
   paths: string[]
   readyState: string[]
@@ -76,6 +86,11 @@ export class TftClientMain implements IAkariShardInitDispose {
   private _pollTimer: NodeJS.Timeout | null = null
   private _scanning = false
   private _polling = false
+  private _lastPollAt = 0
+  private _statusPushTimer: NodeJS.Timeout | null = null
+  private _lastPushed = ''
+  /** 1.6.97：/help 接口清单按 port:token 缓存，重连不重拉 */
+  private readonly _helpCache = new Map<string, string[]>()
   /** Riot Client 本机接口那条（旧）路径自己的计时器，和云顶日志路径互不影响 */
   private _apiLastAcceptAt = 0
   private _apiAcceptTimer: NodeJS.Timeout | null = null
@@ -84,7 +99,6 @@ export class TftClientMain implements IAkariShardInitDispose {
   private readonly _status: TftClientStatus = {
     apis: [],
     readyCheckPaths: [],
-    recentEventUris: [],
     phase: null,
     lastReadyCheckAt: null,
     lastAcceptAt: null,
@@ -130,6 +144,10 @@ export class TftClientMain implements IAkariShardInitDispose {
 
   async onInit() {
     this._ipc.onCall(TftClientMain.id, 'getStatus', () => this.getStatus())
+    // 1.6.97：诊断用的大字段单独取（只在诊断 / 状态弹窗打开时要）
+    this._ipc.onCall(TftClientMain.id, 'getDiagnostics', () => this.getDiagnostics())
+    // 1.6.97：指挥台核心「接受对局」（云顶确认框时，用户自己点）
+    this._ipc.onCall(TftClientMain.id, 'acceptNow', () => this._accept.acceptNow())
     this._ipc.onCall(TftClientMain.id, 'createLobby', (_, queueId: number) =>
       this.createLobby(queueId)
     )
@@ -145,6 +163,16 @@ export class TftClientMain implements IAkariShardInitDispose {
     this._logTimer = setInterval(() => void this._pollLog(), LOG_POLL_INTERVAL)
     void this._checkTftProcess()
     this._scheduleProcCheck()
+    this._statusPushTimer = setInterval(() => this._pushStatusIfChanged(), STATUS_PUSH_CHECK_MS)
+  }
+
+  /** 1.6.97：主进程比较状态，有变化才推 'status' 事件（渲染进程不再 1.5 秒轮询） */
+  private _pushStatusIfChanged() {
+    const st = this.getStatus()
+    const key = JSON.stringify(st)
+    if (key === this._lastPushed) return
+    this._lastPushed = key
+    this._ipc.sendEvent(TftClientMain.id, 'status', st)
   }
 
   // 1.6.55：云顶进程单独快查——没开时每 2.5 秒一次（原来跟 10 秒的完整扫描走，首页「扫描中」要等十几秒），
@@ -171,8 +199,8 @@ export class TftClientMain implements IAkariShardInitDispose {
     if (this._apiAcceptTimer) clearTimeout(this._apiAcceptTimer)
     this._accept.cancel('app exit')
     if (this._logTimer) clearInterval(this._logTimer)
-    for (const c of this._conns.values()) c.ws?.close()
-    this._conns.clear()
+    if (this._statusPushTimer) clearInterval(this._statusPushTimer)
+    for (const [k, c] of [...this._conns]) this._dropConn(k, c)
   }
 
   getStatus(): TftClientStatus {
@@ -185,7 +213,6 @@ export class TftClientMain implements IAkariShardInitDispose {
         paths: c.paths.length
       })),
       readyCheckPaths: [...new Set([...this._conns.values()].flatMap((c) => c.readyState))],
-      recentEventUris: [...this._seenUris].slice(-40),
       logFile: this._tail.file,
       // 进程在运行就算开着（大厅挂机时日志可能很久不写）；进程名没认出来时再看日志
       clientActive:
@@ -195,13 +222,21 @@ export class TftClientMain implements IAkariShardInitDispose {
       // 接受时会现取会话；LCU 连着或有备用会话就算备好
       sessionReady: this._lcuConnected() || this._accept.fallbackSessionFresh,
       lcuConnected: this._lcuConnected(),
-      logWriteAt: this._log.lastWriteAt || null,
+      // 1.6.97：按 5 秒取整，状态推送不会因为日志一直在写而每秒都推
+      logWriteAt: this._log.lastWriteAt ? Math.floor(this._log.lastWriteAt / 5000) * 5000 : null,
       sessionAt: this._accept.fallbackSessionAt,
       processRunning: !!this._windowManager.state.tftClientRunning,
       lastReadyCheckAt: this._accept.lastReadyCheckAt ?? this._status.lastReadyCheckAt,
       lastAcceptAt: this._accept.lastAcceptAt ?? this._status.lastAcceptAt,
-      lastAcceptResult: this._accept.lastAcceptResult ?? this._status.lastAcceptResult,
-      acceptTrace: getTftAcceptTrace().slice(-60)
+      lastAcceptResult: this._accept.lastAcceptResult ?? this._status.lastAcceptResult
+    }
+  }
+
+  /** 1.6.97：诊断用（接受记录 60 行 + 最近事件路径 40 条），从 getStatus 拆出来 */
+  getDiagnostics() {
+    return {
+      acceptTrace: getTftAcceptTrace().slice(-60),
+      recentEventUris: [...this._seenUris].slice(-40)
     }
   }
 
@@ -390,7 +425,8 @@ export class TftClientMain implements IAkariShardInitDispose {
   // -------------------------------------------------------------------------
   // 找接口
 
-  private async _findCredentials(): Promise<LocalApiCredential[]> {
+  /** 1) Riot Client 的 lockfile（读一个小文件，很便宜） */
+  private async _lockfileCredentials(): Promise<LocalApiCredential[]> {
     const out: LocalApiCredential[] = []
 
     // 1) Riot Client 的 lockfile（云顶客户端用的就是 Riot Client 的本机接口）
@@ -408,8 +444,15 @@ export class TftClientMain implements IAkariShardInitDispose {
         }
       }
     }
+    return dedupeCredentials(out)
+  }
 
-    // 2) 所有带本机接口令牌的进程（云顶客户端进程名未知，按命令行参数找）
+  /**
+   * 2) 所有带本机接口令牌的进程（按命令行参数找，要起 PowerShell + WMI，单次几百毫秒 CPU）。
+   * 1.6.97：只在云顶进程在跑、又没能从 lockfile 接上时才跑。
+   */
+  private async _cimCredentials(): Promise<LocalApiCredential[]> {
+    const out: LocalApiCredential[] = []
     try {
       const ps =
         'Get-CimInstance Win32_Process -Filter "CommandLine like \'%auth-token%\'" | Select-Object Name,ProcessId,CommandLine | ConvertTo-Json -Compress'
@@ -451,40 +494,71 @@ export class TftClientMain implements IAkariShardInitDispose {
       ) {
         void this._accept.prefetch()
       }
-      const creds = await this._findCredentials()
-      const keys = new Set(creds.map((c) => `${c.port}:${c.token}`))
+      const tftRunning = !!this._windowManager.state.tftClientRunning
+      const lock = await this._lockfileCredentials()
+      const lockKeys = new Set(lock.map((c) => `${c.port}:${c.token}`))
 
-      // 关掉已经不存在的
-      for (const [k, c] of this._conns) {
-        if (!keys.has(k) || !c.alive) {
-          c.ws?.close()
-          this._conns.delete(k)
-        }
+      // 关掉已经不存在 / 断开的：lockfile 那条以 lockfile 为准；命令行扫出来的在云顶关掉后一起丢掉
+      for (const [k, c] of [...this._conns]) {
+        const gone = c.fromCim ? !tftRunning : !lockKeys.has(k)
+        if (gone || !c.alive) this._dropConn(k, c)
       }
-      for (const cred of creds) {
+      for (const cred of lock) {
         const k = `${cred.port}:${cred.token}`
-        if (!this._conns.has(k)) await this._connect(cred)
+        if (!this._conns.has(k)) await this._connect(cred, false)
+      }
+
+      // 云顶开着、却没有任何一条活着的接口：才去扫进程命令行
+      const anyAlive = [...this._conns.values()].some((c) => c.alive)
+      if (tftRunning && !anyAlive) {
+        const cim = await this._cimCredentials()
+        for (const cred of cim) {
+          const k = `${cred.port}:${cred.token}`
+          if (!this._conns.has(k)) await this._connect(cred, true)
+        }
       }
     } finally {
       this._scanning = false
     }
   }
 
+  /** 1.6.97：删连接时顺手关 WS、销毁 keep-alive 连接池（原来 Riot Client 换端口后 socket 一直挂着） */
+  private _dropConn(key: string, c: ApiConn) {
+    try {
+      c.ws?.close()
+    } catch {
+      // 已关
+    }
+    c.agent.destroy()
+    this._conns.delete(key)
+  }
+
   private _lastTftProcNames = ''
+  /** native 认不出、靠 tasklist 认出来的额外进程名（国服可能另有名字） */
+  private readonly _extraTftNames = new Set<string>()
+  private _lastNameLearnAt = 0
 
   /** 云顶独立客户端进程（TFT.exe / TFT-Win64-Shipping.exe）是否在运行 */
   private async _checkTftProcess() {
     try {
-      const { stdout } = await execFileAsync('tasklist.exe', ['/FO', 'CSV', '/NH'], {
-        windowsHide: true,
-        timeout: 5000,
-        maxBuffer: 4 * 1024 * 1024
-      })
-      // 虚幻引擎打包后可能叫 TFT.exe 或 TFT-Win64-Shipping.exe
-      const names = [...stdout.matchAll(/^"(TFT[\w-]*\.exe)"/gim)].map((m) => m[1])
+      // 1.6.97：native 查进程快照，不再每 2.5 秒起一次 tasklist
+      let names = await runningProcessNames([...TFT_PROCESS_NAMES, ...this._extraTftNames])
+      const logFresh = this._log.active && Date.now() - this._log.lastWriteAt < 120_000
+      const learn =
+        names !== null &&
+        !names.length &&
+        logFresh &&
+        Date.now() - this._lastNameLearnAt > PROC_NAME_LEARN_MS
+      if (names === null || learn) {
+        // native 不可用，或日志在写但进程名没认出来：用 tasklist 看一眼（后者最多每分钟一次）
+        this._lastNameLearnAt = Date.now()
+        const csv = await tasklistCsv()
+        // 虚幻引擎打包后可能叫 TFT.exe 或 TFT-Win64-Shipping.exe
+        names = [...csv.matchAll(/^"(TFT[\w-]*\.exe)"/gim)].map((m) => m[1])
+        for (const n of names) if (!TFT_PROCESS_NAMES.includes(n)) this._extraTftNames.add(n)
+      }
       // 进程名没对上时，云顶日志 2 分钟内还在写也算开着
-      const running =
-        names.length > 0 || (this._log.active && Date.now() - this._log.lastWriteAt < 120_000)
+      const running = names.length > 0 || logFresh
       if (names.length && names.join() !== this._lastTftProcNames) {
         this._lastTftProcNames = names.join()
         this._logger.info(`TFT processes: ${this._lastTftProcNames}`)
@@ -494,28 +568,47 @@ export class TftClientMain implements IAkariShardInitDispose {
         this._windowManager.state.setTftClientRunning(running)
       }
     } catch {
-      // tasklist 不可用时保持原状
+      // 查不了进程时保持原状
     }
   }
 
-  private async _connect(cred: LocalApiCredential) {
+  private async _connect(cred: LocalApiCredential, fromCim: boolean) {
     const auth = Buffer.from(`riot:${cred.token}`).toString('base64')
+    const agent = new https.Agent({ rejectUnauthorized: false, keepAlive: true, maxSockets: 8 })
     const http = axios.create({
       baseURL: `https://127.0.0.1:${cred.port}`,
       timeout: 4000,
-      httpsAgent: new https.Agent({ rejectUnauthorized: false, keepAlive: true, maxSockets: 8 }),
+      httpsAgent: agent,
       headers: { Authorization: `Basic ${auth}` }
     })
-    const conn: ApiConn = { cred, http, ws: null, paths: [], readyState: [], alive: true }
+    const conn: ApiConn = {
+      cred,
+      http,
+      agent,
+      fromCim,
+      ws: null,
+      paths: [],
+      readyState: [],
+      alive: true
+    }
+    const key = `${cred.port}:${cred.token}`
 
-    // 接口清单
-    for (const p of ['/help?format=Full', '/help']) {
-      try {
-        const { data } = await http.get(p)
-        conn.paths = collectApiPaths(data)
-        if (conn.paths.length) break
-      } catch {
-        // 有的接口不开放 /help
+    // 接口清单（1.6.97：同一 port:token 只拉一次，WS 断了重连不再重拉大 JSON）
+    const cached = this._helpCache.get(key)
+    if (cached) conn.paths = cached
+    else {
+      for (const p of ['/help?format=Full', '/help']) {
+        try {
+          const { data } = await http.get(p)
+          conn.paths = collectApiPaths(data)
+          if (conn.paths.length) break
+        } catch {
+          // 有的接口不开放 /help
+        }
+      }
+      if (conn.paths.length) {
+        this._helpCache.set(key, conn.paths)
+        if (this._helpCache.size > 8) this._helpCache.delete(this._helpCache.keys().next().value!)
       }
     }
     if (!conn.paths.length) {
@@ -525,12 +618,13 @@ export class TftClientMain implements IAkariShardInitDispose {
       } catch (e: any) {
         if (!e?.response) {
           this._logger.info(`Local API ${cred.source}:${cred.port} not reachable`)
+          agent.destroy()
           return
         }
       }
     }
     conn.readyState = pickReadyCheckPaths(conn.paths).state
-    this._conns.set(`${cred.port}:${cred.token}`, conn)
+    this._conns.set(key, conn)
 
     const interesting = interestingPaths(conn.paths)
     this._logger.info(
@@ -593,7 +687,12 @@ export class TftClientMain implements IAkariShardInitDispose {
   }
 
   private async _poll() {
+    // 1.6.97：云顶没开不轮询；WS 在线时只做 4 秒一次的兜底
     if (this._polling || !this._autoGameflow.settings.autoAcceptEnabled) return
+    if (!this._windowManager.state.tftClientRunning) return
+    const wsAlive = [...this._conns.values()].some((c) => c.alive && c.ws?.readyState === WebSocket.OPEN)
+    if (wsAlive && Date.now() - this._lastPollAt < POLL_INTERVAL_WS_ALIVE) return
+    this._lastPollAt = Date.now()
     this._polling = true
     try {
       for (const conn of this._conns.values()) {

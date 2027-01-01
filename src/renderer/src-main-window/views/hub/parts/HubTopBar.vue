@@ -48,7 +48,7 @@
             </div>
           </div>
         </div>
-        <div v-else class="who__hint">点左上角 HARU 启动 WeGame</div>
+        <div v-else class="who__hint">{{ disconnectedHint }}</div>
       </div>
     </div>
 
@@ -133,6 +133,7 @@ import { computed, ref, watch } from 'vue'
 import { pushLog } from '@main-window/composables/haru-log'
 import { hubRegionPref, voiceLevel } from '@main-window/composables/haru-prefs'
 import { setHubRegionPref, useObtainedChampion } from '@main-window/composables/hub-region'
+import { useTftClientStatus } from '@main-window/composables/useTftClientStatus'
 import { errText } from './hub-utils'
 
 const props = defineProps<{
@@ -160,6 +161,11 @@ const clockDate = computed(() => {
 })
 
 // ===== 身份 / 在线状态 =====
+// 1.6.97：只开着云顶客户端时不再让人去启动 WeGame
+const { status: tftStatus } = useTftClientStatus()
+const disconnectedHint = computed(() =>
+  tftStatus.value?.clientActive ? '云顶客户端已连接' : '点左上角 HARU 启动 WeGame'
+)
 const me = computed(() => (lcs.isConnected ? lcs.summoner.me : null))
 const availability = computed(() =>
   lcs.isConnected ? availabilityLabel(lcs.chat.me?.availability) : null

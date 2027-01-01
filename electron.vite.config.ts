@@ -93,8 +93,6 @@ export default defineConfig({
       alias: {
         '@main-window': resolve('src/renderer/src-main-window'),
         '@aux-window': resolve('src/renderer/src-aux-window'),
-        '@ongoing-game-window': resolve('src/renderer/src-ongoing-game-window'),
-        '@cd-timer-window': resolve('src/renderer/src-cd-timer-window'),
         '@game-hint-window': resolve('src/renderer/src-game-hint-window'),
         '@shared': resolve('src/shared'),
         '@renderer-shared': resolve('src/renderer-shared')
@@ -118,8 +116,6 @@ export default defineConfig({
         input: {
           mainWindow: resolve(__dirname, 'src/renderer/main-window.html'),
           auxWindow: resolve(__dirname, 'src/renderer/aux-window.html'),
-          ongoingGameWindow: resolve(__dirname, 'src/renderer/ongoing-game-window.html'),
-          cdTimerWindow: resolve(__dirname, 'src/renderer/cd-timer-window.html'),
           tftOverlayWindow: resolve(__dirname, 'src/renderer/tft-overlay-window.html'),
           gameHintWindow: resolve(__dirname, 'src/renderer/game-hint-window.html')
         }

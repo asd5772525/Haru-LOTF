@@ -63,9 +63,15 @@ describe('settings-index', () => {
   })
 
   it('tab counts mark advanced groups', () => {
-    expect(tabCountLabel('general')).toBe('13') // 1.6.60：去掉语言设置项；1.6.65：加话多程度
+    expect(tabCountLabel('general')).toBe('12') // 1.6.60：去掉语言设置项；1.6.65：加话多程度；1.6.97：去掉复活倒计时
     expect(tabCountLabel('automation')).toBe('5 + 高级')
     expect(tabCountLabel('about')).toMatch(/\+ 高级$/)
+  })
+
+  it('1.6.97：复活倒计时、技能计时器窗口、对局叠加窗口已移除，搜不到', () => {
+    const ids = SETTINGS_ENTRIES.map((e) => e.id)
+    for (const id of ['general.respawnTimer', 'win.ogWindow', 'win.keyOgWindow', 'win.cdEnabled'])
+      expect(ids).not.toContain(id)
   })
 
   it('1.6.60：画面点击兜底已移除，搜不到', () => {
@@ -77,7 +83,7 @@ describe('settings-index', () => {
   it('topbar-mirrored rows are tagged', () => {
     const topbar = SETTINGS_ENTRIES.filter((e) => e.topbar).map((e) => e.id)
     expect(topbar).toEqual(
-      expect.arrayContaining(['auto.accept', 'tft.overlayAutoShow', 'general.respawnTimer', 'aram.autoSelect'])
+      expect.arrayContaining(['auto.accept', 'tft.overlayAutoShow', 'aram.autoSelect'])
     )
   })
 

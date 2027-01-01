@@ -86,32 +86,20 @@ export class LeagueClientUxMain implements IAkariShardInitDispose {
     }
   }
 
+  /** 1.6.97：轮询间隔只由这里管（原来 update() 每次都把计时器重设回 2 秒，连上后放慢到 60 秒从没生效） */
   setPollInterval(interval: number, immediate = false) {
-    if (this._pollTimerId) {
-      clearInterval(this._pollTimerId)
-
-      if (immediate) {
-        this.update()
-      }
-
-      this._pollTimerId = setInterval(() => this.update(), interval)
-    }
+    if (!this._pollTimerId) return
+    clearInterval(this._pollTimerId)
+    if (immediate) void this.update()
+    this._pollTimerId = setInterval(() => void this.update(), interval)
   }
 
   /**
-   * 立即更新状态
+   * 立即更新状态（不动计时器）
    */
   async update() {
     try {
       this.state.setLaunchedClients(await this._commandLineReader.read())
-
-      if (this._pollTimerId) {
-        clearInterval(this._pollTimerId)
-      }
-      this._pollTimerId = setInterval(
-        () => this.update(),
-        LeagueClientUxMain.CLIENT_CMD_DEFAULT_POLL_INTERVAL
-      )
     } catch (error) {
       this._ipc.sendEvent(LeagueClientUxMain.id, 'error-polling')
       this._logger.error(`Failed to get Ux command line`, error)
@@ -142,9 +130,9 @@ export class LeagueClientUxMain implements IAkariShardInitDispose {
   }
 
   private _watchExistingUx() {
-    this.update()
+    void this.update()
     this._pollTimerId = setInterval(
-      () => this.update(),
+      () => void this.update(),
       LeagueClientUxMain.CLIENT_CMD_DEFAULT_POLL_INTERVAL
     )
   }

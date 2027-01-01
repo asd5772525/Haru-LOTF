@@ -77,11 +77,6 @@
     </NModal>
 
     <div class="right">
-      <!-- 复活倒计时 -->
-      <div v-if="rts.settings.enabled && rts.info.isDead" class="pill pill--warn">
-        复活 {{ Math.ceil(rts.info.timeLeft) }} 秒
-      </div>
-
       <!-- 自动接受：开着且正常时不显示；关掉或出问题时出现琥珀色胶囊 -->
       <div
         v-if="!ags.settings.autoAcceptEnabled || autoAcceptBlocked || lastFailed"
@@ -247,7 +242,6 @@ import { useAutoGameflowStore } from '@renderer-shared/shards/auto-gameflow/stor
 import { AutoSelectRenderer } from '@renderer-shared/shards/auto-select'
 import { useAutoSelectStore } from '@renderer-shared/shards/auto-select/store'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
-import { useRespawnTimerStore } from '@renderer-shared/shards/respawn-timer/store'
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import { useTftOverlayWindowStore } from '@renderer-shared/shards/window-manager/store'
 import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
@@ -308,6 +302,7 @@ import {
   brandHomeNav,
   emptyLiveWorldNav,
   liveWorldNav,
+  liveWorldOf,
   rememberWorld
 } from './world'
 
@@ -330,7 +325,6 @@ const ass = useAutoSelectStore()
 const autoSelect = useInstance(AutoSelectRenderer)
 const tows = useTftOverlayWindowStore()
 const wm = useInstance(WindowManagerRenderer)
-const rts = useRespawnTimerStore()
 
 const route = useRoute()
 const router = useRouter()
@@ -384,6 +378,7 @@ const tftLive = computed(() => {
   return !!st?.clientActive
 })
 
+// 1.6.97：大乱斗进入选人阶段才算「正在玩」（liveWorldOf 纯函数，见 world.test.ts）
 const liveWorld = computed(() => {
   const phase = lcs.gameflow.phase
   const lcuWorld =
@@ -392,10 +387,7 @@ const liveWorld = computed(() => {
           lcs.gameflow.session?.gameData?.queue?.gameMode ?? lcs.lobby.lobby?.gameConfig?.gameMode
         )
       : null
-  // 英雄联盟客户端里正在大乱斗房间 / 对局 → 大乱斗；否则云顶客户端开着 → 云顶
-  if (lcuWorld) return lcuWorld
-  if (tftLive.value) return 'tft' as const
-  return null
+  return liveWorldOf({ phase, lcuWorld: lcuWorld ?? null, tftLive: tftLive.value })
 })
 
 const currentWorld = computed<World | 'events' | 'hub' | null>(() => {
@@ -795,7 +787,7 @@ const goLaunchHome = () => {
   })
   if (nav.showDisconnectedHome) showDisconnectedHomeAgain()
   if (nav.go) {
-    rememberWorld('aram')
+    if (nav.go.name === 'aram') rememberWorld('aram')
     void router.replace(nav.go)
   }
 }

@@ -19,8 +19,6 @@ export class TrayMenuController {
   mainWindowDevTrayItem!: MenuItem
   auxWindowTrayItem!: MenuItem
   auxWindowDevTrayItem!: MenuItem
-  ongoingGameWindowDevTrayItem!: MenuItem
-  cdTimerWindowDevTrayItem!: MenuItem
   quitTrayItem!: MenuItem
   adjustAllWindowPositionsTrayItem!: MenuItem
 
@@ -51,28 +49,12 @@ export class TrayMenuController {
       click: () => windowManager.mainWindow.toggleDevtools()
     })
 
-    this.ongoingGameWindowDevTrayItem = new MenuItem({
-      label: i18next.t('tray.dev.toggleOngoingGameWindowDevtools'),
-      type: 'normal',
-      click: () => windowManager.ongoingGameWindow?.toggleDevtools(),
-      enabled: windowManager.ongoingGameWindow.settings.enabled
-    })
-
-    this.cdTimerWindowDevTrayItem = new MenuItem({
-      label: i18next.t('tray.dev.toggleCdTimerWindowDevtools'),
-      type: 'normal',
-      click: () => windowManager.cdTimerWindow.toggleDevtools(),
-      enabled: windowManager.cdTimerWindow.settings.enabled
-    })
-
     this.adjustAllWindowPositionsTrayItem = new MenuItem({
       label: i18next.t('tray.adjustAllWindowPositions'),
       type: 'normal',
       click: () => {
         windowManager.mainWindow.repositionWindowIfInvisible()
         windowManager.auxWindow.repositionWindowIfInvisible()
-        windowManager.ongoingGameWindow.repositionWindowIfInvisible()
-        windowManager.cdTimerWindow.repositionWindowIfInvisible()
       }
     })
 
@@ -97,8 +79,6 @@ export class TrayMenuController {
         submenu: Menu.buildFromTemplate([
           this.mainWindowDevTrayItem,
           this.auxWindowDevTrayItem,
-          this.ongoingGameWindowDevTrayItem,
-          this.cdTimerWindowDevTrayItem,
           {
             type: 'separator'
           },

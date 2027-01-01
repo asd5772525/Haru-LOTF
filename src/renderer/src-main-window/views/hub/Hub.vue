@@ -42,12 +42,17 @@
         :box="core"
         :base="layers?.core.base ?? ''"
         :ring="layers?.core.ring ?? ''"
+        :ring-lit="layers?.core.ringLit ?? ''"
         :emblem="layers?.core.emblem ?? ''"
         :ready="layers?.core.ready ?? ''"
-        :state="coreState"
+        :plinth="layers?.core.plinth ?? ''"
+        :state="coreAction.visual"
+        :clickable="!!coreAction.action"
         :busy="busy"
-        :label="coreText.label"
-        :status="coreText.status"
+        :label="coreAction.label"
+        :mode="coreAction.mode"
+        :status="coreAction.status"
+        :progress="coreAction.progress"
         @activate="onCore"
       />
     </div>
@@ -75,20 +80,25 @@ import { regionComp } from '@shared/haru/hub-regions/comp'
 import type { AramHeroRank } from '@shared/tencent/aram-hero-rank'
 import { TENCENT_DATA_NAMESPACE } from '@shared/tencent/hextech-rank'
 import type { ChampionSkinItem } from '@shared/http-api-axios-helper/league-client/champions'
-import { useElementSize, useIntervalFn, useLocalStorage } from '@vueuse/core'
+import {
+  useDocumentVisibility,
+  useElementSize,
+  useIntervalFn,
+  useLocalStorage
+} from '@vueuse/core'
 import { useMessage } from 'naive-ui'
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
-import { LCU_PHASE_TEXT, mmss } from '@main-window/components/topbar/hint-status'
 import { pushLog, useHaruLog } from '@main-window/composables/haru-log'
 import { useHubRegion } from '@main-window/composables/hub-region'
 import { useCreateLobby } from '@main-window/composables/useCreateLobby'
+import { useCoreAction } from '@main-window/composables/useCoreAction'
 import { useTftClientStatus } from '@main-window/composables/useTftClientStatus'
 import { regionEmblem } from '@main-window/components/region/emblems'
 import { errText } from './parts/hub-utils'
 import { useHubSkins } from './useHubSkins'
-import HubCore, { type CoreState } from './parts/HubCore.vue'
+import HubCore from './parts/HubCore.vue'
 import HubScene from './parts/HubScene.vue'
 import HubTopBar from './parts/HubTopBar.vue'
 import RegionComposition from './objects/RegionComposition.vue'
@@ -107,7 +117,20 @@ const champName = (id: number) => lcs.gameData.champions[id]?.name ?? `#${id}`
 
 // ===== 时钟 =====
 const nowTs = ref(Date.now())
-useIntervalFn(() => (nowTs.value = Date.now()), 1000)
+// 1.6.97：窗口隐藏 / 指挥台不在前台时时钟停走
+const docVisible = useDocumentVisibility()
+const hubActive = ref(true)
+const clock = useIntervalFn(() => (nowTs.value = Date.now()), 1000)
+watch(
+  () => docVisible.value !== 'hidden' && hubActive.value,
+  (on) => {
+    if (on) {
+      nowTs.value = Date.now()
+      clock.resume()
+    } else clock.pause()
+  },
+  { immediate: true }
+)
 
 // ===== 战绩（本地最近一页，只在连上 / 换号 / 对局结束时读） =====
 const record = shallowRef<HubRecord>(summarizeRecentGames([], null))
@@ -141,60 +164,6 @@ watch(
 const phase = computed(() => (lcs.isConnected ? (lcs.gameflow.phase ?? 'None') : 'Offline'))
 const tftActive = computed(() => !!tftStatus.value?.clientActive)
 const myChamp = computed(() => lcs.champSelect.currentChampion || 0)
-const status = computed(() => {
-  const p = phase.value
-  const queue =
-    lcs.gameflow.session?.gameData?.queue?.description ||
-    lcs.gameflow.session?.gameData?.queue?.name ||
-    ''
-  if (p !== 'None' && p !== 'Offline') {
-    let timer = ''
-    let progress = 1
-    if (p === 'Matchmaking' && typeof lcs.matchmaking.search?.timeInQueue === 'number') {
-      const t = lcs.matchmaking.search.timeInQueue
-      const est = lcs.matchmaking.search.estimatedQueueTime ?? 0
-      timer = mmss(t)
-      progress = est > 0 ? Math.min(1, t / est) : 0.25
-      const sub = est > 0 ? `${queue}${queue ? ' · ' : ''}预计 ${mmss(est)}` : queue
-      return { tone: 'live', label: '正在寻找对局', title: '匹配中', timer, sub, progress }
-    }
-    return {
-      tone: 'live',
-      label: '当前阶段',
-      title: LCU_PHASE_TEXT[p] ?? p,
-      timer,
-      sub: queue,
-      progress
-    }
-  }
-  if (tftActive.value)
-    return {
-      tone: 'live',
-      label: '当前阶段',
-      title: '云顶',
-      timer: '',
-      sub: '云顶客户端已打开',
-      progress: 1
-    }
-  if (p === 'None')
-    return {
-      tone: 'idle',
-      label: '当前阶段',
-      title: '待命',
-      timer: '',
-      sub: '在主界面 · 选个模式开房',
-      progress: 0.12
-    }
-  return {
-    tone: 'off',
-    label: 'STANDBY',
-    title: '待命',
-    timer: '',
-    sub: '等候召唤师',
-    progress: 0
-  }
-})
-
 // ===== 快速开房 / 房间操作 =====
 const { create: createLobbyVia } = useCreateLobby()
 const eligible = shallowRef<Set<number> | null>(null)
@@ -324,51 +293,10 @@ const pickedMode = useLocalStorage('haru-hub-last-mode', '')
 const currentMode = computed(
   () => modes.value.find((m) => m.key === pickedMode.value) ?? modes.value[0] ?? null
 )
-// ===== 1.6.82：中央核心（开始匹配 / 取消匹配 / 接受对局；拒绝不在核心上） =====
-const accepted = computed(() => lcs.matchmaking.readyCheck?.playerResponse === 'Accepted')
-const coreState = computed<CoreState>(() => {
-  const p = phase.value
-  if (p === 'Offline') return 'off'
-  if (p === 'ReadyCheck') return accepted.value ? 'game' : 'ready'
-  if (p === 'Matchmaking') return 'queue'
-  if (p === 'None' || p === 'Lobby') return currentMode.value ? 'idle' : 'off'
-  return 'game'
-})
-const coreText = computed(() => {
-  const p = phase.value
-  const m = currentMode.value?.label ?? ''
-  const v = comp.value.verb
-  if (busy.value) return { label: '处理中', status: '处理中…' }
-  switch (coreState.value) {
-    case 'off':
-      return p === 'Offline'
-        ? { label: '未连接客户端', status: '未连接客户端' }
-        : { label: '没有可用模式', status: '没有可用模式' }
-    case 'ready':
-      return { label: '接受对局', status: `对局已找到 · ${v} · 接受` }
-    case 'queue':
-      return {
-        label: '取消匹配',
-        status: `匹配中${status.value.timer ? ` ${status.value.timer}` : ''} · ${v} · 取消`
-      }
-    case 'idle':
-      return p === 'Lobby'
-        ? { label: '开始匹配', status: `${v} · 开始匹配 · 房间已就绪` }
-        : { label: `开始匹配：${m}`, status: `${v} · 开始匹配${m ? ` · ${m}` : ''}` }
-    default:
-      return p === 'ReadyCheck'
-        ? { label: '已接受', status: '已接受 · 等待其他玩家' }
-        : { label: LCU_PHASE_TEXT[p] ?? p, status: LCU_PHASE_TEXT[p] ?? p }
-  }
-})
+// ===== 1.6.97：中央核心（状态机抽到 useCoreAction / core-action.ts，每种状态只有一个主操作） =====
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-const onCore = () => {
-  if (busy.value) return
-  const st = coreState.value
-  if (st === 'ready') return void guard(() => lc.api.matchmaking.accept(), '接受对局失败')
-  if (st === 'queue') return void cancelSearch()
-  if (st !== 'idle') return
-  if (phase.value === 'Lobby') return void startSearch()
+/** 待命时点核心：用当前 / 上次的模式建房，再直接开始匹配 */
+const startFromIdle = () => {
   const m = currentMode.value
   if (!m) return
   if (m.unavailable)
@@ -387,8 +315,14 @@ const onCore = () => {
     }, '开始匹配失败')
   })()
 }
-const startSearch = () => guard(() => lc.api.lobby.searchMatch(), '开始匹配失败')
-const cancelSearch = () => guard(() => lc.api.lobby.deleteSearchMatch(), '取消匹配失败')
+const { action: coreAction, activate: onCore } = useCoreAction({
+  mode: computed(() => currentMode.value),
+  verb: computed(() => comp.value.verb),
+  busy,
+  champName: computed(() => (myChamp.value ? champName(myChamp.value) : '')),
+  guard,
+  startFromIdle
+})
 
 // ===== 播报 =====
 const logTail = computed(() => entries.value.slice(-12))
@@ -436,7 +370,9 @@ const top = computed(() => {
   const rows = buildBoardRows('tencent', [], heroRank.value?.heroes ?? []).rows
   return topPicks(rows, lowSampleThreshold(rows.map((r) => r.pickRate)), 5)
 })
-const goMyHistory = () => void router.replace({ name: 'player-tabs' })
+// 1.6.97：只开着云顶客户端时，战绩物件去云顶战绩
+const goMyHistory = () =>
+  void router.replace({ name: !lcs.isConnected && tftActive.value ? 'tft-history' : 'player-tabs' })
 const openChampion = (id: number) =>
   void router.replace({ name: 'aram', query: { champion: String(id) } })
 
@@ -461,6 +397,7 @@ const switching = ref(false)
 const reducedMotion =
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 let switchTimer: ReturnType<typeof setTimeout> | undefined
+let pendingSwitch = false
 let loadSeq = 0
 watch(
   regionKey,
@@ -469,7 +406,14 @@ watch(
     let set: HubLayerSet | null = null
     try {
       set = await loadHubLayers(k)
-      await decodeImages([set.bg, set.landmark, set.fg, set.core.base, set.core.emblem])
+      await decodeImages([
+        set.bg,
+        set.landmark,
+        set.fg,
+        set.core.base,
+        set.core.emblem,
+        set.core.plinth
+      ])
     } catch {
       set = null
     }
@@ -483,16 +427,30 @@ watch(
     }
     layers.value = set
     if (old && old !== k && !reducedMotion) {
-      clearTimeout(switchTimer)
-      switching.value = false
-      requestAnimationFrame(() => {
-        switching.value = true
-        switchTimer = setTimeout(() => (switching.value = false), 1000)
-      })
+      // 1.6.97：指挥台看不见时（在别的页面 / 窗口藏起来）先记下，回到指挥台再播
+      if (hubActive.value && docVisible.value !== 'hidden') playSwitch()
+      else pendingSwitch = true
     }
   },
   { immediate: true }
 )
+function playSwitch() {
+  pendingSwitch = false
+  clearTimeout(switchTimer)
+  switching.value = false
+  requestAnimationFrame(() => {
+    switching.value = true
+    switchTimer = setTimeout(() => (switching.value = false), 1000)
+  })
+}
+onActivated(() => {
+  hubActive.value = true
+  if (pendingSwitch) playSwitch()
+})
+onDeactivated(() => (hubActive.value = false))
+watch(docVisible, (v) => {
+  if (v !== 'hidden' && hubActive.value && pendingSwitch) playSwitch()
+})
 onBeforeUnmount(() => clearTimeout(switchTimer))
 
 const core = computed<Box>(() => {
@@ -602,7 +560,13 @@ const stageData = computed<StageData>(() => {
       kda: ((k + a) / Math.max(1, d)).toFixed(1),
       games: games.map((g) => g.win),
       streak: streakText(rec.streak),
-      empty: games.length ? '' : recordLoading.value ? '读取中…' : '连上客户端后显示'
+      empty: games.length
+        ? ''
+        : recordLoading.value
+          ? '读取中…'
+          : !lcs.isConnected && tftActive.value
+            ? '云顶战绩 ›'
+            : '连上客户端后显示'
     },
     top5: top.value.map((r) => ({
       id: r.id,

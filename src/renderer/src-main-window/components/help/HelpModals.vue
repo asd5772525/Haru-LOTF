@@ -29,18 +29,14 @@ import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
 import { markdownIt } from '@renderer-shared/utils/markdown'
 import { parseChangelog, sectionsSince } from '@shared/haru/changelog'
 import { NButton, NModal, NScrollbar } from 'naive-ui'
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 
 // 仓库根目录的 CHANGELOG.md 打进安装包，离线也能看
 import changelogMd from '../../../../../CHANGELOG.md?raw'
-import { consentDone } from '../first-run-gate'
-import { openWhatsNew, whatsNew } from './help-state'
+import { lastSeenAtOpen, whatsNew } from './help-state'
 
 const app = useAppCommonStore()
 const version = computed(() => app.version)
-
-const LAST_SEEN_KEY = 'haru-last-seen-version-v1'
-const lastSeenAtOpen = localStorage.getItem(LAST_SEEN_KEY)
 
 const shownSections = computed(() =>
   whatsNew.value.mode === 'all'
@@ -49,21 +45,6 @@ const shownSections = computed(() =>
 )
 
 const render = (md: string) => markdownIt.render(md)
-
-// 更新后第一次打开（首次门完成后）弹出本次更新内容；全新安装不弹，只记下版本
-watch(
-  () => [version.value, consentDone.value] as const,
-  ([v, done]) => {
-    if (!done || !v || v === '0.0.0') return
-    const last = localStorage.getItem(LAST_SEEN_KEY)
-    if (last !== v) {
-      localStorage.setItem(LAST_SEEN_KEY, v)
-      if (last) openWhatsNew('since')
-    }
-  },
-  { immediate: true }
-)
-
 </script>
 
 <style scoped>

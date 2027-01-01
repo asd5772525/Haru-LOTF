@@ -57,7 +57,7 @@
               </span>
               <div class="job__bar"><i :style="{ width: `${(job.done / job.total) * 100}%` }" /></div>
               <NButton v-if="job.needVerify" size="tiny" type="primary" :loading="verifying" @click="verifyAndResume">
-                去验证
+                {{ verifyOpened ? '重试' : '去验证' }}
               </NButton>
               <NButton size="tiny" secondary @click="stopJob">中断</NButton>
             </div>
@@ -104,7 +104,7 @@
                 <div v-else-if="sourceError" class="text-xs text-red-400">
                   {{ sourceError }}
                   <NButton v-if="sourceNeedVerify" size="tiny" type="primary" :loading="verifying" @click="verifySource(src)">
-                    去验证
+                    {{ verifyOpened ? '重试' : '去验证' }}
                   </NButton>
                 </div>
                 <template v-else-if="src.groups">
@@ -671,6 +671,7 @@ const {
   failed,
   job,
   verifying,
+  verifyOpened,
   autoSync,
   autoSyncing,
   lastAutoAt,
@@ -867,12 +868,10 @@ const importWechat = async () => {
     }
   } catch (e: any) {
     if (isNeedVerify(e)) {
-      importedNote.value = '微信要求验证，验证窗口已打开，完成后会自动导入'
-      if (await openVerify(url)) {
-        importing.value = false
-        return importWechat()
-      }
-      importedNote.value = '验证没有完成'
+      // 1.6.97：不在应用里开验证窗口，在浏览器打开原文，用户处理后再点「导入」
+      importedNote.value = (await openVerify(url))
+        ? '微信要求验证：已在浏览器打开原文，放行后再点一次导入'
+        : '微信要求验证：请稍后再导入'
     } else message.warning(`导入失败：${e?.message ?? e}`)
   } finally {
     importing.value = false

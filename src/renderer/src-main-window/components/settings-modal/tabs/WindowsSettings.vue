@@ -66,22 +66,6 @@
       </SettingsRow>
     </SettingsSection>
 
-    <h4 class="settings-group-title">对局叠加窗口</h4>
-    <SettingsSection :footer="as.isElevated ? undefined : '需要以管理员身份运行才能在游戏内显示'">
-      <SettingsRow
-        data-sid="win.ogWindow"
-        label="启用对局叠加窗口"
-        :label-description="t('settings.multiWindow.ongoingGameWindow.enabled.description')"
-        :label-width="400"
-      >
-        <NSwitch
-          size="small"
-          :value="ogws.settings.enabled"
-          @update:value="(val) => wm.ongoingGameWindow.setEnabled(val)"
-        />
-      </SettingsRow>
-    </SettingsSection>
-
     <h4 class="settings-group-title">对局内提示</h4>
     <SettingsSection
       footer="只在你阵亡时出现、复活就收起，打架时不显示也不出声；鼠标点得穿过去。数据来自官方对局接口（不读游戏内存）。游戏要用「无边框」模式，全屏独占模式下任何置顶窗口都看不到。"
@@ -204,119 +188,8 @@
           @update:shortcut-id="(id) => wm.tftOverlayWindow.setNextLineupShortcut(id)"
         />
       </SettingsRow>
-      <SettingsRow
-        data-sid="win.keyOgWindow"
-        :disabled="!as.nativeSupport.nativeInput.available"
-        label="显示对局叠加窗口"
-        :label-description="t('settings.multiWindow.ongoingGameWindow.showShortcut.description')"
-        :label-width="400"
-      >
-        <ShortcutSelector
-          :target-id="AkariOngoingGameWindow.SHOW_WINDOW_SHORTCUT_TARGET_ID"
-          :shortcut-id="ogws.settings.showShortcut"
-          @update:shortcut-id="(id) => wm.ongoingGameWindow.setShowShortcut(id)"
-        />
-      </SettingsRow>
     </SettingsSection>
 
-    <SettingsAdvanced
-      id="win-cdtimer"
-      title="技能计时器窗口"
-      summary="召唤师峡谷用的召唤师技能计时器，默认关闭（含它自己的快捷键）"
-    >
-      <SettingsSection
-        :title="as.isElevated ? '技能计时器窗口' : '技能计时器窗口（需要管理员权限）'"
-      >
-        <SettingsRow
-          data-sid="win.cdEnabled"
-          label="启用技能计时器窗口"
-          :label-description="t('settings.multiWindow.cdTimerWindow.enabled.description')"
-          :label-width="400"
-        >
-          <NSwitch
-            size="small"
-            :value="ctws.settings.enabled"
-            @update:value="(val) => wm.cdTimerWindow.setEnabled(val)"
-          />
-        </SettingsRow>
-        <SettingsRow
-          data-sid="win.cdKey"
-          :disabled="!as.nativeSupport.nativeInput.available"
-          label="计时器窗口快捷键"
-          :label-description="t('settings.multiWindow.cdTimerWindow.showShortcut.description')"
-          :label-width="400"
-        >
-          <ShortcutSelector
-            :target-id="AkariCdTimerWindow.SHOW_WINDOW_SHORTCUT_TARGET_ID"
-            :shortcut-id="ctws.settings.showShortcut"
-            @update:shortcut-id="(id) => wm.cdTimerWindow.setShowShortcut(id)"
-          />
-        </SettingsRow>
-        <SettingsRow
-          data-sid="win.cdReset"
-          label="重置计时器窗口位置"
-          :label-description="
-            t('settings.multiWindow.cdTimerWindow.resetWindowPosition.description')
-          "
-          :label-width="400"
-        >
-          <NButton
-            size="small"
-            type="warning"
-            secondary
-            @click="() => wm.cdTimerWindow.resetPosition()"
-          >
-            {{ t('settings.multiWindow.cdTimerWindow.resetWindowPosition.button') }}
-          </NButton>
-        </SettingsRow>
-        <SettingsRow
-          data-sid="win.cdType"
-          label="计时器类型"
-          :label-description="t('settings.multiWindow.cdTimerWindow.timerType.description')"
-          :label-width="400"
-        >
-          <NRadioGroup
-            size="small"
-            :value="ctws.settings.timerType"
-            @update:value="(val) => wm.cdTimerWindow.setTimerType(val)"
-          >
-            <div class="flex flex-wrap justify-end gap-x-3 gap-y-1">
-              <NRadio value="countdown">{{
-                t('settings.multiWindow.cdTimerWindow.timerType.options.countdown')
-              }}</NRadio>
-              <NRadio value="countup">{{
-                t('settings.multiWindow.cdTimerWindow.timerType.options.countup')
-              }}</NRadio>
-            </div>
-          </NRadioGroup>
-        </SettingsRow>
-        <SettingsRow
-          data-sid="win.cdReverse"
-          label="反转时间调整方向"
-          :label-description="
-            t('settings.multiWindow.cdTimerWindow.reverseAdjustmentDirection.description')
-          "
-          :label-width="400"
-        >
-          <NSwitch
-            size="small"
-            :value="ctws.settings.reverseAdjustmentDirection"
-            @update:value="(val) => wm.cdTimerWindow.setReverseAdjustmentDirection(val)"
-          />
-        </SettingsRow>
-        <template #footer>
-          <div class="text-xs leading-4">
-            {{ t('settings.multiWindow.cdTimerWindow.description.lineA') }}
-            {{ t('settings.multiWindow.cdTimerWindow.description.leftClick1') }}
-            {{ t('settings.multiWindow.cdTimerWindow.description.leftClick2') }}；
-            {{ t('settings.multiWindow.cdTimerWindow.description.rightDoubleClick1') }}
-            {{ t('settings.multiWindow.cdTimerWindow.description.rightDoubleClick2') }}；
-            {{ t('settings.multiWindow.cdTimerWindow.description.wheel1') }}
-            {{ t('settings.multiWindow.cdTimerWindow.description.wheel2') }}
-          </div>
-        </template>
-      </SettingsSection>
-    </SettingsAdvanced>
   </div>
 </template>
 
@@ -324,33 +197,23 @@
 import SettingsRow from '@renderer-shared/components/SettingsRow.vue'
 import SettingsSection from '@renderer-shared/components/SettingsSection.vue'
 import { useInstance } from '@renderer-shared/shards'
-import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
 import {
-  AkariCdTimerWindow,
-  AkariOngoingGameWindow,
   AkariTftOverlayWindow,
   WindowManagerRenderer
 } from '@renderer-shared/shards/window-manager'
 import {
   useAuxWindowStore,
-  useCdTimerWindowStore,
   useGameHintWindowStore,
-  useOngoingGameWindowStore,
   useTftOverlayWindowStore
 } from '@renderer-shared/shards/window-manager/store'
 import { useTranslation } from 'i18next-vue'
-import { NButton, NRadio, NRadioGroup, NSlider, NSwitch } from 'naive-ui'
+import { NButton, NSlider, NSwitch } from 'naive-ui'
 import { computed } from 'vue'
 
 import ShortcutSelector from '@main-window/components/ShortcutSelector.vue'
 
-import SettingsAdvanced from '../SettingsAdvanced.vue'
-
 const { t } = useTranslation()
-const as = useAppCommonStore()
 const aws = useAuxWindowStore()
-const ogws = useOngoingGameWindowStore()
-const ctws = useCdTimerWindowStore()
 const tows = useTftOverlayWindowStore()
 const ghws = useGameHintWindowStore()
 const wm = useInstance(WindowManagerRenderer)

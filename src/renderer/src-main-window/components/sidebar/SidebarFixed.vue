@@ -74,13 +74,11 @@ import { useInstance } from '@renderer-shared/shards'
 import { useLeagueClientUxStore } from '@renderer-shared/shards/league-client-ux/store'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { profileIconUri } from '@renderer-shared/shards/league-client/game-data-assets'
-import { useRespawnTimerStore } from '@renderer-shared/shards/respawn-timer/store'
-import { useMainWindowStore } from '@renderer-shared/shards/window-manager/store'
 import { SummonerInfo } from '@shared/types/league-client/summoner'
 import { PlugDisconnected20Filled as PlugDisconnected20FilledIcon } from '@vicons/fluent'
 import { useElementSize } from '@vueuse/core'
 import { useTranslation } from 'i18next-vue'
-import { NBadge, NIcon, NPopover, NProgress, useNotification } from 'naive-ui'
+import { NBadge, NIcon, NPopover, NProgress } from 'naive-ui'
 import { computed, useTemplateRef, watch } from 'vue'
 
 import { PlayerTabsRenderer } from '@main-window/shards/player-tabs'
@@ -95,25 +93,10 @@ const { t } = useTranslation()
 
 const lcs = useLeagueClientStore()
 const lcuxs = useLeagueClientUxStore()
-const rts = useRespawnTimerStore()
-const mws = useMainWindowStore()
 
 const pt = useInstance(PlayerTabsRenderer)
 
-const notification = useNotification()
 
-watch(
-  () => rts.info.isDead,
-  (isDead, prevIsDead) => {
-    if (!isDead && prevIsDead && mws.focus === 'focused') {
-      notification.success({
-        title: () => t('navigation.sidebar.status.respawned'),
-        content: () => t('navigation.sidebar.status.respawnedContent'),
-        duration: 4000
-      })
-    }
-  }
-)
 
 const { navigateToTabByPuuid } = pt.useNavigateToTab()
 

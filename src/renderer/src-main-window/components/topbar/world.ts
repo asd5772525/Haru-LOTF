@@ -90,22 +90,50 @@ export function liveWorldNav(
   return { go: null, state: st }
 }
 
+/** 1.6.97：大乱斗从选人阶段起才算「正在玩」（房间 / 匹配中 / 确认框留在指挥台，核心的反馈看得见） */
+export const ARAM_LIVE_PHASES: ReadonlySet<string> = new Set([
+  'ChampSelect',
+  'GameStart',
+  'InProgress',
+  'Reconnect',
+  'WaitingForStats',
+  'PreEndOfGame',
+  'EndOfGame'
+])
+
+/**
+ * 1.6.97：现在「正在玩」哪个世界（决定自动跳页）。
+ * - 英雄联盟客户端里是大乱斗：选人阶段起才算大乱斗；房间 / 匹配 / 确认框时不算（也不被云顶抢走）
+ * - 英雄联盟客户端里是云顶房间：照旧算云顶
+ * - 否则云顶独立客户端开着 → 云顶
+ */
+export function liveWorldOf(i: {
+  phase: string | null | undefined
+  lcuWorld: World | null
+  tftLive: boolean
+}): World | null {
+  const inFlow = !!i.phase && i.phase !== 'None'
+  if (inFlow && i.lcuWorld === 'aram') return ARAM_LIVE_PHASES.has(i.phase!) ? 'aram' : null
+  if (inFlow && i.lcuWorld === 'tft') return 'tft'
+  return i.tftLive ? 'tft' : null
+}
+
 /**
  * 1.6.60：左上角 HARU 图标「回首页」怎么走。
  * - 两个客户端都没连：盖回未连接默认页；停在「我的」「资讯」这类不被盖住的页面时先切到大乱斗，默认页才能盖上去
- * - 任一客户端已连：默认页不会显示，直接回大乱斗默认页（英雄出装）；已经在大乱斗且没有附加参数就不重复跳
- * 原来连着客户端、停在云顶时什么都不做，停在资讯页时只 push 一次，看起来像「点了没反应」。
+ * - 任一客户端已连：默认页不会显示，回指挥台（1.6.97，原来去大乱斗，和导航的「首页 = 指挥台」对不上）；
+ *   已经在指挥台且没有附加参数就不重复跳
  */
 export function brandHomeNav(i: {
   anyConnected: boolean
   routeName: string | null | undefined
   hasQuery: boolean
-}): { showDisconnectedHome: boolean; go: { name: 'aram' } | null } {
+}): { showDisconnectedHome: boolean; go: { name: 'aram' } | { name: 'hub' } | null } {
   const name = String(i.routeName ?? '')
   if (!i.anyConnected) {
     const covered = name === 'aram' || name === 'tft' || name === 'root'
     return { showDisconnectedHome: true, go: covered ? null : { name: 'aram' } }
   }
-  if (name === 'aram' && !i.hasQuery) return { showDisconnectedHome: false, go: null }
-  return { showDisconnectedHome: false, go: { name: 'aram' } }
+  if (name === 'hub' && !i.hasQuery) return { showDisconnectedHome: false, go: null }
+  return { showDisconnectedHome: false, go: { name: 'hub' } }
 }

@@ -273,3 +273,19 @@ describe('normalizeSession', () => {
     expect(normalizeSession(undefined, 'a')).toBeNull()
   })
 })
+
+describe('1.6.97 指挥台核心手动接受', () => {
+  it('自动接受关着也能手动接受一次；在发的时候不重复发', async () => {
+    const h = make()
+    h.setEnabled(false)
+    h.feed([L.mm, L.afk])
+    await vi.runAllTimersAsync()
+    expect(h.posts.length).toBe(0)
+    expect(h.ctl.acceptNow()).toBe(true)
+    expect(h.ctl.acceptNow()).toBe(false)
+    await vi.runAllTimersAsync()
+    expect(h.posts.length).toBe(1)
+    expect(h.posts[0].body).toEqual(TFT_AFK_READY_BODY)
+    expect(h.ctl.lastAcceptResult).toMatch(/^ok/)
+  })
+})

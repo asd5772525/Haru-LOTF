@@ -54,8 +54,6 @@ navigation:
       toolkit: 工具集
       test: 测试
     status:
-      respawned: 已复活
-      respawnedContent: 你在游戏内已复活，祝你游戏愉快！
       currentConnected: 当前已连接
       launchedClients: 已启动的客户端
       launchedClientPlaceholder: 已启动的客户端 {{index}}
@@ -71,8 +69,6 @@ navigation:
         downloading: 下载中 {{progress}}%
         retry: 重试下载
         ready: 重启更新
-      respawnTimer:
-        detail: 距离重生 {{seconds}} s（{{totalSeconds}} s）
 startup:
   launcher:
     tcls: TCLS 客户端

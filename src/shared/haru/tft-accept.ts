@@ -201,9 +201,21 @@ export class TftAcceptController {
     return null
   }
 
-  private async _fire(gen: number) {
+  /**
+   * 1.6.97：用户在指挥台点核心接受（手动，不看自动接受开关）。
+   * 已经在排 / 在发时不重复发；返回是否发起了。
+   */
+  acceptNow(): boolean {
+    if (this._timer !== null || this._inFlight) return false
+    const gen = ++this._gen
+    this._d.log('TFT accept: manual accept from hub core')
+    void this._fire(gen, true)
+    return true
+  }
+
+  private async _fire(gen: number, manual = false) {
     if (gen !== this._gen) return
-    if (!this._d.isEnabled()) {
+    if (!manual && !this._d.isEnabled()) {
       this._d.log('TFT accept: auto-accept turned OFF while waiting, skip')
       return
     }

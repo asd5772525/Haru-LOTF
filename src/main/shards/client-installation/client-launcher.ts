@@ -1,4 +1,11 @@
 import { execFileHelper } from '@main/utils/helper-proc'
+import {
+  LOL_PROCESS_NAMES,
+  TFT_PROCESS_NAMES,
+  WEGAME_PROCESS_NAMES,
+  runningProcessNames,
+  tasklistCsv
+} from '@main/utils/procs'
 import path from 'node:path'
 import { dialog } from 'electron'
 import cp from 'node:child_process'
@@ -115,13 +122,15 @@ export class ClientInstallationLauncher {
   /** 1.6.49：WeGame / 英雄联盟 / 云顶是否已经在运行（顶栏 HARU 图标用，开着就不再启动） */
   async getLauncherProcesses(): Promise<LauncherProcs | null> {
     if (process.platform !== 'win32') return null
+    // 1.6.97：先用 native 查进程快照；native 不可用才退回 tasklist
+    const [wg, lol, tft] = await Promise.all([
+      runningProcessNames(WEGAME_PROCESS_NAMES),
+      runningProcessNames(LOL_PROCESS_NAMES),
+      runningProcessNames(TFT_PROCESS_NAMES)
+    ])
+    if (wg && lol && tft) return { wegame: wg.length > 0, lol: lol.length > 0, tft: tft.length > 0 }
     try {
-      const { stdout } = await execFileHelper('tasklist.exe', ['/FO', 'CSV', '/NH'], {
-        windowsHide: true,
-        timeout: 5000,
-        maxBuffer: 4 * 1024 * 1024
-      })
-      return parseLauncherProcs(stdout)
+      return parseLauncherProcs(await tasklistCsv())
     } catch (e) {
       this._context.logger.warn('tasklist failed', e)
       return null

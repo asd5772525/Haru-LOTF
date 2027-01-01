@@ -174,8 +174,11 @@ const readArticle = (url: string) =>
 const readAlbum = (url: string) =>
   ipc!.call<WechatAlbum>(HARU_NEWS_NAMESPACE, 'readWechatAlbum', url, lineupMaxAge.value)
 const openExternal = (url: string) => void ipc?.call(HARU_NEWS_NAMESPACE, 'openExternal', url)
+/** 1.6.97：在外部浏览器打开原文（不在应用里开验证窗口），返回是否打开了 */
 const openVerify = (url: string) =>
   ipc!.call<boolean>(HARU_NEWS_NAMESPACE, 'openWechatVerify', url)
+/** 1.6.97：点过一次「去验证」（已在浏览器打开原文）；再点就是「重试」 */
+const verifyOpened = ref(false)
 
 /** 公众号文章的来源信息（存进我的阵容，卡片上显示来源和日期） */
 export const articleMeta = (a: ImportedArticle) => ({
@@ -339,7 +342,16 @@ export function useWechatCollections() {
   const verifySource = async (src: WechatSource) => {
     verifying.value = true
     try {
-      if (await openVerify(src.url)) await loadSource(src, true)
+      if (!verifyOpened.value) {
+        // 第一次点：在浏览器打开原文，由用户自己处理；回来再点一次重试
+        if (await openVerify(src.url)) {
+          verifyOpened.value = true
+          toast({ kind: 'info', title: '已在浏览器打开原文', sub: '微信放行后回来点「重试」' })
+        }
+        return
+      }
+      await loadSource(src, true)
+      if (!sourceNeedVerify.value) verifyOpened.value = false
     } finally {
       verifying.value = false
     }
@@ -475,11 +487,14 @@ export function useWechatCollections() {
     if (!j) return
     verifying.value = true
     try {
-      const ok = await openVerify(j.tasks[j.done].url)
-      if (!ok) {
-        toast({ kind: 'info', title: '验证没有完成，可以再点「去验证」' })
+      if (!verifyOpened.value) {
+        if (await openVerify(j.tasks[j.done].url)) {
+          verifyOpened.value = true
+          toast({ kind: 'info', title: '已在浏览器打开原文', sub: '微信放行后回来点「重试」' })
+        }
         return
       }
+      verifyOpened.value = false
       j.needVerify = false
       void runJob()
     } finally {
@@ -575,6 +590,7 @@ export function useWechatCollections() {
     failed,
     job,
     verifying,
+    verifyOpened,
     autoSync,
     autoSyncing,
     lastAutoAt,

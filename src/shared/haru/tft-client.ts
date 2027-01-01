@@ -141,8 +141,8 @@ export interface TftClientStatus {
   apis: { source: string; port: number; connected: boolean; paths: number }[]
   /** 认出的确认框路径 */
   readyCheckPaths: string[]
-  /** 最近看到的事件路径（去重，最多 40 条） */
-  recentEventUris: string[]
+  /** 最近看到的事件路径（去重，最多 40 条）；1.6.97 起只在 getDiagnostics 里给 */
+  recentEventUris?: string[]
   phase: string | null
   lastReadyCheckAt: number | null
   lastAcceptAt: number | null
@@ -163,7 +163,7 @@ export interface TftClientStatus {
   sessionAt?: number | null
   /** 云顶进程（TFT*.exe）是否在运行 */
   processRunning?: boolean
-  /** 云顶自动接受的最近记录（诊断用） */
+  /** 云顶自动接受的最近记录（诊断用）；1.6.97 起只在 getDiagnostics 里给 */
   acceptTrace?: string[]
 }
 

@@ -6,19 +6,15 @@ import type { OverlayLineup } from '@shared/tft/lineup-insights'
 import { BaseAkariWindowRenderer } from './base-akari-window'
 import {
   MAIN_SHARD_NAMESPACE_AUX_WINDOW,
-  MAIN_SHARD_NAMESPACE_CD_TIMER_WINDOW,
   MAIN_SHARD_NAMESPACE_GAME_HINT_WINDOW,
   MAIN_SHARD_NAMESPACE_MAIN_WINDOW,
-  MAIN_SHARD_NAMESPACE_ONGOING_GAME_WINDOW,
   MAIN_SHARD_NAMESPACE_TFT_OVERLAY_WINDOW,
   type WindowManagerRendererContext
 } from './context'
 import {
   useAuxWindowStore,
-  useCdTimerWindowStore,
   useGameHintWindowStore,
   useMainWindowStore,
-  useOngoingGameWindowStore,
   useTftOverlayWindowStore
 } from './store'
 
@@ -101,75 +97,6 @@ export class AkariAuxWindow extends BaseAkariWindowRenderer<
       'repositionToAlignLeagueClientUx',
       'top-right'
     )
-  }
-}
-
-export class AkariOngoingGameWindow extends BaseAkariWindowRenderer<
-  ReturnType<typeof useOngoingGameWindowStore>,
-  ReturnType<typeof useOngoingGameWindowStore>['settings']
-> {
-  static SHOW_WINDOW_SHORTCUT_TARGET_ID = `${MAIN_SHARD_NAMESPACE_ONGOING_GAME_WINDOW}/show`
-
-  constructor(_context: WindowManagerRendererContext) {
-    super(
-      _context,
-      MAIN_SHARD_NAMESPACE_ONGOING_GAME_WINDOW,
-      () => useOngoingGameWindowStore(),
-      () => useOngoingGameWindowStore().settings
-    )
-  }
-
-  setEnabled(value: boolean) {
-    return this._context.setting.set(MAIN_SHARD_NAMESPACE_ONGOING_GAME_WINDOW, 'enabled', value)
-  }
-
-  setShowShortcut(value: string | null) {
-    return this._context.setting.set(
-      MAIN_SHARD_NAMESPACE_ONGOING_GAME_WINDOW,
-      'showShortcut',
-      value
-    )
-  }
-}
-
-export class AkariCdTimerWindow extends BaseAkariWindowRenderer<
-  ReturnType<typeof useCdTimerWindowStore>,
-  ReturnType<typeof useCdTimerWindowStore>['settings']
-> {
-  static SHOW_WINDOW_SHORTCUT_TARGET_ID = `${MAIN_SHARD_NAMESPACE_CD_TIMER_WINDOW}/show`
-
-  constructor(_context: WindowManagerRendererContext) {
-    super(
-      _context,
-      MAIN_SHARD_NAMESPACE_CD_TIMER_WINDOW,
-      () => useCdTimerWindowStore(),
-      () => useCdTimerWindowStore().settings
-    )
-  }
-
-  setEnabled(value: boolean) {
-    return this._context.setting.set(MAIN_SHARD_NAMESPACE_CD_TIMER_WINDOW, 'enabled', value)
-  }
-
-  setShowShortcut(value: string | null) {
-    return this._context.setting.set(MAIN_SHARD_NAMESPACE_CD_TIMER_WINDOW, 'showShortcut', value)
-  }
-
-  setTimerType(value: 'countdown' | 'countup') {
-    return this._context.setting.set(MAIN_SHARD_NAMESPACE_CD_TIMER_WINDOW, 'timerType', value)
-  }
-
-  setReverseAdjustmentDirection(value: boolean) {
-    return this._context.setting.set(
-      MAIN_SHARD_NAMESPACE_CD_TIMER_WINDOW,
-      'reverseAdjustmentDirection',
-      value
-    )
-  }
-
-  // 一份复制后的逻辑, 嗯. 就这样吧
-  sendInGame(text: string) {
-    return this._context.ipc.call(MAIN_SHARD_NAMESPACE_CD_TIMER_WINDOW, 'sendInGame', text)
   }
 }
 

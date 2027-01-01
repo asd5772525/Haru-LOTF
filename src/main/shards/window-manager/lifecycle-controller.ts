@@ -1,16 +1,12 @@
 import type { AkariAuxWindow } from './aux-window/window'
-import type { AkariCdTimerWindow } from './cd-timer-window/windows'
 import type { WindowManagerMainContext } from './context'
 import type { AkariGameHintWindow } from './game-hint-window/window'
 import type { AkariMainWindow } from './main-window/window'
-import type { AkariOngoingGameWindow } from './ongoing-game-window/window'
 import type { AkariTftOverlayWindow } from './tft-overlay-window/window'
 
 interface WindowManagerWindows {
   mainWindow: AkariMainWindow
   auxWindow: AkariAuxWindow
-  ongoingGameWindow: AkariOngoingGameWindow
-  cdTimerWindow: AkariCdTimerWindow
   tftOverlayWindow: AkariTftOverlayWindow
   gameHintWindow: AkariGameHintWindow
 }
@@ -47,8 +43,6 @@ export class WindowManagerLifecycleController {
 
     await this._windows.mainWindow.onInit()
     await this._windows.auxWindow.onInit()
-    await this._windows.ongoingGameWindow.onInit()
-    await this._windows.cdTimerWindow.onInit()
     await this._windows.tftOverlayWindow.onInit()
     await this._windows.gameHintWindow.onInit()
   }

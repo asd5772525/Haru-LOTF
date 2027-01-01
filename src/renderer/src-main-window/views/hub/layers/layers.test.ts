@@ -23,8 +23,22 @@ describe('1.6.82 城邦分层素材', () => {
     expect(s.core.base).toBe('r-base')
     expect(s.core.ring).toBe('')
     expect(s.core.ready).toBe('r-em')
+    expect(s.core.ringLit).toBe('')
+    expect(s.core.plinth).toBe('')
     expect(s.obj.record).toBe('i-log')
     expect(s.obj.top5).toBe('r-h1')
+  })
+
+  it('1.6.97 核心 v2：点亮环和托台按城邦取', () => {
+    const own = {
+      [`${P}/void/core/core-ring-lit.webp`]: 'v-lit',
+      [`${P}/void/core/core-plinth.webp`]: 'v-pl',
+      [`${P}/void/core/core-ready.webp`]: 'v-ready'
+    }
+    const s = toLayerSet('void', own, {})
+    expect(s.core.ringLit).toBe('v-lit')
+    expect(s.core.plinth).toBe('v-pl')
+    expect(s.core.ready).toBe('v-ready')
   })
 
   it('什么都没有也能出一组空素材', () => {

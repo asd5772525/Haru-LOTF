@@ -6,11 +6,16 @@
       'use-plain-bg': !backgroundImageUrl
     }"
   >
-    <SettingsModal v-model:show="isShowingSettingModal" v-model:tab-name="settingModelTab" />
+    <!-- 1.6.97：设置 / 帮助弹窗异步加载，第一次打开时才下载解析（不进首屏预加载） -->
+    <SettingsModal
+      v-if="settingsEverOpened"
+      v-model:show="isShowingSettingModal"
+      v-model:tab-name="settingModelTab"
+    />
     <MainWindowCloseConfirmModal />
     <FirstRunGate />
     <VersionPraiseGate />
-    <HelpModals />
+    <HelpModals v-if="helpEverOpened" />
     <HaruToasts />
 
     <SetupInAppScope />
@@ -78,13 +83,21 @@ import { SetupInAppScope } from '@renderer-shared/shards/setup-in-app-scope/setu
 import { greeting } from '@renderer-shared/utils/greeting'
 import { useElementSize, useEventListener } from '@vueuse/core'
 import { useTranslation } from 'i18next-vue'
-import { computed, onBeforeUnmount, ref, useTemplateRef, watchEffect } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  ref,
+  useTemplateRef,
+  watch,
+  watchEffect
+} from 'vue'
 
-import HelpModals from '@main-window/components/help/HelpModals.vue'
+import { checkWhatsNewOnVersion, whatsNew } from '@main-window/components/help/help-state'
+import { consentDone } from '@main-window/components/first-run-gate'
 import TopBar from '@main-window/components/topbar/TopBar.vue'
 
 import MainWindowCloseConfirmModal from './components/MainWindowCloseConfirmModal.vue'
-import SettingsModal from './components/settings-modal/SettingsModal.vue'
 import { useMicaAvailability } from './composables/useMicaAvailability'
 import { provideMainWindowAppContext } from './context'
 import { router } from './routes'
@@ -140,6 +153,25 @@ provideMainWindowAppContext({
 
 const isShowingSettingModal = ref(false)
 const settingModelTab = ref('general')
+
+// 1.6.97：弹窗异步组件；打开过一次后保持挂载（关弹窗动画、再开不用重新加载）
+const SettingsModal = defineAsyncComponent(
+  () => import('./components/settings-modal/SettingsModal.vue')
+)
+const HelpModals = defineAsyncComponent(() => import('@main-window/components/help/HelpModals.vue'))
+const settingsEverOpened = ref(false)
+const helpEverOpened = ref(false)
+watch(isShowingSettingModal, (v) => v && (settingsEverOpened.value = true), { immediate: true })
+watch(
+  () => whatsNew.value.show,
+  (v) => v && (helpEverOpened.value = true),
+  { immediate: true }
+)
+watch(
+  () => [as.version, consentDone.value] as const,
+  ([v, done]) => checkWhatsNewOnVersion(v, done),
+  { immediate: true }
+)
 
 const preferMica = useMicaAvailability()
 const profileBackgroundUrl = mui.usePreferredBackgroundImageUrl()

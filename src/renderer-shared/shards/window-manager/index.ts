@@ -12,17 +12,13 @@ import {
 import { useWindowManagerStore } from './store'
 import {
   AkariAuxWindow,
-  AkariCdTimerWindow,
   AkariGameHintWindow,
   AkariMainWindow,
-  AkariOngoingGameWindow,
   AkariTftOverlayWindow
 } from './windows'
 
 export {
-  AkariCdTimerWindow,
   AkariGameHintWindow,
-  AkariOngoingGameWindow,
   AkariTftOverlayWindow,
   type WindowManagerRendererContext
 }
@@ -35,8 +31,6 @@ export class WindowManagerRenderer implements IAkariShardInitDispose {
 
   public mainWindow: AkariMainWindow
   public auxWindow: AkariAuxWindow
-  public ongoingGameWindow: AkariOngoingGameWindow
-  public cdTimerWindow: AkariCdTimerWindow
   public tftOverlayWindow: AkariTftOverlayWindow
   public gameHintWindow: AkariGameHintWindow
 
@@ -54,8 +48,6 @@ export class WindowManagerRenderer implements IAkariShardInitDispose {
 
     this.mainWindow = new AkariMainWindow(this.context)
     this.auxWindow = new AkariAuxWindow(this.context)
-    this.ongoingGameWindow = new AkariOngoingGameWindow(this.context)
-    this.cdTimerWindow = new AkariCdTimerWindow(this.context)
     this.tftOverlayWindow = new AkariTftOverlayWindow(this.context)
     this.gameHintWindow = new AkariGameHintWindow(this.context)
   }
@@ -67,8 +59,6 @@ export class WindowManagerRenderer implements IAkariShardInitDispose {
 
     await this.mainWindow.onInit()
     await this.auxWindow.onInit()
-    await this.ongoingGameWindow.onInit()
-    await this.cdTimerWindow.onInit()
     await this.tftOverlayWindow.onInit()
     await this.gameHintWindow.onInit()
   }

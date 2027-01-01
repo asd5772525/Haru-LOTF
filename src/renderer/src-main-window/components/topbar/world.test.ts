@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { brandHomeNav, emptyLiveWorldNav, liveWorldNav, savedWorld, startRoute } from './world'
+import {
+  brandHomeNav,
+  emptyLiveWorldNav,
+  liveWorldNav,
+  liveWorldOf,
+  savedWorld,
+  startRoute
+} from './world'
 
 describe('savedWorld / startRoute', () => {
   it('只认 aram / tft，其他值当作没存过', () => {
@@ -65,17 +72,47 @@ describe('brandHomeNav（1.6.60：HARU 图标回首页）', () => {
     })
   })
 
-  it('已连客户端：从资讯 / 云顶 / 我的都回大乱斗默认页', () => {
-    for (const routeName of ['events', 'tft', 'toolkit', 'root', undefined]) {
+  it('1.6.97 已连客户端：从资讯 / 云顶 / 大乱斗 / 我的都回指挥台', () => {
+    for (const routeName of ['events', 'tft', 'aram', 'toolkit', 'root', undefined]) {
       expect(brandHomeNav({ anyConnected: true, routeName, hasQuery: false })).toEqual({
         showDisconnectedHome: false,
-        go: { name: 'aram' }
+        go: { name: 'hub' }
       })
     }
   })
 
-  it('已连且已在大乱斗默认页：不重复跳；带参数时清掉参数', () => {
-    expect(brandHomeNav({ anyConnected: true, routeName: 'aram', hasQuery: false }).go).toBeNull()
-    expect(brandHomeNav({ anyConnected: true, routeName: 'aram', hasQuery: true }).go).toEqual({ name: 'aram' })
+  it('已连且已在指挥台：不重复跳；带参数时清掉参数', () => {
+    expect(brandHomeNav({ anyConnected: true, routeName: 'hub', hasQuery: false }).go).toBeNull()
+    expect(brandHomeNav({ anyConnected: true, routeName: 'hub', hasQuery: true }).go).toEqual({ name: 'hub' })
+  })
+})
+
+describe('liveWorldOf（1.6.97：大乱斗选人阶段才跳页）', () => {
+  const aram = (phase: string, tftLive = false) => liveWorldOf({ phase, lcuWorld: 'aram', tftLive })
+  it('房间 / 匹配中 / 确认框：不算正在玩，留在指挥台', () => {
+    for (const p of ['Lobby', 'Matchmaking', 'ReadyCheck']) expect(aram(p)).toBeNull()
+  })
+  it('大乱斗房间里即使云顶开着也不被切去云顶', () => {
+    expect(aram('Lobby', true)).toBeNull()
+  })
+  it('选人起（含对局中、结算）算大乱斗', () => {
+    for (const p of ['ChampSelect', 'GameStart', 'InProgress', 'Reconnect', 'EndOfGame'])
+      expect(aram(p)).toBe('aram')
+  })
+  it('配合 liveWorldNav：指挥台上建房不跳，选人时跳，结束后回指挥台', () => {
+    const hub = { world: 'hub' as const, fullPath: '/hub' }
+    let st = emptyLiveWorldNav()
+    const lobby = liveWorldNav(aram('Lobby'), null, hub, st)
+    expect(lobby.go).toBeNull()
+    st = lobby.state
+    const cs = liveWorldNav(aram('ChampSelect'), aram('ReadyCheck'), hub, st)
+    expect(cs.go).toEqual({ world: 'aram' })
+    const end = liveWorldNav(null, 'aram', { world: 'aram', fullPath: '/aram' }, cs.state)
+    expect(end.go).toEqual({ path: '/hub' })
+  })
+  it('没有英雄联盟对局：云顶开着算云顶', () => {
+    expect(liveWorldOf({ phase: 'None', lcuWorld: null, tftLive: true })).toBe('tft')
+    expect(liveWorldOf({ phase: null, lcuWorld: null, tftLive: false })).toBeNull()
+    expect(liveWorldOf({ phase: 'Lobby', lcuWorld: 'tft', tftLive: false })).toBe('tft')
   })
 })
