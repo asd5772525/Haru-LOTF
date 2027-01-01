@@ -1,17 +1,18 @@
 import { IAkariShardInitDispose, Shard } from '@shared/akari-shard'
 import {
-  CDRAGON_SKINS_URL,
   MYTHIC_POOL_TTL,
+  MYTHIC_POOL_VERSION,
   MYTHIC_SPLASH_DOMAIN,
   MYTHIC_SPLASH_KEEP,
   MYTHIC_SPLASH_NAMESPACE,
   type MythicSkin,
-  filterMythicSkins,
+  prestigeToPool,
   splashEvictions
 } from '@shared/haru/mythic-splash'
+import { PRESTIGE_LIST_URL, parsePrestigeList } from '@shared/haru/prestige-arts'
 import axios from 'axios'
 import { app } from 'electron'
-import { mkdir, readFile, readdir, stat, unlink, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rm, stat, unlink, utimes, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { AkariProtocolMain } from '../akari-protocol'
@@ -19,8 +20,9 @@ import { AkariIpcMain } from '../ipc'
 import { AkariLogger, LoggerFactoryMain } from '../logger-factory'
 
 interface PoolCache {
+  v?: number
   at: number
-  source: 'lcu' | 'cdragon'
+  source: 'lcu' | 'cdragon' | 'tencent'
   list: MythicSkin[]
 }
 
@@ -46,7 +48,7 @@ export class MythicSplashMain implements IAkariShardInitDispose {
   }
 
   private get _dir() {
-    return join(app.getPath('userData'), 'mythic-splash')
+    return join(app.getPath('userData'), 'zhencai-splash')
   }
   private get _poolPath() {
     return join(this._dir, 'pool.json')
@@ -58,6 +60,10 @@ export class MythicSplashMain implements IAkariShardInitDispose {
       this.setLcuPool(list)
     )
     this._protocol.registerDomain(MYTHIC_SPLASH_DOMAIN, (uri) => this._serve(uri))
+    // 1.6.99：旧的至臻原画缓存目录不再使用
+    void rm(join(app.getPath('userData'), 'mythic-splash'), { recursive: true, force: true }).catch(
+      () => {}
+    )
   }
 
   async onDispose() {
@@ -68,7 +74,8 @@ export class MythicSplashMain implements IAkariShardInitDispose {
     if (this._pool) return this._pool
     try {
       const raw = JSON.parse(await readFile(this._poolPath, 'utf-8')) as PoolCache
-      if (Array.isArray(raw?.list) && raw.list.length) this._pool = raw
+      if (raw?.v === MYTHIC_POOL_VERSION && Array.isArray(raw?.list) && raw.list.length)
+        this._pool = raw
     } catch {
       // 没有缓存
     }
@@ -76,6 +83,7 @@ export class MythicSplashMain implements IAkariShardInitDispose {
   }
 
   private async _savePool(p: PoolCache) {
+    p.v = MYTHIC_POOL_VERSION
     this._pool = p
     try {
       await mkdir(this._dir, { recursive: true })
@@ -85,16 +93,9 @@ export class MythicSplashMain implements IAkariShardInitDispose {
     }
   }
 
-  async setLcuPool(list: MythicSkin[]) {
-    const clean = (Array.isArray(list) ? list : []).filter(
-      (s) =>
-        Number.isInteger(s?.id) &&
-        typeof s?.url === 'string' &&
-        s.url.startsWith('https://raw.communitydragon.org/')
-    )
-    // 空列表不覆盖（客户端数据还没加载完）
-    if (clean.length >= 20) await this._savePool({ at: Date.now(), source: 'lcu', list: clean })
-    return clean.length
+  /** 1.6.99：臻彩原画只有腾讯官方列表有，客户端数据不再覆盖皮肤池（保留接口兼容） */
+  async setLcuPool(_list: MythicSkin[]) {
+    return 0
   }
 
   getPool(): Promise<MythicSkin[]> {
@@ -103,10 +104,13 @@ export class MythicSplashMain implements IAkariShardInitDispose {
       const cached = await this._readPool()
       if (cached && Date.now() - cached.at < MYTHIC_POOL_TTL) return cached.list
       try {
-        const { data } = await axios.get(CDRAGON_SKINS_URL, { timeout: 20000, responseType: 'json' })
-        const list = filterMythicSkins(data)
+        const { data } = await axios.get(PRESTIGE_LIST_URL, {
+          timeout: 20000,
+          responseType: 'text'
+        })
+        const list = prestigeToPool(parsePrestigeList(typeof data === 'string' ? data : ''))
         if (list.length) {
-          await this._savePool({ at: Date.now(), source: 'cdragon', list })
+          await this._savePool({ at: Date.now(), source: 'tencent', list })
           return list
         }
       } catch (e) {

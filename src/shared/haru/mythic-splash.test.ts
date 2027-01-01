@@ -6,6 +6,7 @@ import {
   mythicOrder,
   mythicShuffle,
   mythicSplashSrc,
+  prestigeToPool,
   splashEvictions
 } from './mythic-splash'
 
@@ -68,5 +69,43 @@ describe('1.6.82 臻彩轮播', () => {
     const l = [1, 2, 3, 4, 5, 6]
     expect([...mythicShuffle(l)].sort()).toEqual(l)
     expect(mythicShuffle(l, () => 0)).toEqual([2, 3, 4, 5, 6, 1])
+  })
+})
+
+describe('1.6.98 首页原画不显示炫彩/借图再版', () => {
+  const sp = (n: number) =>
+    `/lol-game-data/assets/ASSETS/Characters/X/Skins/Skin${n}/Images/x_splash_centered_${n}.jpg`
+  it('drops chromas, parent-linked entries, borrowed splashes and duplicate art', () => {
+    const raw = [
+      {
+        id: 21020,
+        name: '至臻 A',
+        rarity: 'kMythic',
+        splashPath: sp(20),
+        chromas: [{ id: 21099 }]
+      },
+      { id: 21033, name: '至臻 A (2022)', rarity: 'kMythic', splashPath: sp(20) },
+      { id: 21099, name: '炫彩', rarity: 'kMythic', splashPath: sp(20) },
+      { id: 21050, name: '炫彩2', rarity: 'kMythic', isChroma: true, splashPath: sp(50) },
+      { id: 21051, name: '炫彩3', rarity: 'kMythic', parentSkinId: 21041, splashPath: sp(51) },
+      { id: 21041, name: '至臻 B', rarity: 'kMythic', splashPath: sp(41) }
+    ]
+    expect(filterMythicSkins(raw).map((s) => s.id)).toEqual([21020, 21041])
+  })
+})
+
+describe('1.6.99 首页用国服臻彩原画', () => {
+  it('maps prestige list to pool by skinId, tencent CDN only, deduped', () => {
+    const u = (x: string) =>
+      `https://game.gtimg.cn/images/lol/act/a20230715chromahub/skin/site3-${x}.jpg`
+    expect(
+      prestigeToPool([
+        { skinId: 103013, name: '偶像歌手 阿狸 高山杜鹃', url: u('a') },
+        { skinId: 103013, name: '重复', url: u('b') },
+        { skinId: 0, name: '无 id', url: u('c') },
+        { skinId: 7001, name: '外站', url: 'https://example.com/x.jpg' },
+        { skinId: 7002, name: '乐芙兰', url: u('d') }
+      ]).map((s) => s.id)
+    ).toEqual([7002, 103013])
   })
 })

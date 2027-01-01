@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   availabilityLabel,
+  baseSkinIdOf,
   friendStatusText,
   modeLabel,
   onlineFriends,
@@ -137,5 +138,19 @@ describe('1.6.68 owned skins', () => {
     expect(r.list.map((s) => s.id)).toEqual([103027, 103066, 103014])
     expect(pickOwnedSkins(skins, null, 5).list.at(-1)?.id).toBe(103000)
     expect(pickOwnedSkins(null, 1)).toEqual({ total: 0, list: [] })
+  })
+})
+
+describe('1.6.98 选了炫彩按所属皮肤展示', () => {
+  it('maps chroma id to its parent skin', () => {
+    const skins = [
+      { id: 1000, name: '经典', isBase: true, ownership: { owned: true } },
+      { id: 1005, name: 'A', ownership: { owned: true }, chromas: [{ id: 1020 }] },
+      { id: 1007, name: 'B', ownership: { owned: true } }
+    ]
+    expect(baseSkinIdOf(skins, 1020)).toBe(1005)
+    expect(baseSkinIdOf(skins, 1007)).toBe(1007)
+    expect(baseSkinIdOf(skins, null)).toBeNull()
+    expect(pickOwnedSkins(skins, 1020).list[0].id).toBe(1005)
   })
 })

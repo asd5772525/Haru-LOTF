@@ -88,6 +88,8 @@ export const FEMALE_CHAMPION_IDS: ReadonlySet<number> = new Set([
 
 export interface PrestigeArt {
   heroId: number
+  /** 1.6.99：臻彩本身的皮肤 id（首页轮播用作缓存文件名） */
+  skinId: number
   name: string
   url: string
 }
@@ -98,7 +100,10 @@ export function parsePrestigeList(script: string | null | undefined): PrestigeAr
   const start = script.indexOf('return {')
   const end = script.lastIndexOf('};')
   if (start < 0 || end <= start) return []
-  let obj: Record<string, { heroId?: number | string; itemName?: string; instanceId?: string }>
+  let obj: Record<
+    string,
+    { heroId?: number | string; skinId?: number | string; itemName?: string; instanceId?: string }
+  >
   try {
     obj = JSON.parse(script.slice(start + 7, end + 1))
   } catch {
@@ -111,7 +116,12 @@ export function parsePrestigeList(script: string | null | undefined): PrestigeAr
     const id = String(v?.instanceId ?? '')
     if (!FEMALE_CHAMPION_IDS.has(heroId) || !/^[0-9a-f-]{36}$/i.test(id) || seen.has(id)) continue
     seen.add(id)
-    out.push({ heroId, name: String(v?.itemName ?? '').trim(), url: prestigeArtUrl(id) })
+    out.push({
+      heroId,
+      skinId: Number(v?.skinId) || 0,
+      name: String(v?.itemName ?? '').trim(),
+      url: prestigeArtUrl(id)
+    })
   }
   return out
 }

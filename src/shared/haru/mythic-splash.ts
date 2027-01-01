@@ -8,6 +8,9 @@
  * 读取并在本地保留最近 6 张，断网时仍能轮播。原画不打进安装包。
  */
 
+/** 1.6.98：皮肤池筛选规则版本，旧缓存按新规则作废 */
+export const MYTHIC_POOL_VERSION = 3
+
 export const MYTHIC_SPLASH_NAMESPACE = 'haru-mythic-splash'
 export const MYTHIC_SPLASH_DOMAIN = 'haru-splash'
 
@@ -45,23 +48,45 @@ interface RawSkin {
   rarity?: string
   isBase?: boolean
   splashPath?: string
+  /** 1.6.98：炫彩标记（LCU 个别数据会把炫彩放在顶层） */
+  isChroma?: boolean
+  parentSkinId?: number
+  chromas?: { id?: number | string }[] | null
 }
 
-/** skins.json（对象或数组）→ kMythic 皮肤，按 id 排序去重 */
+/** 1.6.98：原画路径里的 SkinNN 与皮肤自己的编号不一致 = 借用别的皮肤/炫彩的图（如「(2022)」再版） */
+function splashSkinNum(path: string | undefined): number | null {
+  const m = /\/skins?\/skin0*(\d+)\//i.exec(path ?? '')
+  return m ? Number(m[1]) : null
+}
+
+/**
+ * skins.json（对象或数组）→ kMythic 皮肤，按 id 排序去重。
+ * 1.6.98：排除炫彩（在任一皮肤的 chromas 里、带 isChroma/parentSkinId）、
+ * 原画借用别的皮肤编号的再版，以及同一张原画的重复项——只留皮肤本身的原画。
+ */
 export function filterMythicSkins(raw: unknown): MythicSkin[] {
   const list: RawSkin[] = Array.isArray(raw)
     ? raw
     : raw && typeof raw === 'object'
       ? Object.values(raw as Record<string, RawSkin>)
       : []
+  const chromaIds = new Set<number>()
+  for (const s of list) for (const c of s?.chromas ?? []) chromaIds.add(Number(c?.id))
   const seen = new Set<number>()
+  const seenUrl = new Set<string>()
   const out: MythicSkin[] = []
-  for (const s of list) {
-    if (!s || s.rarity !== 'kMythic' || s.isBase) continue
+  for (const s of [...list].sort((a, b) => Number(a?.id) - Number(b?.id))) {
+    if (!s || s.rarity !== 'kMythic' || s.isBase || s.isChroma) continue
     const id = Number(s.id)
+    if (Number(s.parentSkinId) > 0 && Number(s.parentSkinId) !== id) continue
+    if (chromaIds.has(id)) continue
+    const num = splashSkinNum(s.splashPath)
+    if (num !== null && num !== id % 1000) continue
     const url = cdragonAssetUrl(s.splashPath)
-    if (!Number.isInteger(id) || id <= 0 || !url || seen.has(id)) continue
+    if (!Number.isInteger(id) || id <= 0 || !url || seen.has(id) || seenUrl.has(url)) continue
     seen.add(id)
+    seenUrl.add(url)
     out.push({ id, name: String(s.name ?? '').trim(), url })
   }
   return out.sort((a, b) => a.id - b.id)
@@ -101,3 +126,22 @@ export function mythicShuffle<T>(list: T[], rand: () => number = Math.random): T
 
 /** 皮肤名：去掉末尾重复的英雄名之外原样显示（「至臻 魔女 乐芙兰」） */
 export const mythicLabel = (s: Pick<MythicSkin, 'name'> | null | undefined) => s?.name || '臻彩原画'
+
+/**
+ * 1.6.99：首页轮播改用国服「臻彩藏品」原画（女英雄，腾讯 CDN 横版图），
+ * 不再用 skins.json 的 kMythic（那批主要是至臻）。id = 臻彩皮肤 id，去重。
+ */
+export function prestigeToPool(
+  list: { skinId: number; name: string; url: string }[] | null | undefined
+): MythicSkin[] {
+  const seen = new Set<number>()
+  const out: MythicSkin[] = []
+  for (const a of list ?? []) {
+    const id = Number(a?.skinId)
+    if (!Number.isInteger(id) || id <= 0 || seen.has(id)) continue
+    if (typeof a.url !== 'string' || !a.url.startsWith('https://game.gtimg.cn/')) continue
+    seen.add(id)
+    out.push({ id, name: String(a.name ?? '').trim(), url: a.url })
+  }
+  return out.sort((a, b) => a.id - b.id)
+}

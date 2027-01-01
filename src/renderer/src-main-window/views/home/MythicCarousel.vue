@@ -27,26 +27,21 @@
 <script setup lang="ts">
 import { useInstance } from '@renderer-shared/shards'
 import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
-import { LeagueClientRenderer } from '@renderer-shared/shards/league-client'
-import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import {
   MYTHIC_FADE_MS,
   MYTHIC_ROTATE_MS,
   MYTHIC_SPLASH_NAMESPACE,
   type MythicSkin,
-  filterMythicSkins,
   mythicLabel,
   mythicShuffle,
   mythicSplashSrc
 } from '@shared/haru/mythic-splash'
 import { useDocumentVisibility, useIntervalFn } from '@vueuse/core'
-import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef } from 'vue'
 
 import fallbackUrl from '@main-window/assets/home/banner-fallback.webp'
 
 const ipc = useInstance(AkariIpcRenderer)
-const lc = useInstance(LeagueClientRenderer)
-const lcs = useLeagueClientStore()
 
 const pool = shallowRef<MythicSkin[]>([])
 const pos = ref(0)
@@ -121,22 +116,6 @@ const loadPool = async () => {
     // 用兜底原画
   }
 }
-
-// 连着客户端：用 LCU 的皮肤表刷新皮肤池（主进程存盘，离线时用）
-watch(
-  () => lcs.isConnected,
-  async (c) => {
-    if (!c) return
-    try {
-      const { data } = await lc.api.gameData.getSkins()
-      const list = filterMythicSkins(data)
-      if (list.length) await ipc.call(MYTHIC_SPLASH_NAMESPACE, 'setLcuPool', list)
-    } catch {
-      // 忽略
-    }
-  },
-  { immediate: true }
-)
 
 onMounted(() => void loadPool())
 </script>

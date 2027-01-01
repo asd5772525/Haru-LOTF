@@ -27,6 +27,8 @@ export interface ChampionSkinItem {
   /** 1.6.83：kEpic / kLegendary / kMythic / kUltimate / kTranscendent / kExalted */
   rarity?: string
   ownership?: { owned?: boolean } | null
+  /** 1.6.98 */
+  chromas?: { id: number }[] | null
 }
 
 export class ChampionsHttpApi {

@@ -4,7 +4,7 @@
 import { useInstance } from '@renderer-shared/shards'
 import { LeagueClientRenderer } from '@renderer-shared/shards/league-client'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
-import { pickOwnedSkins } from '@shared/haru/hub'
+import { baseSkinIdOf, pickOwnedSkins } from '@shared/haru/hub'
 import type { ChampionSkinItem } from '@shared/http-api-axios-helper/league-client/champions'
 import { type Ref, computed, ref, shallowRef, watch } from 'vue'
 
@@ -56,11 +56,9 @@ export function useHubSkins(o: HubSkinsOptions) {
   // 1.6.75：开着游戏时启动 Haru（没经过选人）也能拿到这局的英雄
   const gameChamp = useGameChampion()
   const skinChamp = computed(() =>
-    lcs.isConnected
-      ? o.myChamp.value || lastChamp.value || gameChamp.value || o.topChampionId()
-      : 0
+    lcs.isConnected ? o.myChamp.value || lastChamp.value || gameChamp.value || o.topChampionId() : 0
   )
-  const equippedSkin = computed(() =>
+  const equippedRaw = computed(() =>
     o.myChamp.value
       ? (lcs.champSelect.skinSelectorInfo?.selectedSkinId ?? lastSkinId.value)
       : skinChamp.value === lastChamp.value
@@ -72,6 +70,8 @@ export function useHubSkins(o: HubSkinsOptions) {
     items: [],
     owned: true
   })
+  // 1.6.98：选的是炫彩时按它所属的皮肤算（展示皮肤原画，不展示炫彩）
+  const equippedSkin = computed(() => baseSkinIdOf(skinData.value.items, equippedRaw.value))
   // 1.6.87：刷新计数，清空列表后靠它触发重新请求（原来只看英雄和召唤师，不变就不重取）
   const skinRefetch = ref(0)
   watch(
@@ -96,7 +96,8 @@ export function useHubSkins(o: HubSkinsOptions) {
         try {
           const { data } = await lc.api.gameData.getChampDetails(champ)
           const all = (data?.skins ?? []) as unknown as ChampionSkinItem[]
-          const pick = all.filter((s) => s.isBase || s.id === equippedSkin.value)
+          const eq = baseSkinIdOf(all, equippedRaw.value)
+          const pick = all.filter((s) => s.isBase || s.id === eq)
           items = (pick.length ? pick : all.slice(0, 1)).map((s) => ({
             ...s,
             ownership: { owned: true }
@@ -123,7 +124,10 @@ export function useHubSkins(o: HubSkinsOptions) {
   })
   // 1.6.83：皮肤三联（当前英雄已有皮肤里的 3 款，一样大）；选人中点一下 = 在客户端里换上
   const canApplySkin = computed(
-    () => o.phase.value === 'ChampSelect' && !!o.myChamp.value && o.myChamp.value === skinData.value.champ
+    () =>
+      o.phase.value === 'ChampSelect' &&
+      !!o.myChamp.value &&
+      o.myChamp.value === skinData.value.champ
   )
   const onPickSkin = (id: number) => {
     if (!canApplySkin.value) return

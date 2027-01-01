@@ -301,6 +301,21 @@ export interface HubSkinLike {
   name: string
   isBase?: boolean
   ownership?: { owned?: boolean } | null
+  /** 1.6.98：这款皮肤的炫彩（选人时选了炫彩，selectedSkinId 是炫彩 id） */
+  chromas?: { id: number }[] | null
+}
+
+/** 1.6.98：选中的是炫彩时换成它所属的皮肤 id（展示皮肤本身的原画，不显示炫彩） */
+export function baseSkinIdOf(
+  skins: HubSkinLike[] | null | undefined,
+  id: number | null | undefined
+): number | null {
+  if (!id) return null
+  for (const s of skins ?? []) {
+    if (s.id === id) return id
+    if (s.chromas?.some((c) => c?.id === id)) return s.id
+  }
+  return id
 }
 
 /**
@@ -313,6 +328,7 @@ export function pickOwnedSkins<T extends HubSkinLike>(
   n = 3
 ) {
   const owned = (skins ?? []).filter((s) => s?.ownership?.owned)
+  equippedId = baseSkinIdOf(skins, equippedId)
   const sorted = [...owned].sort((a, b) => {
     if (a.id === equippedId) return -1
     if (b.id === equippedId) return 1
