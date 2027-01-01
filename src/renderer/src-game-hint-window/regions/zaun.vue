@@ -7,7 +7,7 @@ import HintCard from '../HintCard.vue'
 import type { HintDecor } from '../hint-types'
 
 const TITLES: [string, string] = ['开局 · 超频', '阵亡 · 重启']
-const DECOR: HintDecor[] = [{ a: '05', cls: 'flask' }, { cls: 'pipe' }, { cls: 'hazard' }]
+const DECOR: HintDecor[] = [{ a: '05', cls: 'flask' }, { cls: 'hazard' }]
 </script>
 
 <style>
@@ -38,18 +38,23 @@ const DECOR: HintDecor[] = [{ a: '05', cls: 'flask' }, { cls: 'pipe' }, { cls: '
   width: 66px;
   height: 66px;
 }
-.r-zaun .pipe {
+.r-zaun .slots {
+  position: relative;
+}
+/* 1.6.101：导管原来固定在 top:112px，有 A/B/C 标签时正好横穿装备槽；改成贴在装备槽下沿 */
+.r-zaun .slots::after {
+  content: '';
   position: absolute;
-  z-index: 3;
-  left: 96px;
-  right: 14px;
-  top: 112px;
-  height: 6px;
-  border-radius: 3px;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 4px;
+  border-radius: 2px;
   background: linear-gradient(90deg, #7dff4a 0 34%, #2a3a22 34%);
   box-shadow:
-    0 0 8px rgba(125, 255, 74, 0.6),
+    0 0 6px rgba(125, 255, 74, 0.5),
     inset 0 0 0 1px #6a4a2a;
+  pointer-events: none;
 }
 .r-zaun .hazard {
   position: absolute;
@@ -62,7 +67,7 @@ const DECOR: HintDecor[] = [{ a: '05', cls: 'flask' }, { cls: 'pipe' }, { cls: '
   opacity: 0.55;
 }
 .r-zaun .slots {
-  margin-bottom: 6px;
+  margin-bottom: 9px;
 }
 .r-zaun .ft {
   bottom: 10px;

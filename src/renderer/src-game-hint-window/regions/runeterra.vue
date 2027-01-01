@@ -41,10 +41,12 @@ const DECOR: HintDecor[] = [
   z-index: 4;
 }
 .r-runeterra .flag {
-  right: 4px;
-  top: 6px;
-  height: 104px;
-  opacity: 0.55;
+  /* 1.6.101：原来从顶上挂下来压住计数和标签，挪到标签下面、缩小、垫在文字底下 */
+  right: 2px;
+  top: 58px;
+  height: 76px;
+  opacity: 0.45;
+  z-index: 1;
 }
 .r-runeterra .dust {
   position: absolute;

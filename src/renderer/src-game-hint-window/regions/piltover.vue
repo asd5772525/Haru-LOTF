@@ -8,7 +8,7 @@ import type { HintDecor } from '../hint-types'
 
 const TITLES: [string, string] = ['开局 · 发明', '阵亡 · 校准']
 const DECOR: HintDecor[] = [
-  { a: '09', cls: 'brass tl' },
+  { a: '09', cls: 'brass bl' },
   { a: '09', cls: 'brass br' },
   { cls: 'gear' }
 ]
@@ -39,14 +39,16 @@ const DECOR: HintDecor[] = [
   opacity: 0.95;
   z-index: 6;
 }
-.r-piltover .tl {
+/* 1.6.101：黄铜角件原图是左下角（竖杆在左、横杆在下、流苏下垂），
+   原来贴左上又转 180° 贴右下，两个都反了。改成压两个下角，右下镜像 */
+.r-piltover .bl {
   left: -2px;
-  top: -2px;
+  bottom: -2px;
 }
 .r-piltover .br {
   right: -2px;
   bottom: -2px;
-  transform: rotate(180deg);
+  transform: scaleX(-1);
 }
 .r-piltover .gear {
   position: absolute;

@@ -45,7 +45,8 @@ const DECOR: HintDecor[] = [
   bottom: -12px;
   width: 90px;
   opacity: 0.6;
-  transform: scaleX(-1) rotate(180deg);
+  /* 1.6.101：原图是左上角，贴右下只需转 180°（原来又镜像了一次，方向反了） */
+  transform: rotate(180deg);
 }
 .r-void .shard {
   left: 44px;

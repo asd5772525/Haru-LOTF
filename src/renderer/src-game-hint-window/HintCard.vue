@@ -424,18 +424,32 @@ const reset = () => void wm.gameHintWindow.resetPosition()
   clip-path: var(--slot, none);
   border-radius: var(--slotr, 0);
 }
-.s.own img {
-  filter: grayscale(1) brightness(0.42);
+.s img {
+  filter: grayscale(1) brightness(0.5);
+}
+/* 1.6.101：已有的亮、没有的灰（原来反了）；已有的底边中间一个小勾（槽有异形裁切，不能放在角上） */
+.s.own img,
+.s.nx img {
+  filter: none;
 }
 .s.own::after {
   content: '✓';
   position: absolute;
-  inset: 0;
+  left: 50%;
+  bottom: 1px;
+  transform: translateX(-50%);
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #8ff0a0;
-  font-weight: 700;
+  font-size: 9px;
+  line-height: 1;
+  color: #0b1a10;
+  background: #8ff0a0;
+  font-weight: 800;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
 }
 .s.nx {
   background: var(--a);
