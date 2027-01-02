@@ -18,6 +18,8 @@ export type CoreActionKind =
   | 'reconnect'
   | 'tft-accept'
   | 'go-tft'
+  /** 1.6.110：没有房间时核心两侧摆着模式，点核心 = 把焦点放到模式上 */
+  | 'pick'
   | null
 
 export interface CoreInput {
@@ -44,6 +46,10 @@ export interface CoreInput {
   /** 城邦动词（「敲敲蘑菇」之类） */
   verb?: string
   busy?: boolean
+  /** 1.6.110：核心两侧正摆着「选择模式」（hubPickerVisible） */
+  picking?: boolean
+  /** 1.6.110：英雄联盟里挂着的是别的模式（大乱斗）的房间，但指挥台已切到云顶（云顶后打开）→ 核心显示云顶 */
+  lobbyYieldsToTft?: boolean
   tft?: {
     active: boolean
     lobbyState: string | null | undefined
@@ -157,6 +163,8 @@ export function coreActionOf(i: CoreInput): CoreAction {
     (i.tft!.readyPending || (i.tft!.lobbyState && i.tft!.lobbyState !== 'Frontend'))
   )
     return tftAction(i.tft!)
+  // 1.6.110：英雄联盟只是停在别的模式的房间里、指挥台已切到云顶（云顶后打开）：核心也显示云顶
+  if (p === 'Lobby' && tftOn && i.lobbyYieldsToTft && !i.busy) return tftAction(i.tft!)
 
   const modeName = i.queueName || i.mode?.label || ''
   if (i.busy)
@@ -173,6 +181,16 @@ export function coreActionOf(i: CoreInput): CoreAction {
 
   switch (p) {
     case 'None': {
+      if (i.picking)
+        return {
+          kind: 'pick',
+          visual: 'idle',
+          action: 'pick',
+          label: '选择模式',
+          mode: '选择模式',
+          status: `${verb}点两侧的模式建房间`,
+          progress: null
+        }
       if (!i.mode)
         return {
           kind: 'no-mode',
@@ -272,7 +290,9 @@ export function coreActionOf(i: CoreInput): CoreAction {
         action: 'accept',
         label: auto ? '立即接受' : '接受对局',
         mode: modeName,
-        status: auto ? `${left!.toFixed(1)} 秒后自动接受 · 点核心立即接受` : `对局已找到 · ${verb}接受`,
+        status: auto
+          ? `${left!.toFixed(1)} 秒后自动接受 · 点核心立即接受`
+          : `对局已找到 · ${verb}接受`,
         progress:
           auto && rc?.autoAcceptTotal && rc.autoAcceptTotal > 0
             ? clamp01(1 - left! / rc.autoAcceptTotal)

@@ -49,6 +49,17 @@ export const LAYOUT = {
   log: { y: 476 }
 } as const
 
+/**
+ * 1.6.109：云顶模式版式。战绩那一栏 = 近况（record 物件写均名）+ 近五局；
+ * 另一栏 = 国服头部阵容（五个 top5 物件放主 C）+ 选中阵容的棋子 / 羁绊 + 播报（播报位置不变）。
+ */
+export const TFT_LAYOUT = {
+  record: { y: 78, size: 196 },
+  games: { y: 320, row: 58 },
+  lineups: { y: 80, detail: 164 },
+  log: { y: 476 }
+} as const
+
 /** 栏的左边 x */
 export function colX(side: 'left' | 'right'): number {
   return side === 'left' ? COL_PAD : 1280 - COL_PAD - COL_W

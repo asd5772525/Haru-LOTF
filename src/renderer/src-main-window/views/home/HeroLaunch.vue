@@ -7,11 +7,11 @@
     <div class="orn" aria-hidden="true"><i /></div>
     <p class="h2">启动后自动连接，连上后点核心开始匹配</p>
 
+    <!-- 1.6.111：按钮改成英雄联盟客户端官方样式（纯 CSS）：主按钮金边深底 + 海克斯蓝宝石，下面两个细金边次级按钮 -->
     <div class="acts">
       <button
         type="button"
         class="hx"
-        :style="hxVars"
         :disabled="wegameLaunching"
         v-tip="'打开 WeGame（已经开着会切到已有窗口）'"
         @click="emit('wegame')"
@@ -26,9 +26,6 @@
           v-tip="'启动英雄联盟客户端，登录后自动连接'"
           @click="emit('lol')"
         >
-          <span class="lk__b" :style="{ backgroundImage: `url(${entryLol})` }"
-            ><i :style="ring"
-          /></span>
           {{ lolLaunching ? '启动中…' : '英雄联盟' }}
         </button>
         <button
@@ -38,9 +35,6 @@
           v-tip="'打开 WeGame 启动云顶之弈独立客户端'"
           @click="emit('tft')"
         >
-          <span class="lk__b" :style="{ backgroundImage: `url(${entryTft})` }"
-            ><i :style="ring"
-          /></span>
           云顶之弈
         </button>
       </div>
@@ -74,13 +68,6 @@
 <script setup lang="ts">
 import { vTip } from '@renderer-shared/components/haru-hints/tip'
 
-import entryLol from '@main-window/assets/home/entry-lol.webp'
-import entryRing from '@main-window/assets/home/entry-ring-hover.webp'
-import entryTft from '@main-window/assets/home/entry-tft.webp'
-import playDisabled from '@main-window/assets/home/home-play-disabled.webp'
-import playNormal from '@main-window/assets/home/home-play-normal.webp'
-import playPressed from '@main-window/assets/home/home-play-pressed.webp'
-
 defineProps<{
   statusText: string
   hint: string
@@ -92,13 +79,6 @@ defineProps<{
   rescanning: boolean
   showAdmin: boolean
 }>()
-// 1.6.85：画师按钮（三段拼接：左右帽各 120@2x，中段干净写字）
-const hxVars = {
-  '--pn': `url(${playNormal})`,
-  '--pp': `url(${playPressed})`,
-  '--pd': `url(${playDisabled})`
-}
-const ring = { backgroundImage: `url(${entryRing})` }
 const emit = defineEmits<{
   wegame: []
   lol: []
@@ -200,95 +180,125 @@ button {
 
 .acts {
   display: flex;
-  align-items: center;
-  gap: 22px;
-  margin-top: 24px;
+  flex-direction: column;
+  gap: 10px;
+  width: 270px;
+  margin-top: 26px;
 }
-/* 主按钮：画师素材三段拼接（560×120@2x，左右帽各 120） */
-.hx {
-  flex: none;
-  width: 300px;
-  height: 56px;
+.hx,
+.lk {
+  position: relative;
   box-sizing: border-box;
-  padding: 0 0 0 10px;
-  text-align: center;
   cursor: pointer;
-  border: solid transparent;
-  border-width: 0 56px;
-  border-image: var(--pn) 0 120 fill / 0 56px stretch;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6));
-}
-.hx b {
-  display: block;
-  font-family: var(--serif);
-  font-size: 17px;
+  font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
   font-weight: 700;
-  letter-spacing: 4px;
-  color: var(--gold-l);
-  text-shadow: 0 1px 4px #000;
+  color: #cdbe91;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  transition:
+    color 0.15s,
+    box-shadow 0.15s;
+}
+/* 主按钮：客户端 primary 样式 */
+.hx {
+  height: 48px;
+  overflow: visible;
+  font-size: 16px;
+  letter-spacing: 0.1em;
+  text-indent: 0.1em;
+  border: 2px solid transparent;
+  background:
+    linear-gradient(180deg, #1e2328, #1a1f24) padding-box,
+    linear-gradient(180deg, #c8aa6e, #785a28) border-box;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.6),
+    0 6px 14px rgba(0, 0, 0, 0.55);
+}
+.hx b {
+  font-weight: inherit;
+}
+.hx::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1px solid rgba(200, 170, 110, 0.18);
+  pointer-events: none;
+}
+.hx::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -5px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  transform: rotate(45deg);
+  background: #0ac8b9;
+  box-shadow:
+    0 0 0 2px #1e2328,
+    0 0 0 3px #c8aa6e,
+    0 0 8px #0ac8b9;
 }
 .hx:hover:not(:disabled) {
-  filter: brightness(1.18) drop-shadow(0 0 10px rgba(10, 200, 185, 0.55))
-    drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6));
+  color: #f0e6d2;
+  background:
+    linear-gradient(180deg, #1e2d33, #1a2328) padding-box,
+    linear-gradient(180deg, #f0e6d2, #c8aa6e) border-box;
+  box-shadow:
+    inset 0 0 14px rgba(10, 200, 185, 0.25),
+    0 0 12px rgba(200, 170, 110, 0.35),
+    0 6px 14px rgba(0, 0, 0, 0.55);
 }
 .hx:active:not(:disabled) {
-  border-image-source: var(--pp);
-}
-.hx:active:not(:disabled) b {
-  transform: translateY(1px);
+  color: #a09b8c;
 }
 .hx:disabled {
   cursor: default;
-  border-image-source: var(--pd);
+  color: #5c5b57;
+  background:
+    linear-gradient(#1e2328, #1e2328) padding-box,
+    linear-gradient(#5c5b57, #3c3c41) border-box;
 }
-.hx:disabled b {
-  color: #a09b8c;
+.hx:disabled::after {
+  background: #3c3c41;
+  box-shadow:
+    0 0 0 2px #1e2328,
+    0 0 0 3px #5c5b57;
 }
 
+/* 次级按钮：客户端 secondary 样式，纯文字 */
 .links {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  gap: 10px;
 }
 .lk {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-  font-family: var(--serif);
-  font-size: 14px;
-  letter-spacing: 2px;
-  color: #cdbe91;
-  white-space: nowrap;
-}
-.lk__b {
-  position: relative;
-  flex: none;
-  width: 34px;
-  height: 34px;
-  background: center / 100% 100% no-repeat;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6));
-}
-.lk__b i {
-  position: absolute;
-  inset: -3px;
-  background: center / 100% 100% no-repeat;
-  opacity: 0;
-  transition: opacity 0.2s;
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding: 0 8px;
+  font-size: 13.5px;
+  letter-spacing: 0.06em;
+  border: 1px solid #785a28;
+  background: rgba(30, 35, 40, 0.82);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
 }
 .lk:hover:not(:disabled) {
-  color: var(--gold-l);
+  color: #f0e6d2;
+  border-color: #c8aa6e;
+  background: linear-gradient(180deg, rgba(30, 45, 51, 0.9), rgba(26, 35, 40, 0.9));
+  box-shadow:
+    inset 0 0 10px rgba(10, 200, 185, 0.2),
+    0 0 8px rgba(200, 170, 110, 0.25),
+    0 4px 10px rgba(0, 0, 0, 0.45);
 }
-.lk:hover:not(:disabled) .lk__b i {
-  opacity: 1;
+.lk:active:not(:disabled) {
+  color: #a09b8c;
 }
 .lk:disabled {
-  color: #5b5a56;
   cursor: default;
+  color: #5c5b57;
+  border-color: #3c3c41;
 }
 
 .hint {

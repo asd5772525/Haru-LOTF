@@ -2,6 +2,8 @@
  * 1.6.83：场景物件用的展示数据（Hub.vue 从客户端数据整理好再传进来，物件组件不碰 store，
  * 这样截图样稿也能直接渲染）。
  */
+import type { HubTftGameRow, HubTftLineupRow } from '@shared/haru/hub-tft'
+
 export interface StageSkin {
   id: number
   name: string
@@ -48,6 +50,22 @@ export interface StageData {
   friends: StageFriend[]
   /** 本城邦物件素材：record、record-win/loss、top5、skin-frame、friend、link、bullet、seal */
   obj: Record<string, string>
+  /** 1.6.109：云顶模式的内容（大乱斗模式不用） */
+  tft?: StageTft
+}
+
+/** 1.6.109：指挥台云顶模式 —— 近五局 + 国服头部阵容 */
+export interface StageTft {
+  games: HubTftGameRow[]
+  summary: { n: number; avg: string; top4: number; first: number }
+  /** 没有对局时的一句话（读取中 / 没连客户端 / 读取失败 / 还没有对局） */
+  gamesEmpty: string
+  /** 战绩来自缓存时的说明（例：缓存 · 3 小时前） */
+  gamesNote: string
+  lineups: HubTftLineupRow[]
+  /** 钻石以上 · 16.24 */
+  lineupNote: string
+  lineupEmpty: string
 }
 
 const CN = ['〇', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十']

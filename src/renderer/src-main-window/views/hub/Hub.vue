@@ -1,7 +1,8 @@
 <template>
   <!-- 1.6.83：指挥台「城邦」rg6 构图：没有面板，信息画在场景物件上，每个城邦一份构图。
        城邦 = 拿到的英雄的出身（存下来，拿到新英雄前不变）；舞台 1280×760 等比缩放；
-       中央核心点一下 = 用当前 / 上次的模式开始匹配（城邦里不再有选模式 / 快速建房）。 -->
+       中央核心点一下 = 用当前 / 上次的模式开始匹配。
+       1.6.110：连着客户端、没有房间时，核心两侧摆「选择模式」（房间工具内置进来），有房间后收起。 -->
   <div
     ref="wrap"
     class="rg-wrap"
@@ -32,9 +33,11 @@
         :comp="comp"
         :data="stageData"
         :connected="lcs.isConnected"
+        :mode="hubMode"
         @pick="onPickSkin"
         @open="openChampion"
         @history="goMyHistory"
+        @lineup="openLineup"
       />
 
       <!-- ===== 中央核心 ===== -->
@@ -55,6 +58,24 @@
         :progress="coreAction.progress"
         @activate="onCore"
       />
+
+      <!-- ===== 1.6.110：选择模式（没有房间时） ===== -->
+      <Transition name="rg-picker">
+        <HubModePicker
+          v-if="pickerOn"
+          ref="picker"
+          :box="core"
+          :groups="pickerTabs"
+          :active="pickerGroup"
+          :items="pickerItems"
+          :loading="lobbyQ.loading.value && !lobbyQ.queues.value"
+          :busy-id="lobbyQ.busyId.value"
+          :empty-text="pickerEmpty"
+          @group="onPickerGroup"
+          @create="onPickerCreate"
+          @more="goLobbyTool"
+        />
+      </Transition>
     </div>
   </div>
 </template>
@@ -64,6 +85,7 @@ import { useInstance } from '@renderer-shared/shards'
 import { useGameResourceProvider } from '@renderer-shared/providers/game-resource'
 import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
 import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
+import { LoggerRenderer } from '@renderer-shared/shards/logger'
 import { LeagueClientRenderer } from '@renderer-shared/shards/league-client'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { buildBoardRows, lowSampleThreshold, topPicks } from '@shared/haru/aram-hero-board'
@@ -76,16 +98,24 @@ import {
   summarizeRecentGames
 } from '@shared/haru/hub'
 import { REGION_THEMES, type Box } from '@shared/haru/hub-regions'
+import {
+  EMPTY_HUB_MODE_STAMPS,
+  type HubMode,
+  hubModeOf,
+  trackHubModeStamps
+} from '@shared/haru/hub-tft'
+import {
+  PICKER_GROUPS,
+  type PickerSaved,
+  hubPickerVisible,
+  pickerGroupOf,
+  pickerShortName
+} from '@shared/haru/hub-picker'
 import { regionComp } from '@shared/haru/hub-regions/comp'
 import type { AramHeroRank } from '@shared/tencent/aram-hero-rank'
 import { TENCENT_DATA_NAMESPACE } from '@shared/tencent/hextech-rank'
 import type { ChampionSkinItem } from '@shared/http-api-axios-helper/league-client/champions'
-import {
-  useDocumentVisibility,
-  useElementSize,
-  useIntervalFn,
-  useLocalStorage
-} from '@vueuse/core'
+import { useDocumentVisibility, useElementSize, useIntervalFn, useLocalStorage } from '@vueuse/core'
 import { useMessage } from 'naive-ui'
 import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -94,11 +124,15 @@ import { pushLog, useHaruLog } from '@main-window/composables/haru-log'
 import { useHubRegion } from '@main-window/composables/hub-region'
 import { useCreateLobby } from '@main-window/composables/useCreateLobby'
 import { useCoreAction } from '@main-window/composables/useCoreAction'
+import { useLobbyQueues } from '@main-window/composables/useLobbyQueues'
 import { useTftClientStatus } from '@main-window/composables/useTftClientStatus'
+import { tftReadyPending } from '@main-window/composables/core-action'
 import { regionEmblem } from '@main-window/components/region/emblems'
 import { errText } from './parts/hub-utils'
 import { useHubSkins } from './useHubSkins'
+import { useHubTft } from './useHubTft'
 import HubCore from './parts/HubCore.vue'
+import HubModePicker from './parts/HubModePicker.vue'
 import HubScene from './parts/HubScene.vue'
 import HubTopBar from './parts/HubTopBar.vue'
 import RegionComposition from './objects/RegionComposition.vue'
@@ -166,43 +200,11 @@ const tftActive = computed(() => !!tftStatus.value?.clientActive)
 const myChamp = computed(() => lcs.champSelect.currentChampion || 0)
 // ===== 快速开房 / 房间操作 =====
 const { create: createLobbyVia } = useCreateLobby()
-const eligible = shallowRef<Set<number> | null>(null)
-watch(
-  () => lcs.isConnected,
-  async (c) => {
-    eligible.value = null
-    if (!c) return
-    try {
-      const [a, b] = await Promise.all([
-        lc.api.lobby.getEligiblePartyQueues(),
-        lc.api.lobby.getEligibleSelfQueues()
-      ])
-      const self = new Set(b.data.filter((q) => q.eligible).map((q) => q.queueId))
-      eligible.value = new Set(
-        a.data.filter((q) => q.eligible && self.has(q.queueId)).map((q) => q.queueId)
-      )
-    } catch {
-      eligible.value = null
-    }
-  },
-  { immediate: true }
-)
+// 1.6.110：队列 / 资格和房间工具共用一份（useLobbyQueues），不再各读各的
+const lobbyQ = useLobbyQueues()
+const eligible = lobbyQ.eligible
 // 1.6.71：优先用客户端「当前开放」的队列列表（/lol-game-queues/v1/queues），读不到才退回游戏数据
-const liveQueues = shallowRef<HubGameQueueLike[] | null>(null)
-watch(
-  () => lcs.isConnected,
-  async (c) => {
-    liveQueues.value = null
-    if (!c) return
-    try {
-      const { data } = await lc.api.gameQueues.getQueues()
-      liveQueues.value = (data ?? []) as unknown as HubGameQueueLike[]
-    } catch {
-      liveQueues.value = null
-    }
-  },
-  { immediate: true }
-)
+const liveQueues = computed(() => lobbyQ.queues.value as HubGameQueueLike[] | null)
 const quick = computed(() =>
   liveQueues.value?.length
     ? quickQueuesFromGameQueues(liveQueues.value, eligible.value)
@@ -293,6 +295,128 @@ const pickedMode = useLocalStorage('haru-hub-last-mode', '')
 const currentMode = computed(
   () => modes.value.find((m) => m.key === pickedMode.value) ?? modes.value[0] ?? null
 )
+
+// ===== 1.6.109：指挥台内容跟着对局切换：云顶（近五局 + 国服头部阵容）/ 大乱斗（原样） =====
+// 1.6.110：大乱斗房间挂着、之后才打开云顶 → 谁后变活跃听谁的（用户 01-02：进云顶后指挥台没切）
+const lcuGameMode = computed(
+  () =>
+    lcs.gameflow.session?.gameData?.queue?.gameMode ?? lcs.lobby.lobby?.gameConfig?.gameMode ?? null
+)
+const modeStamps = shallowRef(EMPTY_HUB_MODE_STAMPS)
+watch(
+  () =>
+    [
+      !!(tftStatus.value?.clientActive || tftStatus.value?.processRunning),
+      tftStatus.value?.lobbyState ?? null,
+      lcs.isConnected ? (lcs.gameflow.phase ?? 'None') : null,
+      lcuGameMode.value
+    ] as const,
+  ([tftOn, tftLobbyState, lcuPhase, gm]) => {
+    modeStamps.value = trackHubModeStamps(
+      modeStamps.value,
+      { tftOn, tftLobbyState, lcuPhase, lcuGameMode: gm },
+      Date.now()
+    )
+  },
+  { immediate: true }
+)
+const hubMode = computed<HubMode>(() =>
+  hubModeOf({
+    tftClientActive: tftStatus.value?.clientActive,
+    tftProcessRunning: tftStatus.value?.processRunning,
+    lcuPhase: lcs.isConnected ? (lcs.gameflow.phase ?? 'None') : null,
+    lcuGameMode: lcuGameMode.value,
+    lastMode: pickedMode.value,
+    tftAt: modeStamps.value.tftAt,
+    aramLobbyAt: modeStamps.value.aramLobbyAt
+  })
+)
+// 1.6.110：指挥台模式变了记一行日志（带判断用的输入），真机上没切时能看出是云顶状态没到还是规则问题
+const logger = useInstance(LoggerRenderer)
+watch(
+  hubMode,
+  (m, old) => {
+    const st = tftStatus.value
+    logger.info(
+      'Hub',
+      `hub mode ${old ?? '-'} → ${m}: tftStatus=${st ? 'ok' : 'none'} clientActive=${!!st?.clientActive} processRunning=${!!st?.processRunning} tftLobby=${st?.lobbyState ?? '-'} lcuPhase=${lcs.isConnected ? (lcs.gameflow.phase ?? 'None') : 'offline'} lcuMode=${lcuGameMode.value ?? '-'} tftAt=${modeStamps.value.tftAt} aramLobbyAt=${modeStamps.value.aramLobbyAt}`
+    )
+  },
+  { immediate: true }
+)
+// 云顶状态一直没到（主进程没推 / 没认出云顶进程）时也记一笔，方便排查
+watch(
+  () => !!(tftStatus.value?.clientActive || tftStatus.value?.processRunning),
+  (on) => logger.info('Hub', `tft client ${on ? 'detected' : 'not detected'} (status push)`)
+)
+// 1.6.110：英雄联盟里只是挂着大乱斗房间、指挥台已切到云顶 → 核心也显示云顶
+const lobbyYieldsToTft = computed(
+  () =>
+    hubMode.value === 'tft' &&
+    lcs.isConnected &&
+    lcs.gameflow.phase === 'Lobby' &&
+    /^(ARAM|KIWI)$/i.test(String(lcuGameMode.value ?? ''))
+)
+
+// ===== 1.6.110：选择模式（没有房间时把房间工具内置进来） =====
+const pickerOn = computed(() =>
+  hubPickerVisible({
+    connected: lcs.isConnected,
+    phase: lcs.gameflow.phase,
+    hasLobby: !!lcs.lobby.lobby,
+    tft: tftStatus.value
+      ? {
+          active: !!tftStatus.value.clientActive,
+          lobbyState: tftStatus.value.lobbyState,
+          readyPending: tftReadyPending(tftStatus.value, nowTs.value)
+        }
+      : null
+  })
+)
+const pickerSaved = useLocalStorage<PickerSaved>('haru-hub-picker-group', {})
+const pickerGroup = computed(() =>
+  pickerGroupOf(
+    hubMode.value,
+    pickerSaved.value,
+    lobbyQ.groups.value.map((g) => g.key)
+  )
+)
+const onPickerGroup = (key: string) =>
+  (pickerSaved.value = { ...pickerSaved.value, [hubMode.value]: key })
+const pickerTabs = computed(() =>
+  PICKER_GROUPS.map((t) => {
+    const g = lobbyQ.groups.value.find((x) => x.key === t.key)
+    const first = g?.items.find((q) => lobbyQ.iconOf(q))
+    return {
+      key: t.key,
+      label: t.label,
+      count: g?.items.length ?? 0,
+      icon: first ? lcuUrl(lobbyQ.iconOf(first)) : ''
+    }
+  })
+)
+const pickerItems = computed(() =>
+  (lobbyQ.groups.value.find((g) => g.key === pickerGroup.value)?.items ?? []).map((q) => ({
+    id: q.id,
+    name: pickerShortName(q.name),
+    full: q.name,
+    ok: q.ok,
+    icon: lcuUrl(lobbyQ.iconOf(q))
+  }))
+)
+const pickerEmpty = computed(() =>
+  pickerGroup.value === 'tft' ? '云顶请在云顶客户端里开房' : '客户端没有开放这一类模式'
+)
+const onPickerCreate = async (id: number, name: string) => {
+  const ok = await lobbyQ.create(id, name)
+  if (!ok) return
+  // 记成「上次的模式」：核心 / 指挥台模式跟着走（进房间后的 watch 也会对一次）
+  const m = modes.value.find((x) => x.queueId === id || x.candidates?.includes(id))
+  if (m) pickedMode.value = m.key
+}
+const goLobbyTool = () => void router.replace({ name: 'toolkit', params: { section: 'lobby' } })
+const picker = ref<InstanceType<typeof HubModePicker> | null>(null)
+const { stage: tftStage } = useHubTft({ mode: hubMode, tftStatus, now: nowTs })
 // ===== 1.6.97：中央核心（状态机抽到 useCoreAction / core-action.ts，每种状态只有一个主操作） =====
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 /** 待命时点核心：用当前 / 上次的模式建房，再直接开始匹配 */
@@ -321,7 +445,10 @@ const { action: coreAction, activate: onCore } = useCoreAction({
   busy,
   champName: computed(() => (myChamp.value ? champName(myChamp.value) : '')),
   guard,
-  startFromIdle
+  startFromIdle,
+  picking: pickerOn,
+  lobbyYieldsToTft,
+  onPick: () => picker.value?.focusFirst()
 })
 
 // ===== 播报 =====
@@ -370,9 +497,21 @@ const top = computed(() => {
   const rows = buildBoardRows('tencent', [], heroRank.value?.heroes ?? []).rows
   return topPicks(rows, lowSampleThreshold(rows.map((r) => r.pickRate)), 5)
 })
-// 1.6.97：只开着云顶客户端时，战绩物件去云顶战绩
+// 1.6.97：只开着云顶客户端时，战绩物件去云顶战绩；1.6.109：云顶模式下也去云顶战绩
 const goMyHistory = () =>
-  void router.replace({ name: !lcs.isConnected && tftActive.value ? 'tft-history' : 'player-tabs' })
+  void router.replace({
+    name:
+      hubMode.value === 'tft' || (!lcs.isConnected && tftActive.value)
+        ? 'tft-history'
+        : 'player-tabs'
+  })
+// 1.6.109：云顶模式点阵容 → 云顶页 · 高分段阵容，直接打开这一套
+const openLineup = (id: string) =>
+  void router.replace({
+    name: 'tft',
+    params: { section: 'lineups' },
+    query: { view: 'meta', lineup: id }
+  })
 const openChampion = (id: number) =>
   void router.replace({ name: 'aram', query: { champion: String(id) } })
 
@@ -443,6 +582,12 @@ function playSwitch() {
     switchTimer = setTimeout(() => (switching.value = false), 1000)
   })
 }
+// 1.6.109：云顶 ↔ 大乱斗切换也放印环动画（和换城邦同一个）
+watch(hubMode, (m, old) => {
+  if (!old || m === old || reducedMotion) return
+  if (hubActive.value && docVisible.value !== 'hidden') playSwitch()
+  else pendingSwitch = true
+})
 onActivated(() => {
   hubActive.value = true
   if (pendingSwitch) playSwitch()
@@ -585,11 +730,27 @@ const stageData = computed<StageData>(() => {
       tone: f.statusText === '游戏中' ? 'warn' : f.statusText === '离开' ? 'off' : 'ok',
       icon: f.icon ? lcuUrl(`/lol-game-data/assets/v1/profile-icons/${f.icon}.jpg`) : ''
     })),
-    obj: layers.value?.obj ?? {}
+    obj: layers.value?.obj ?? {},
+    tft: hubMode.value === 'tft' ? tftStage.value : undefined
   }
 })
 </script>
 <style scoped>
+/* 1.6.110：选择模式进出：只淡入淡出（铭牌自己从核心方向滑出） */
+.rg-picker-enter-active,
+.rg-picker-leave-active {
+  transition: opacity 0.22s ease;
+}
+.rg-picker-enter-from,
+.rg-picker-leave-to {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rg-picker-enter-active,
+  .rg-picker-leave-active {
+    transition: none;
+  }
+}
 /* 1.6.83：城邦场景。所有尺寸以 1280×760 舞台为准，整体缩放；远景铺到舞台外。 */
 .rg-wrap {
   position: relative;

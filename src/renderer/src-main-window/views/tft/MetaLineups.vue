@@ -160,6 +160,7 @@ import badgeDown from '@renderer-shared/assets/badges/down-sm.webp'
 import badgeUp from '@renderer-shared/assets/badges/up-sm.webp'
 import { NButton, NDrawer, NPopover, NScrollbar, NSpin } from 'naive-ui'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import CopyButton from './CopyButton.vue'
 import MetaStatsBlock from './MetaStatsBlock.vue'
@@ -241,6 +242,27 @@ const openDetail = (l: MetaTftLineup) => {
   ensureDetail(l)
   if (!wide.value) drawerOpen.value = true
 }
+// 1.6.109：从指挥台（云顶模式）点一套阵容进来：?lineup=<id> 直接打开这一套，打开后把参数去掉
+const route = useRoute()
+const router = useRouter()
+watch(
+  () => [route.query.lineup, metaLineups.value.length] as const,
+  ([id]) => {
+    if (typeof id !== 'string' || !id || !metaLineups.value.length) return
+    const l = metaLineups.value.find((x) => x.id === id)
+    const { lineup: _l, ...rest } = route.query
+    void router.replace({ query: rest })
+    if (!l) return
+    // 筛选条件把它藏起来了就先清掉
+    if (!filtered.value.some((x) => x.id === id)) {
+      lineupKeyword.value = ''
+      lineupHeroFilter.value = null
+      lineupQuality.value = 'all'
+    }
+    openDetail(l)
+  },
+  { immediate: true }
+)
 /** 核心装备：主 C 的装备（没有就用毕业装） */
 const carryItems = (l: MetaTftLineup) =>
   l.heroes.find((h) => h.heroId === l.meta.carryHeroId)?.equipment.length

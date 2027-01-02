@@ -3,8 +3,8 @@
  * 这里只把各个 store 的状态喂进去，并执行点核心的那一个主操作。
  */
 import { useInstance } from '@renderer-shared/shards'
-import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
 import { useAutoGameflowStore } from '@renderer-shared/shards/auto-gameflow/store'
+import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
 import { LeagueClientRenderer } from '@renderer-shared/shards/league-client'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { TFT_CLIENT_NAMESPACE } from '@shared/haru/tft-client'
@@ -23,6 +23,12 @@ export function useCoreAction(opts: {
   guard: (fn: () => Promise<unknown>, fail: string) => Promise<void>
   /** 待命时：建房并开始匹配（Hub 里的建房逻辑） */
   startFromIdle: () => void
+  /** 1.6.110：核心两侧正摆着「选择模式」 */
+  picking?: Ref<boolean>
+  /** 1.6.110：英雄联盟里挂着的大乱斗房间让给云顶显示 */
+  lobbyYieldsToTft?: Ref<boolean>
+  /** 1.6.110：点「选择模式」的核心：把焦点放到模式上 */
+  onPick?: () => void
 }) {
   const lcs = useLeagueClientStore()
   const lc = useInstance(LeagueClientRenderer)
@@ -99,6 +105,8 @@ export function useCoreAction(opts: {
       champName: opts.champName.value,
       verb: opts.verb.value,
       busy: opts.busy.value,
+      picking: !!opts.picking?.value,
+      lobbyYieldsToTft: !!opts.lobbyYieldsToTft?.value,
       tft: st
         ? {
             active: !!st.clientActive,
@@ -131,6 +139,8 @@ export function useCoreAction(opts: {
         return void opts.guard(async () => {
           await ipc.call(TFT_CLIENT_NAMESPACE, 'acceptNow')
         }, '接受云顶对局失败')
+      case 'pick':
+        return opts.onPick?.()
       case 'go-tft':
         return void router.replace({ name: 'tft', params: { section: 'lineups' } })
     }

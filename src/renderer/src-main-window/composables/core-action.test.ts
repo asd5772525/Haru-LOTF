@@ -131,3 +131,37 @@ describe('tftReadyPending', () => {
     expect(tftReadyPending(null, 0)).toBe(false)
   })
 })
+
+describe('1.6.110 选择模式 / 大乱斗房间让给云顶', () => {
+  const tftFront = {
+    active: true,
+    lobbyState: 'Frontend',
+    readyPending: false,
+    sessionReady: true,
+    autoAcceptOn: false
+  }
+  it('没有房间、两侧摆着模式：核心 = 选择模式，点了只把焦点放过去', () => {
+    const a = at({ picking: true })
+    expect(a.kind).toBe('pick')
+    expect(a.action).toBe('pick')
+    expect(a.mode).toBe('选择模式')
+  })
+  it('picking 只在主界面生效：有房间时照旧开始匹配', () => {
+    const a = at({ picking: true, phase: 'Lobby', lobby: { isCustom: false, isLeader: true } })
+    expect(a.action).toBe('start')
+  })
+  it('大乱斗房间挂着、指挥台已切到云顶：核心显示云顶', () => {
+    const a = at({
+      phase: 'Lobby',
+      lobby: { isCustom: false, isLeader: true },
+      lobbyYieldsToTft: true,
+      tft: tftFront
+    })
+    expect(a.kind).toBe('tft-idle')
+    expect(a.mode).toBe('云顶之弈')
+    // 没让给云顶时照旧
+    expect(
+      at({ phase: 'Lobby', lobby: { isCustom: false, isLeader: true }, tft: tftFront }).action
+    ).toBe('start')
+  })
+})

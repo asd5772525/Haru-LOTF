@@ -59,108 +59,18 @@
 import LcuImage from '@renderer-shared/components/LcuImage.vue'
 import SettingsRow from '@renderer-shared/components/SettingsRow.vue'
 import SettingsSection from '@renderer-shared/components/SettingsSection.vue'
-import { useComponentName } from '@renderer-shared/composables/useComponentName'
-import { useInstance } from '@renderer-shared/shards'
-import { LeagueClientRenderer } from '@renderer-shared/shards/league-client'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
-import { LoggerRenderer } from '@renderer-shared/shards/logger'
-import { type LobbyQueueLike, groupLobbyQueues } from '@shared/haru/lobby-queues'
 import { useTranslation } from 'i18next-vue'
-import { NButton, NInputNumber, useMessage } from 'naive-ui'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { NButton, NInputNumber } from 'naive-ui'
+import { ref } from 'vue'
 
-import { useCreateLobby } from '@main-window/composables/useCreateLobby'
-import { useMapAssets } from '@main-window/composables/useMapAssets'
-import { useTftClientStatus } from '@main-window/composables/useTftClientStatus'
-import { errText } from '@main-window/views/hub/parts/hub-utils'
+import { useLobbyQueues } from '@main-window/composables/useLobbyQueues'
 
 const { t } = useTranslation()
-const componentName = useComponentName()
-
 const lcs = useLeagueClientStore()
-const lc = useInstance(LeagueClientRenderer)
-const logger = useInstance(LoggerRenderer)
-const message = useMessage()
-const { create: createLobby, isTftQueue } = useCreateLobby()
-const tft = useTftClientStatus()
-
-const queues = shallowRef<LobbyQueueLike[]>([])
-const eligible = shallowRef<Set<number> | null>(null)
-const loading = ref(false)
-
-const load = async () => {
-  if (!lcs.isConnected) return
-  loading.value = true
-  try {
-    const { data } = await lc.api.gameQueues.getQueues()
-    queues.value = (data ?? []) as unknown as LobbyQueueLike[]
-  } catch {
-    queues.value = []
-  }
-  try {
-    const [a, b] = await Promise.all([
-      lc.api.lobby.getEligiblePartyQueues(),
-      lc.api.lobby.getEligibleSelfQueues()
-    ])
-    const self = new Set(b.data.filter((q) => q.eligible).map((q) => q.queueId))
-    eligible.value = new Set(
-      a.data.filter((q) => q.eligible && self.has(q.queueId)).map((q) => q.queueId)
-    )
-  } catch {
-    eligible.value = null
-  }
-  loading.value = false
-}
-watch(
-  () => lcs.isConnected,
-  (c) => {
-    queues.value = []
-    eligible.value = null
-    if (c) void load()
-  },
-  { immediate: true }
-)
-
-const groups = computed(() => groupLobbyQueues(queues.value, eligible.value))
-
-// 1.6.93：模式块加官方模式图标（客户端地图资源里的 game-select-icon）
-const mapAssets = useMapAssets()
-const iconMap = computed(() => {
-  const m: Record<string, string> = {}
-  for (const [mapId, list] of Object.entries(mapAssets.value ?? {})) {
-    for (const item of list) {
-      const k = `${mapId}_${item.gameMode}`
-      if (!m[k] && item.assets?.['game-select-icon-hover'])
-        m[k] = item.assets['game-select-icon-hover']
-    }
-  }
-  return m
-})
-const iconOf = (q: { mapId?: number; gameMode?: string }) =>
-  q.mapId !== undefined && q.gameMode ? iconMap.value[`${q.mapId}_${q.gameMode}`] : undefined
-
-const busyId = ref<number | null>(null)
+// 1.6.110：模式列表 / 图标 / 建房和指挥台「选择模式」共用一份（useLobbyQueues）
+const { loading, groups, iconOf, busyId, create, reload: load } = useLobbyQueues()
 const idInput = ref<number | null>(null)
-
-const create = async (id: number, name: string) => {
-  if (busyId.value !== null) return
-  busyId.value = id
-  try {
-    const gm = queues.value.find((q) => q.id === id)?.gameMode
-    const via = await createLobby(id, gm)
-    message.success(`已创建房间 · ${name}${via === 'tft' ? '（云顶客户端）' : ''}`)
-  } catch (e) {
-    logger.warn(componentName, 'Failed to create queue lobby', e)
-    const tftIdle =
-      isTftQueue(id, queues.value.find((q) => q.id === id)?.gameMode) &&
-      !(tft.status.value?.processRunning || tft.status.value?.clientActive)
-    message.warning(`${name} 建房失败：${errText(e)}${tftIdle ? '（先打开云顶客户端再建）' : ''}`, {
-      duration: 6000
-    })
-  } finally {
-    busyId.value = null
-  }
-}
 </script>
 
 <style scoped>
