@@ -126,9 +126,13 @@ export function shouldAnnounceUpdate(
  * - 原版「哈鲁哥真帅」留作彩蛋，约 1/10 概率出现（也不会连续两次）。
  */
 export const GREETING_LINES = [
-  '欢迎回来，召唤师。',
-  '峡谷已就绪，随时出发。',
-  '弈子已备好，等你入局。'
+  // 1.6.108：换成英文男声 6 句（与「连接成功」同一音色），替换原 3 句中文
+  'Welcome back, Summoner.',
+  'The Rift awaits.',
+  "Systems ready. Let's play.",
+  'Good to see you again, Commander.',
+  'Hextech core online. Welcome back.',
+  'The board is set. Your move.'
 ] as const
 
 /** 两次启动问候之间的最小间隔：20 小时（一天最多一次） */

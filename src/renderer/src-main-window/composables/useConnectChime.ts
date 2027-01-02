@@ -3,8 +3,10 @@ import connectSoundUrl from '@renderer-shared/assets/sound/haru-connect.ogg'
 import greet1Url from '@renderer-shared/assets/sound/haru-greet-1.ogg'
 import greet2Url from '@renderer-shared/assets/sound/haru-greet-2.ogg'
 import greet3Url from '@renderer-shared/assets/sound/haru-greet-3.ogg'
+import greet4Url from '@renderer-shared/assets/sound/haru-greet-4.ogg'
+import greet5Url from '@renderer-shared/assets/sound/haru-greet-5.ogg'
+import greet6Url from '@renderer-shared/assets/sound/haru-greet-6.ogg'
 import praise2SoundUrl from '@renderer-shared/assets/sound/haru-praise-2.ogg'
-import praiseSoundUrl from '@renderer-shared/assets/sound/haru-praise.ogg'
 import updateSoundUrl from '@renderer-shared/assets/sound/haru-update-available.ogg'
 import { type ChimeGate, newChimeGate, stepChimeGate } from '@shared/haru/connect-chime'
 import { VOICE_SUBTITLES } from '@shared/haru/haru-log'
@@ -39,14 +41,12 @@ const URLS: Record<Exclude<VoiceCue, 'praise'>, string> = {
 }
 
 /** 1.6.60 启动问候：和 GREETING_LINES 顺序一一对应 */
-const GREETING_URLS = [greet1Url, greet2Url, greet3Url]
+const GREETING_URLS = [greet1Url, greet2Url, greet3Url, greet4Url, greet5Url, greet6Url]
 const LAST_GREETING_AT_KEY = 'haru-last-greeting-at'
 const LAST_GREETING_KEY = 'haru-last-greeting'
 
-/** 1.6.78：「哈鲁哥真帅」两条随机播一条；1.6.79：换成用户自录版 + 御姐「Haru哥，真帅。」 */
-const PRAISE_URLS = [praiseSoundUrl, praise2SoundUrl]
-const praiseUrl = () =>
-  PRAISE_URLS[Math.floor(Math.random() * PRAISE_URLS.length)] ?? praiseSoundUrl
+/** 1.6.108：彩蛋只播御姐「Haru哥，真帅。」（Haru 英文读、其余中文）；自录版不再播 */
+const praiseUrl = () => praise2SoundUrl
 
 function nextGreetingUrl() {
   let last: number | null = null

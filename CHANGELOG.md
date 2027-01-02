@@ -7,6 +7,11 @@
 
 
 
+## 1.6.108（2027-01-02）
+
+- 启动问候换成英文男声 6 句轮播（与「连接成功」同一音色，不连续重复）：Welcome back, Summoner. / The Rift awaits. / Systems ready. Let's play. / Good to see you again, Commander. / Hextech core online. Welcome back. / The board is set. Your move.，替换原 3 句中文
+- 彩蛋（约 1/10）只播御姐「Haru哥，真帅。」，自录版不再播
+
 ## 1.6.107（2027-01-02）
 
 - 画师修正：德玛西亚、弗雷尔卓德、诺克萨斯、暗影岛、虚空确认按钮悬停态提亮

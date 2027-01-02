@@ -117,7 +117,7 @@
       <SettingsRow
         data-sid="general.praiseSound"
         label="语音提示 · 启动问候"
-        label-description="打开 Haru 时随机播一句中文问候，一天最多一次（不和上次重复，偶尔会有「哈鲁哥真帅」彩蛋）；排在其它提示后面，不重叠"
+        label-description="打开 Haru 时随机播一句英文问候（6 句轮播），一天最多一次（不和上次重复，偶尔会有御姐「Haru哥，真帅。」彩蛋）；排在其它提示后面，不重叠"
         :label-width="400"
       >
         <div class="flex items-center gap-2">
