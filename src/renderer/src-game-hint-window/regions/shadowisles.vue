@@ -43,7 +43,12 @@ const DECOR: HintDecor[] = [{ a: '04', cls: 'lantern' }, { cls: 'mist' }]
   opacity: 0.8;
 }
 .r-shadowisles .body {
-  right: 44px;
+  /* 1.6.102：只让出魂灯所在的标题行，下面几行放宽，威胁行不再被截断 */
+  right: 18px;
+}
+.r-shadowisles .hd,
+.r-shadowisles .tabs {
+  margin-right: 28px;
 }
 .r-shadowisles .hd .t {
   color: #c8fff0;

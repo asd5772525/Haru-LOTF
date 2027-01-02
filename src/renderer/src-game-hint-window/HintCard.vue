@@ -157,7 +157,8 @@ const threatText = computed(() => {
     const t = h.threat
     parts.push(`对面 <b>${esc(t.champion)}</b> ${t.kills}/${t.deaths}/${t.assists}`)
   }
-  if (s.showAntiHeal && h.enemyAntiHeal > 0) parts.push(`已出 ${h.enemyAntiHeal} 件重伤`)
+  // 1.6.102：缩短，窄版式下也不被省略号截断
+  if (s.showAntiHeal && h.enemyAntiHeal > 0) parts.push(`重伤 ×${h.enemyAntiHeal}`)
   return parts.join(' · ')
 })
 

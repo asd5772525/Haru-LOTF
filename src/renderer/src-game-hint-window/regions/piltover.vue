@@ -35,7 +35,7 @@ const DECOR: HintDecor[] = [
     linear-gradient(160deg, #1e2e4c, #0b111c);
 }
 .r-piltover .brass {
-  width: 46px;
+  width: 34px;
   opacity: 0.95;
   z-index: 6;
 }
@@ -49,6 +49,11 @@ const DECOR: HintDecor[] = [
   right: -2px;
   bottom: -2px;
   transform: scaleX(-1);
+}
+.r-piltover .ft {
+  /* 1.6.102：两个下角件让出位置，地名不再被压 */
+  left: 34px;
+  right: 36px;
 }
 .r-piltover .gear {
   position: absolute;

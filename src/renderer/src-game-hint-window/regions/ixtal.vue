@@ -42,9 +42,10 @@ const DECOR: HintDecor[] = [
     linear-gradient(170deg, #285c40, #0a1a12);
 }
 .r-ixtal .vine {
-  left: -6px;
-  bottom: -8px;
-  width: 70px;
+  /* 1.6.102：缩小，不再压住左下 IXTAL */
+  left: -4px;
+  bottom: -6px;
+  width: 44px;
   opacity: 0.7;
   transform: scaleY(-1);
 }
@@ -72,7 +73,15 @@ const DECOR: HintDecor[] = [
 }
 .r-ixtal .body {
   top: 22px;
-  right: 52px;
+  right: 18px;
+}
+/* 1.6.102：只有标题和标签让出右上宝石，下面几行放宽 */
+.r-ixtal .hd,
+.r-ixtal .tabs {
+  margin-right: 34px;
+}
+.r-ixtal .ft {
+  left: 40px;
 }
 .r-ixtal .crest {
   top: 36px;

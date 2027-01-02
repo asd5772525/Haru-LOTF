@@ -33,11 +33,12 @@ const DECOR: HintDecor[] = [
     linear-gradient(170deg, #2f4a2a, #16220f);
 }
 .r-bandle .mush {
-  right: -8px;
-  bottom: -6px;
-  width: 74px;
-  opacity: 0.85;
-  z-index: 4;
+  /* 1.6.102：原来 74px 压住威胁行和右下地名，缩小并垫到文字底下 */
+  right: -6px;
+  bottom: -4px;
+  width: 50px;
+  opacity: 0.8;
+  z-index: 2;
 }
 .r-bandle .leaf {
   left: -6px;
@@ -47,7 +48,10 @@ const DECOR: HintDecor[] = [
   z-index: 3;
 }
 .r-bandle .body {
-  right: 50px;
+  right: 34px;
+}
+.r-bandle .ft {
+  right: 52px;
 }
 .r-bandle .crest {
   top: 30px;

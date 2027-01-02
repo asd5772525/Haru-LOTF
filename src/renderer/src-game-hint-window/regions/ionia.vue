@@ -70,10 +70,11 @@ const DECOR: HintDecor[] = [
 }
 /* fixes */
 .r-ionia .blossom {
-  width: 84px;
-  right: -24px;
-  top: -26px;
-  opacity: 0.6;
+  /* 1.6.102：原来盖住右上计数，缩小、往角外推 */
+  width: 64px;
+  right: -22px;
+  top: -24px;
+  opacity: 0.45;
 }
 .r-ionia .hd {
   padding-right: 40px;

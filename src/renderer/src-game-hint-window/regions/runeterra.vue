@@ -8,12 +8,7 @@ import type { HintDecor } from '../hint-types'
 
 const TITLES: [string, string] = ['开局 · 启程', '阵亡 · 驻足']
 // 1.6.79：无归属 — 金框角饰 + 面具灵旗 + 星点，一半金一半青（双面具）
-const DECOR: HintDecor[] = [
-  { a: '09', cls: 'corner' },
-  { a: '10', cls: 'flag' },
-  { cls: 'dust' },
-  { cls: 'split' }
-]
+const DECOR: HintDecor[] = [{ a: '09', cls: 'corner' }, { a: '10', cls: 'flag' }, { cls: 'dust' }]
 </script>
 
 <style src="../hint-tail.css"></style>
@@ -57,14 +52,6 @@ const DECOR: HintDecor[] = [
     radial-gradient(1px 1px at 62% 76%, #b8fff3, transparent),
     radial-gradient(1.5px 1.5px at 80% 30%, #ffe9b8, transparent),
     radial-gradient(1px 1px at 48% 52%, #fff6, transparent);
-}
-.r-runeterra .split {
-  position: absolute;
-  z-index: 2;
-  left: 50%;
-  top: 10px;
-  bottom: 10px;
-  border-left: 1px solid rgba(230, 194, 122, 0.12);
 }
 .r-runeterra .body {
   right: 40px;
