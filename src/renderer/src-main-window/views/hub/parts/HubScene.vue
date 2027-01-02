@@ -378,7 +378,8 @@ const particles = Array.from({ length: 18 }, (_, i) => {
   height: 5px;
 }
 .p-sand i {
-  background: #f5d38a;
+  /* 1.6.104：沙粒色跟城邦主题走（原为写死的沙金色） */
+  background: var(--rg-accent2);
   width: 3px;
   height: 3px;
   animation-name: drift;
@@ -421,7 +422,8 @@ const particles = Array.from({ length: 18 }, (_, i) => {
   background: var(--rg-accent);
 }
 .p-fireflies i {
-  background: #fff3a0;
+  /* 1.6.104：萤火 = 主题副色提亮（原为写死的淡黄） */
+  background: color-mix(in srgb, var(--rg-accent2) 45%, #fff);
 }
 .p-void i {
   width: 5px;

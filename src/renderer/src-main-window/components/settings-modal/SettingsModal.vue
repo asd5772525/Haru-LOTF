@@ -345,7 +345,7 @@ watch(
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 3px;
-  color: var(--la-gold, #c8aa6e);
+  color: var(--la-gold);
 }
 [data-sid].settings-flash {
   animation: settings-row-flash 1.6s ease;

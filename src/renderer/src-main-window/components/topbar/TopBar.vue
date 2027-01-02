@@ -362,7 +362,7 @@ const tiny = computed(() => midW.value > 0 && midW.value < 150)
 // 1.6.81：顶栏底部细色带跟当前城邦主题色走
 const hubRegion = useHubRegion()
 const regionTheme = computed(() => REGION_THEMES[hubRegion.value])
-const regionAccent = computed(() => regionTheme.value?.palette.accent ?? '#c8aa6e')
+const regionAccent = computed(() => regionTheme.value?.palette.accent ?? 'var(--la-gold)')
 const regionAccent2 = computed(() => regionTheme.value?.palette.accent2 ?? '#0ac8b9')
 
 
@@ -982,9 +982,9 @@ const goMe = () => {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    var(--band, var(--la-gold, #c8aa6e)) 18%,
+    var(--band, var(--la-gold)) 18%,
     var(--band2, #0ac8b9) 60%,
-    var(--band, var(--la-gold, #c8aa6e)) 86%,
+    var(--band, var(--la-gold)) 86%,
     transparent 100%
   );
   opacity: 0.75;

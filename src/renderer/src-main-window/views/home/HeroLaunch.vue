@@ -117,7 +117,7 @@ const emit = defineEmits<{
   width: 460px;
   max-width: calc(100% - 88px);
   z-index: 6;
-  --gold: var(--la-gold, #c8aa6e);
+  --gold: var(--la-gold);
   --gold-l: #f0e6d2;
   --teal: #0ac8b9;
   --serif: 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun', serif;

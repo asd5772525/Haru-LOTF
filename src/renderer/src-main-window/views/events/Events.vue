@@ -327,7 +327,7 @@ onMounted(() => loadActivities())
   font-size: 12px;
   color: var(--la-gold-2);
   cursor: pointer;
-  accent-color: var(--la-gold, #c8aa6e);
+  accent-color: var(--la-gold);
 }
 .filter__n {
   padding: 0 5px;
@@ -670,7 +670,7 @@ onMounted(() => loadActivities())
   width: 4px;
   height: 16px;
   border-radius: 2px;
-  background: var(--la-gold-2, var(--la-gold, #c8aa6e));
+  background: var(--la-gold-2, var(--la-gold));
 }
 .section-title__bar.is-soon,
 .section-title__bar.is-urgent {
@@ -928,7 +928,7 @@ onMounted(() => loadActivities())
   height: 6px;
   flex-shrink: 0;
   border-radius: 50%;
-  background: var(--la-gold-2, var(--la-gold, #c8aa6e));
+  background: var(--la-gold-2, var(--la-gold));
 }
 .tl__row.is-urgent .tl__dot {
   background: #ff7a7a;

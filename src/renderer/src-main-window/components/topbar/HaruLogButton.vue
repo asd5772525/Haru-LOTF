@@ -227,7 +227,7 @@ const TAG_LABEL = HARU_LOG_TAG_LABEL
   color: var(--la-teal);
 }
 .hlog__tag.is-warn {
-  color: var(--la-gold, #c8aa6e);
+  color: var(--la-gold);
 }
 .hlog__tag.is-bad {
   color: #ff7a7a;

@@ -216,7 +216,7 @@ const act = (a: HaruMenuAction) => emit('action', a)
   box-shadow: 0 0 6px rgba(62, 207, 142, 0.6);
 }
 .dot.warn {
-  background: var(--la-gold, #c8aa6e);
+  background: var(--la-gold);
 }
 .dot.bad {
   background: #f05252;
@@ -249,11 +249,11 @@ const act = (a: HaruMenuAction) => emit('action', a)
   background: rgba(200, 170, 110, 0.06);
 }
 .hm__item:hover:not(:disabled) {
-  box-shadow: inset 2px 0 0 var(--la-gold, #c8aa6e);
+  box-shadow: inset 2px 0 0 var(--la-gold);
 }
 .hm__ic {
   font-size: 17px;
-  color: var(--la-gold, #c8aa6e);
+  color: var(--la-gold);
 }
 .hm__kbd {
   font-family: inherit;

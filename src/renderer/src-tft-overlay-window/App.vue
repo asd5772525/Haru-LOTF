@@ -170,6 +170,10 @@ const startResize = (e: PointerEvent) => {
 </script>
 
 <style>
+/* 1.6.104：云顶小窗没有引入主题 CSS，这里补上金色变量（和主窗口 --la-gold 同值） */
+:root {
+  --la-gold: #c8aa6e;
+}
 .ov.is-bench {
   height: auto;
   max-height: 100%;
@@ -216,7 +220,7 @@ const startResize = (e: PointerEvent) => {
   padding: 0 4px;
   border-radius: 3px;
   color: #1a1408;
-  background: var(--la-gold, #c8aa6e);
+  background: var(--la-gold);
 }
 .ovb-tier {
   font-size: 11px;
@@ -489,7 +493,7 @@ body,
   background: rgba(200, 170, 110, 0.12);
 }
 .ov-btn:focus-visible {
-  outline: 1px solid var(--la-gold, #c8aa6e);
+  outline: 1px solid var(--la-gold);
 }
 .ov-mode-wrap {
   flex: 1;

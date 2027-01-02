@@ -41,7 +41,7 @@ const open = computed(() => settingsNav.openAdvanced.has(props.id))
   text-align: left;
 }
 .settings-adv__chev {
-  color: var(--la-gold-2, var(--la-gold, #c8aa6e));
+  color: var(--la-gold-2, var(--la-gold));
   width: 10px;
 }
 .settings-adv__title {

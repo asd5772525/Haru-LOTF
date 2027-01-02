@@ -325,7 +325,7 @@ const progress = computed(() => {
   color: #d8d0bb;
 }
 .markdown-container :deep(li::marker) {
-  color: var(--la-gold, #c8aa6e);
+  color: var(--la-gold);
 }
 .button-group {
   display: flex;

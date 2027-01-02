@@ -5,6 +5,8 @@
  *   esbuild scripts/tft-data-check.ts --bundle --platform=node --outfile=out/tft-data-check.cjs
  *   node out/tft-data-check.cjs <目录> [--state <上次通过.json>] [--baseline <基线.json>]
  * 目录里放 chess.js race.js job.js equip.js hex.js lineup_total.json（curl 下载的原始文件）
+ *   下载在 .github/workflows/tft-data-check.yml 的 dl()：curl --retry 5 --retry-all-errors --retry-delay 5，
+ *   外层 3 轮指数退避（20s → 40s）；本地手动下载请同样带 --retry 3 --retry-all-errors --retry-delay 5。
  * 有致命问题时退出码为 1
  *
  * 1.6.43 阵容数量检查：

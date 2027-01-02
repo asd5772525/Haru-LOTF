@@ -58,6 +58,9 @@
   --la-ok: #4fd1a5;
   --la-warn: #e8b64a;
   --la-bad: #e5484d;
+  /* 1.6.104：指挥台在线状态点（比 tailwind 原色略降饱和）：err = 离线 / 勿扰，info = 离开 / 次要 */
+  --la-err: #e87d7d;
+  --la-info: #a0c3ee;
   /* 热区：主窗口可点区域最小 28px，小窗 24px */
   --la-hit: 28px;
   --la-hit-aux: 24px;

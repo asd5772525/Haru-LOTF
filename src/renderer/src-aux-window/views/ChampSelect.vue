@@ -29,18 +29,18 @@ import { NScrollbar } from 'naive-ui'
     var(--rg-bg, none) center / cover no-repeat;
 }
 .cs-skin .mi__img.mi__img {
-  box-shadow: 0 0 0 1.5px var(--vc, color-mix(in srgb, var(--rg-accent, var(--la-gold, #c8aa6e)) 45%, transparent));
+  box-shadow: 0 0 0 1.5px var(--vc, color-mix(in srgb, var(--rg-accent, var(--la-gold)) 45%, transparent));
 }
 .cs-skin .mi--cur .mi__img.mi__img {
   box-shadow:
-    0 0 0 2px var(--vc, var(--rg-accent, var(--la-gold, #c8aa6e))),
-    0 0 10px color-mix(in srgb, var(--rg-accent, var(--la-gold, #c8aa6e)) 40%, transparent);
+    0 0 0 2px var(--vc, var(--rg-accent, var(--la-gold))),
+    0 0 10px color-mix(in srgb, var(--rg-accent, var(--la-gold)) 40%, transparent);
 }
 .cs-skin .hud-hint.hud-hint {
-  border-color: color-mix(in srgb, var(--rg-accent, var(--la-gold, #c8aa6e)) 60%, transparent);
+  border-color: color-mix(in srgb, var(--rg-accent, var(--la-gold)) 60%, transparent);
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--rg-accent, var(--la-gold, #c8aa6e)) 16%, transparent),
+    color-mix(in srgb, var(--rg-accent, var(--la-gold)) 16%, transparent),
     color-mix(in srgb, var(--rg-accent2, #0ac8b9) 6%, transparent)
   );
 }
@@ -48,7 +48,7 @@ import { NScrollbar } from 'naive-ui'
   color: var(--rg-accent, #e9cf7f);
 }
 .cs-skin > .n-scrollbar-container > .n-scrollbar-content > * + * {
-  border-top: 1px solid color-mix(in srgb, var(--rg-accent, var(--la-gold, #c8aa6e)) 18%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--rg-accent, var(--la-gold)) 18%, transparent);
   padding-top: 6px;
 }
 </style>

@@ -14,40 +14,7 @@
           </template>
           <template v-else>等候召唤师</template>
         </div>
-        <div v-if="lcs.isConnected" ref="statusEl" class="who__status">
-          <button
-            class="avail"
-            :class="`is-${availability?.tone ?? 'off'}`"
-            @click="statusOpen = !statusOpen"
-          >
-            <i class="dot" />{{ availability?.label ?? '状态' }} ▾
-          </button>
-          <button class="sig" @click="statusOpen = !statusOpen">
-            {{ lcs.chat.me?.statusMessage ? `「${lcs.chat.me.statusMessage}」` : '写个签名' }}
-          </button>
-          <div v-if="statusOpen" class="pop">
-            <div class="pop__title">在线状态</div>
-            <button
-              v-for="a in HUB_AVAILABILITY_SELECTABLE"
-              :key="a.value"
-              class="pop__item"
-              :class="{ 'is-on': lcs.chat.me?.availability === a.value }"
-              @click="setAvailability(a.value)"
-            >
-              <i class="dot" :class="`is-${a.tone}`" />{{ a.label }}
-            </button>
-            <div class="pop__title">签名</div>
-            <div class="pop__msg">
-              <input
-                v-model="statusMsg"
-                maxlength="60"
-                placeholder="好友能看到"
-                @keydown.enter="saveStatusMsg"
-              />
-              <button @click="saveStatusMsg">保存</button>
-            </div>
-          </div>
-        </div>
+        <StatusPopover v-if="lcs.isConnected" />
         <div v-else class="who__hint">{{ disconnectedHint }}</div>
       </div>
     </div>
@@ -102,7 +69,7 @@
       <div class="sysline">
         <span>{{ clockDate }} {{ clock }}</span>
         <span :class="update.cls">{{ update.text }}</span>
-        <button class="sysline__voice" @click="cycleVoice">语音 · {{ voiceLabel }}</button>
+        <VoiceButton />
       </div>
     </div>
   </header>
@@ -116,25 +83,21 @@ import { AutoGameflowRenderer } from '@renderer-shared/shards/auto-gameflow'
 import { useAutoGameflowStore } from '@renderer-shared/shards/auto-gameflow/store'
 import { AutoSelectRenderer } from '@renderer-shared/shards/auto-select'
 import { useAutoSelectStore } from '@renderer-shared/shards/auto-select/store'
-import { LeagueClientRenderer } from '@renderer-shared/shards/league-client'
 import { profileIconUri } from '@renderer-shared/shards/league-client/game-data-assets'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { useSelfUpdateStore } from '@renderer-shared/shards/self-update/store'
 import { formatLogTime } from '@shared/haru/haru-log'
 import { regionEmblem } from '@main-window/components/region/emblems'
-import { HUB_AVAILABILITY_SELECTABLE, availabilityLabel } from '@shared/haru/hub'
 import { REGION_KEYS, REGION_THEMES, type RegionTheme } from '@shared/haru/hub-regions'
-import { VOICE_LEVELS } from '@shared/haru/voice-cues'
-import type { AvailabilityType } from '@shared/http-api-axios-helper/league-client/chat'
 import { onClickOutside } from '@vueuse/core'
-import { useMessage } from 'naive-ui'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 
 import { pushLog } from '@main-window/composables/haru-log'
-import { hubRegionPref, voiceLevel } from '@main-window/composables/haru-prefs'
+import { hubRegionPref } from '@main-window/composables/haru-prefs'
 import { setHubRegionPref, useObtainedChampion } from '@main-window/composables/hub-region'
 import { useTftClientStatus } from '@main-window/composables/useTftClientStatus'
-import { errText } from './hub-utils'
+import StatusPopover from './StatusPopover.vue'
+import VoiceButton from './VoiceButton.vue'
 
 const props = defineProps<{
   theme: RegionTheme
@@ -145,13 +108,11 @@ const props = defineProps<{
 }>()
 
 const lcs = useLeagueClientStore()
-const lc = useInstance(LeagueClientRenderer)
 const ags = useAutoGameflowStore()
 const gameflow = useInstance(AutoGameflowRenderer)
 const ass = useAutoSelectStore()
 const autoSelect = useInstance(AutoSelectRenderer)
 const sus = useSelfUpdateStore()
-const message = useMessage()
 
 // ===== 时钟 =====
 const clock = computed(() => formatLogTime(props.now))
@@ -167,37 +128,6 @@ const disconnectedHint = computed(() =>
   tftStatus.value?.clientActive ? '云顶客户端已连接' : '点左上角 HARU 启动 WeGame'
 )
 const me = computed(() => (lcs.isConnected ? lcs.summoner.me : null))
-const availability = computed(() =>
-  lcs.isConnected ? availabilityLabel(lcs.chat.me?.availability) : null
-)
-const statusOpen = ref(false)
-const statusEl = ref<HTMLElement>()
-onClickOutside(statusEl, () => (statusOpen.value = false))
-const statusMsg = ref('')
-watch(
-  () => lcs.chat.me?.statusMessage,
-  (m) => (statusMsg.value = m ?? ''),
-  { immediate: true }
-)
-const setAvailability = async (v: AvailabilityType) => {
-  try {
-    await lc.api.chat.changeAvailability(v)
-    pushLog('STATUS', `在线状态 → ${availabilityLabel(v)?.label ?? v}`, 'info')
-  } catch (e) {
-    message.warning(`修改在线状态失败：${errText(e)}`)
-  }
-  statusOpen.value = false
-}
-const saveStatusMsg = async () => {
-  try {
-    await lc.api.chat.setChatStatusMessage(statusMsg.value.trim())
-    message.success('签名已更新')
-    statusOpen.value = false
-  } catch (e) {
-    message.warning(`修改签名失败：${errText(e)}`)
-  }
-}
-
 // ===== 开关 =====
 const toggleAccept = async () => {
   await gameflow.setAutoAcceptEnabled(!ags.settings.autoAcceptEnabled)
@@ -218,13 +148,6 @@ const update = computed(() => {
     return { text: `NEW ${sus.releaseInfo.version}`, progress: null, cls: 'gold' }
   return { text: 'UP TO DATE', progress: null, cls: '' }
 })
-const voiceLabel = computed(
-  () => VOICE_LEVELS.find((l) => l.value === voiceLevel.value)?.label ?? '适中'
-)
-const cycleVoice = () => {
-  const i = VOICE_LEVELS.findIndex((l) => l.value === voiceLevel.value)
-  voiceLevel.value = VOICE_LEVELS[(i + 1) % VOICE_LEVELS.length].value
-}
 
 // ===== 城邦选择 =====
 const obtainedChamp = useObtainedChampion()
@@ -238,6 +161,7 @@ const setRegion = (k: string) => {
 </script>
 
 <style scoped src="./hub-common.css"></style>
+<style scoped src="./hub-pop.css"></style>
 <style scoped>
 /* ===== 顶部 ===== */
 .top {
@@ -301,110 +225,9 @@ const setRegion = (k: string) => {
   opacity: 0.6;
   font-weight: 400;
 }
-.who__status {
-  position: relative;
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  margin-top: 3px;
-  font-size: 12px;
-}
 .who__hint {
   font-size: 12px;
   opacity: 0.7;
-}
-.avail,
-.sig {
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: var(--rg-ink);
-  font-size: 11px;
-  padding: 1px 8px;
-  border-radius: 10px;
-  cursor: pointer;
-  max-width: 150px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  margin-right: 4px;
-  background: #888;
-}
-.is-ok .dot,
-.dot.is-ok {
-  background: #4ade80;
-}
-.is-warn .dot,
-.dot.is-warn {
-  background: #fbbf24;
-}
-.is-bad .dot,
-.dot.is-bad {
-  background: #f87171;
-}
-.is-dim .dot,
-.dot.is-dim {
-  background: #93c5fd;
-}
-.pop {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  width: 220px;
-  padding: 8px;
-  background: rgba(10, 10, 14, 0.96);
-  border: 1px solid color-mix(in srgb, var(--rg-accent2) 50%, transparent);
-  border-radius: 6px;
-  z-index: 20;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
-}
-.pop__title {
-  font-size: 11px;
-  opacity: 0.6;
-  margin: 4px 4px;
-}
-.pop__item {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  padding: 5px 8px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: var(--rg-ink);
-  font-size: 12px;
-  text-align: left;
-  cursor: pointer;
-}
-.pop__item:hover,
-.pop__item.is-on {
-  background: color-mix(in srgb, var(--rg-accent) 22%, transparent);
-}
-.pop__msg {
-  display: flex;
-  gap: 4px;
-}
-.pop__msg input {
-  flex: 1;
-  min-width: 0;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: var(--rg-ink);
-  font-size: 12px;
-  padding: 3px 6px;
-}
-.pop__msg button {
-  border: 0;
-  background: var(--rg-accent);
-  color: #111;
-  font-size: 12px;
-  padding: 0 8px;
-  cursor: pointer;
 }
 .pop--region {
   left: auto;
@@ -525,13 +348,5 @@ const setRegion = (k: string) => {
 }
 .sysline .bad {
   color: #ff7b7b;
-}
-.sysline__voice {
-  background: none;
-  border: 0;
-  color: inherit;
-  font-size: 10px;
-  cursor: pointer;
-  padding: 0;
 }
 </style>

@@ -194,7 +194,7 @@ watch(step, (s) => s !== 'done' && focusInput())
   font-size: 22px;
   font-weight: 700;
   letter-spacing: 2px;
-  background: linear-gradient(135deg, #f7e3a3, var(--la-gold, #c8aa6e) 60%, #a8842a);
+  background: linear-gradient(135deg, #f7e3a3, var(--la-gold) 60%, #a8842a);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

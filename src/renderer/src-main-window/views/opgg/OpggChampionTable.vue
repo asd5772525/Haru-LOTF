@@ -187,7 +187,7 @@ const pinLabel = (id: number) => {
   const i = pins.value.indexOf(id)
   if (i === -1) return null
   return (
-    <span class="shrink-0 rounded bg-[#c8aa6e]/20 px-1 text-[10px] text-[#e9cf7f]">
+    <span class="shrink-0 rounded bg-(--la-gold)/20 px-1 text-[10px] text-[#e9cf7f]">
       {i === 0 ? '当前' : '替补'}
     </span>
   )
@@ -308,7 +308,7 @@ const columns: DataTableColumns<BoardRow> = [
     className: 'text-[13px] dark:text-white/80 text-black/80',
     render: (row) => {
       if (row.pickRate === null) return '-'
-      return rateCell(pct(row.pickRate, 2), pickBarWidth(row.pickRate), 'bg-[#c8aa6e]/70')
+      return rateCell(pct(row.pickRate, 2), pickBarWidth(row.pickRate), 'bg-(--la-gold)/70')
     }
   }
 ]

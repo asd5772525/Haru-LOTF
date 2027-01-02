@@ -1,0 +1,56 @@
+/* 1.6.104：指挥台顶部气泡（在线状态 / 城邦选择）共用样式，StatusPopover 与 HubTopBar 各自 scoped 引入 */
+.pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 220px;
+  padding: 8px;
+  background: rgba(10, 10, 14, 0.96);
+  border: 1px solid color-mix(in srgb, var(--rg-accent2) 50%, transparent);
+  border-radius: 6px;
+  z-index: 20;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+}
+.pop__title {
+  font-size: 11px;
+  opacity: 0.6;
+  margin: 4px 4px;
+}
+.pop__item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--rg-ink);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.pop__item:hover,
+.pop__item.is-on {
+  background: color-mix(in srgb, var(--rg-accent) 22%, transparent);
+}
+.pop__msg {
+  display: flex;
+  gap: 4px;
+}
+.pop__msg input {
+  flex: 1;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: var(--rg-ink);
+  font-size: 12px;
+  padding: 3px 6px;
+}
+.pop__msg button {
+  border: 0;
+  background: var(--rg-accent);
+  color: #111;
+  font-size: 12px;
+  padding: 0 8px;
+  cursor: pointer;
+}

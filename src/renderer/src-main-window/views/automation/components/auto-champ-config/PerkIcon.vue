@@ -68,13 +68,13 @@ const lcs = useLeagueClientStore()
   cursor: pointer;
   border-radius: 50%;
   padding: 2px;
-  border: 2px solid #c8aa6e10;
+  border: 2px solid color-mix(in srgb, var(--la-gold) 6.27%, transparent);
   transition:
     border-color 0.2s,
     filter 0.2s;
 
   &.selected {
-    border: 2px solid var(--la-gold, #c8aa6e);
+    border: 2px solid var(--la-gold);
   }
 
   &.darken {
@@ -83,7 +83,7 @@ const lcs = useLeagueClientStore()
 
   &:not(.selected):hover {
     filter: grayscale(0);
-    border: 2px solid #c8aa6e80;
+    border: 2px solid color-mix(in srgb, var(--la-gold) 50.2%, transparent);
   }
 }
 
@@ -118,7 +118,7 @@ const lcs = useLeagueClientStore()
   --la-perks-color-inspiration-light: #49aab9;
   --la-perks-color-inspiration-dark: #48b4be;
   --la-perks-color-precision-light: #aea789;
-  --la-perks-color-precision-dark: var(--la-gold, #c8aa6e);
+  --la-perks-color-precision-dark: var(--la-gold);
   --la-perks-color-resolve-light: #a1d586;
   --la-perks-color-resolve-dark: #a4d08d;
   --la-perks-color-sorcery-light: #9faafc;

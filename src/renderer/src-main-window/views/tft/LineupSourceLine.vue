@@ -95,7 +95,7 @@ const open = (u: string) => void ipc.call(HARU_NEWS_NAMESPACE, 'openExternal', u
   padding: 0;
   border: 0;
   background: none;
-  color: var(--la-gold, #c8aa6e);
+  color: var(--la-gold);
   cursor: pointer;
 }
 .src-line__link:hover {

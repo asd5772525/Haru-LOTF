@@ -24,7 +24,7 @@
 
     <!-- 未连接时的提示 -->
     <div v-if="!lcs.isConnected" class="mt-6 flex items-center gap-2 text-sm text-[#ece6d6cc]">
-      <NIcon class="text-lg text-[#c8aa6eb3]"><PlugDisconnected24Regular /></NIcon>
+      <NIcon class="text-lg text-(--la-gold)/[70.2%]"><PlugDisconnected24Regular /></NIcon>
       还没有连接到游戏客户端 · 打开客户端后会自动连接
     </div>
 

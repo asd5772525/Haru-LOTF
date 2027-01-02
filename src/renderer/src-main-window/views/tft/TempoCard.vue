@@ -56,7 +56,7 @@ const card = computed(() => tempoCard(props.lineup))
   font-size: 13px;
   font-weight: 700;
   color: #1a1408;
-  background: linear-gradient(135deg, #f7e3a3, var(--la-gold, #c8aa6e));
+  background: linear-gradient(135deg, #f7e3a3, var(--la-gold));
 }
 .tempo-card__tag {
   padding: 0 6px;

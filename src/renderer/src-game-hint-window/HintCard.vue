@@ -8,13 +8,10 @@
       v-if="hint"
       class="card"
       :class="[`r-${theme.key}`, { 'is-evil': plan?.offMeta, 'is-arranging': arranging }]"
+      :style="vars"
       @pointerdown="onDown"
     >
-      <div v-if="art.main" class="bg" :style="{ backgroundImage: `url(${art.main})` }" />
-      <template v-for="(d, i) in decor" :key="i">
-        <img v-if="d.src" class="d" :class="d.cls" :src="d.src" />
-        <div v-else class="d-css" :class="d.cls" />
-      </template>
+      <HintFrame :main="art.main" :decor="frame.decor" :asset="(n) => asset(theme.key, n)" />
 
       <div class="crest">
         <img v-if="art.crest" class="c" :src="art.crest" />
@@ -96,14 +93,15 @@ import { regionEmblem } from '../src-main-window/components/region/emblems'
 import { REGION_THEMES, isRegionKey } from '@shared/haru/hub-regions'
 import { computed } from 'vue'
 
-import type { HintDecor } from './hint-types'
+import HintFrame from './HintFrame.vue'
+import { frameVars } from './hint-frame'
+import type { HintFrameTokens } from './hint-types'
 
 const props = defineProps<{
-  /** [开局标题, 阵亡标题] */
-  titles: [string, string]
-  /** 装饰件：a = 素材编号（图片），没有 a 的是纯 CSS 装饰 */
-  decor: HintDecor[]
+  /** 1.6.104：城邦的框令牌（配色、外形、装饰件清单和位置、各区偏移） */
+  frame: HintFrameTokens
 }>()
+const vars = computed(() => frameVars(props.frame))
 
 const store = useGameHintWindowStore()
 const wm = useInstance(WindowManagerRenderer)
@@ -165,7 +163,7 @@ const threatText = computed(() => {
 const theme = computed(() => REGION_THEMES[isRegionKey(s.region) ? s.region : 'noxus'])
 
 /** 1.6.78：标题按城邦换说法（开局 / 阵亡），由城邦组件传入 */
-const titleText = computed(() => (hint.value?.dead ? props.titles[1] : props.titles[0]))
+const titleText = computed(() => (hint.value?.dead ? props.frame.titles[1] : props.frame.titles[0]))
 
 // 和指挥台共用城邦素材（同一次构建里只打包一份）
 const ASSETS = import.meta.glob('../src-main-window/assets/hub/regions/*/*.webp', {
@@ -185,11 +183,6 @@ const art = computed(() => {
     main: BGS[`../src-main-window/assets/hub/layer/${t.key}/region-${t.key}-bg.webp`] ?? null,
     crest: regionEmblem(t.key)
   }
-})
-
-const decor = computed(() => {
-  const k = theme.value.key
-  return props.decor.map((d) => ({ cls: d.cls, src: d.a ? asset(k, d.a) : null }))
 })
 
 // 拖动：按屏幕坐标的位移移动窗口（窗口不抢焦点，用 pointer capture 跟手）
@@ -248,6 +241,12 @@ const reset = () => void wm.gameHintWindow.resetPosition()
   clip-path: var(--shape);
   background: var(--frame, var(--a));
 }
+/* 1.6.104：框令牌 radius（外框 / 底 / 主图同一个圆角） */
+.card::before,
+.card::after,
+.card > .bg {
+  border-radius: var(--radius, 0);
+}
 .card > .bg {
   position: absolute;
   inset: 1.5px;
@@ -276,10 +275,10 @@ const reset = () => void wm.gameHintWindow.resetPosition()
 .crest {
   position: absolute;
   z-index: 4;
-  left: 12px;
-  top: 30px;
-  width: 72px;
-  height: 72px;
+  left: var(--crest-l, 12px);
+  top: var(--crest-t, 30px);
+  width: var(--crest-s, 72px);
+  height: var(--crest-s, 72px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -306,8 +305,8 @@ const reset = () => void wm.gameHintWindow.resetPosition()
   position: absolute;
   z-index: 5;
   left: 96px;
-  right: 14px;
-  top: 10px;
+  right: var(--body-r, 14px);
+  top: var(--body-t, 10px);
   bottom: 22px;
   display: flex;
   flex-direction: column;
@@ -318,6 +317,8 @@ const reset = () => void wm.gameHintWindow.resetPosition()
   align-items: baseline;
   gap: 8px;
   height: 22px;
+  padding-right: var(--hd-pr, 0);
+  margin-right: var(--head-mr, 0);
 }
 .hd .t {
   font-size: 15px;
@@ -341,7 +342,7 @@ const reset = () => void wm.gameHintWindow.resetPosition()
 .tabs {
   display: flex;
   gap: 4px;
-  margin: 6px 0 7px;
+  margin: 6px var(--head-mr, 0) 7px 0;
 }
 .tab {
   flex: 1;
@@ -428,29 +429,10 @@ const reset = () => void wm.gameHintWindow.resetPosition()
 .s img {
   filter: grayscale(1) brightness(0.5);
 }
-/* 1.6.101：已有的亮、没有的灰（原来反了）；已有的底边中间一个小勾（槽有异形裁切，不能放在角上） */
+/* 已有的亮、没有的灰（1.6.105 去掉小勾，只靠亮灰区分） */
 .s.own img,
 .s.nx img {
   filter: none;
-}
-.s.own::after {
-  content: '✓';
-  position: absolute;
-  left: 50%;
-  bottom: 1px;
-  transform: translateX(-50%);
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 9px;
-  line-height: 1;
-  color: #0b1a10;
-  background: #8ff0a0;
-  font-weight: 800;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
 }
 .s.nx {
   background: var(--a);
@@ -481,9 +463,9 @@ const reset = () => void wm.gameHintWindow.resetPosition()
 .ft {
   position: absolute;
   z-index: 5;
-  left: 14px;
-  right: 16px;
-  bottom: 6px;
+  left: var(--ft-l, 14px);
+  right: var(--ft-r, 16px);
+  bottom: var(--ft-b, 6px);
   display: flex;
   justify-content: space-between;
   font-size: 9px;

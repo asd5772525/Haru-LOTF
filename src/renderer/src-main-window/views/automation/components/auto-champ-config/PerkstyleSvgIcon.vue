@@ -7,7 +7,7 @@
     <template #trigger>
       <div
         class="cursor-pointer rounded-full border-2 border-transparent p-0.5 transition-colors duration-200"
-        :class="selected ? 'border-[#c8aa6e]' : 'hover:border-[#c8aa6e80]'"
+        :class="selected ? 'border-(--la-gold)' : 'hover:border-(--la-gold)/[50.2%]'"
         @click="emits('itemClick', perkstyleId)"
       >
         <div
@@ -49,7 +49,7 @@
   <div
     v-else
     class="cursor-pointer rounded-full border-2 border-transparent p-0.5 transition-colors duration-200"
-    :class="selected ? 'border-[#c8aa6e]' : 'hover:border-[#c8aa6e80]'"
+    :class="selected ? 'border-(--la-gold)' : 'hover:border-(--la-gold)/[50.2%]'"
   >
     <div
       :style="{ width: `${size}px`, height: `${size}px` }"
@@ -109,7 +109,7 @@ const getSvgClass = (perkstyleId: number) => {
   --la-perks-color-inspiration-light: #49aab9;
   --la-perks-color-inspiration-dark: #48b4be;
   --la-perks-color-precision-light: #aea789;
-  --la-perks-color-precision-dark: var(--la-gold, #c8aa6e);
+  --la-perks-color-precision-dark: var(--la-gold);
   --la-perks-color-resolve-light: #a1d586;
   --la-perks-color-resolve-dark: #a4d08d;
   --la-perks-color-sorcery-light: #9faafc;
